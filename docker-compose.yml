@@ -245,21 +245,6 @@ services:
       timeout: 5s
       retries: 5
 
-  whatsapp-alert-bridge:
-    build:
-      context: ./infra/whatsapp-alert-bridge
-      dockerfile: Dockerfile
-    restart: unless-stopped
-    expose:
-      - "8090"
-    environment:
-      PORT: 8090
-      WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
-      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
-      WHATSAPP_RECIPIENT: ${WHATSAPP_RECIPIENT:-}
-      WHATSAPP_GRAPH_VERSION: ${WHATSAPP_GRAPH_VERSION:-v27.0}
-      WHATSAPP_ALERT_TEMPLATE: ${WHATSAPP_ALERT_TEMPLATE:-nova_alert_notification}
-      WHATSAPP_TEMPLATE_LANGUAGE: ${WHATSAPP_TEMPLATE_LANGUAGE:-en_US}
 
   mailpit:
     image: axllent/mailpit:v1.22.3
