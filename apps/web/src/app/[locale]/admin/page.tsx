@@ -250,7 +250,7 @@ export default function AdminDashboardPage() {
                     </tr>
                   ))}
                   {users && users.items.length === 0 && <tr><td colSpan={7}>Hakuna watumiaji waliopatikana.</td></tr>}
-                  {!users && <tr><td colSpan={7}>Bonyeza “Pakia takwimu”, kisha chagua tena Watumiaji ili kupakia orodha.</td></tr>}
+                  {!users && <tr><td colSpan={7}>Tumia kitufe cha “Tafuta” kupakia orodha ya watumiaji.</td></tr>}
                 </tbody>
               </table>
             </div>
