@@ -155,7 +155,7 @@ test('sends the approved template payload to the configured Meta Graph API endpo
     });
 
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { status: 'sent' });
+    assert.deepEqual(await response.json(), { status: 'accepted_by_meta', provider_message_id: 'wamid.mock-message-id' });
     assert.equal(received.method, 'POST');
     assert.equal(received.url, '/v27.0/123456789/messages');
     assert.equal(received.authorization, 'Bearer mock-access-token');
