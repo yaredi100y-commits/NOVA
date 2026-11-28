@@ -260,11 +260,29 @@ export class MediaStorageService {
   }
 
 
-  async createProfileImageDeliveryUrl(ownerId: string, processedObjectKey: string): Promise<string | null> {
+  async getReadyProfileImageAsset(ownerId: string, assetId: string, purpose: MediaPurpose) {
+    if (purpose !== MediaPurpose.AVATAR && purpose !== MediaPurpose.COVER) {
+      throw new BadRequestException('Invalid profile image purpose');
+    }
+    const asset = await this.prisma.mediaAsset.findFirst({
+      where: { id: assetId, ownerId, purpose, status: MediaAssetStatus.READY },
+      select: { processedObjectKey: true },
+    });
+    if (!asset?.processedObjectKey) {
+      throw new BadRequestException('Profile image must finish security checks and processing before it can be attached');
+    }
+    return asset.processedObjectKey;
+  }
+
+  async createProfileImageDeliveryUrl(
+    ownerId: string,
+    processedObjectKey: string,
+    purpose: MediaPurpose = MediaPurpose.AVATAR,
+  ): Promise<string | null> {
     const asset = await this.prisma.mediaAsset.findFirst({
       where: {
         ownerId,
-        purpose: MediaPurpose.AVATAR,
+        purpose,
         status: MediaAssetStatus.READY,
         processedObjectKey,
       },
