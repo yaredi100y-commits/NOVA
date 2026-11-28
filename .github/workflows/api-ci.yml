@@ -120,6 +120,9 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Validate k6 capacity test JavaScript syntax
+        run: node --input-type=module --check < load-tests/capacity-baseline.js
+
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
