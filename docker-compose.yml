@@ -141,7 +141,6 @@ services:
       timeout: 5s
       retries: 5
 
-
   grafana:
     image: grafana/grafana:11.5.2
     container_name: nova-grafana
@@ -246,7 +245,6 @@ services:
       timeout: 5s
       retries: 5
 
-
   whatsapp-alert-bridge:
     build:
       context: ./infra/whatsapp-alert-bridge
@@ -273,7 +271,7 @@ services:
     expose:
       - "1025"
     healthcheck:
-      test: ["CMD", "/mailpit", "readyz"]
+      test: ["/mailpit", "readyz"]
       interval: 5s
       timeout: 3s
       retries: 12
@@ -284,22 +282,13 @@ services:
     restart: unless-stopped
     command:
       - --config.file=/etc/alertmanager/alertmanager.yml
-      - --config.expand-env
       - --web.listen-address=0.0.0.0:9093
     ports:
       - "127.0.0.1:9093:9093"
     volumes:
-      - ./infra/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./infra/alertmanager/alertmanager.rendered.yml:/etc/alertmanager/alertmanager.yml:ro
       - nova_alertmanager_data:/alertmanager
-    environment:
-      SMTP_HOST: ${SMTP_HOST:-mailpit}
-      SMTP_PORT: ${SMTP_PORT:-1025}
-      SMTP_REQUIRE_TLS: ${SMTP_REQUIRE_TLS:-true}
-      SMTP_FROM: ${SMTP_FROM:-alerts@nova.local}
-      SMTP_USER: ${SMTP_USER:-}
-      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-ops@example.invalid}
- 
+
 volumes:
   nova_postgres_data:
   nova_redis_data:
