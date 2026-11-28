@@ -172,6 +172,8 @@ services:
       dockerfile: Dockerfile
     container_name: nova-media-worker
     restart: unless-stopped
+    expose:
+      - "9464"
     environment:
       NODE_ENV: production
       DATABASE_URL: postgresql://nova:nova_dev_only@postgres:5432/nova
