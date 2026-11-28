@@ -375,9 +375,14 @@
       },
       "targets": [
         {
-          "expr": "sum(rate(nova_media_jobs_completed_total[5m])) or vector(0)",
+          "expr": "sum(rate(nova_media_jobs_completed_total[5m]))",
           "legendFormat": "completed/sec",
           "refId": "A"
+        },
+        {
+          "expr": "sum(rate(nova_media_jobs_failed_total[5m]))",
+          "legendFormat": "failed/sec",
+          "refId": "B"
         }
       ],
       "title": "Media jobs completed / failed",
