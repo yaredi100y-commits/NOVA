@@ -6,6 +6,8 @@ on:
     paths:
       - "docker-compose.yml"
       - "infra/prometheus/**"
+      - "infra/alertmanager/**"
+      - "infra/whatsapp-alert-bridge/**"
       - "infra/grafana/**"
       - ".github/workflows/media-infra-ci.yml"
   pull_request:
@@ -35,6 +37,9 @@ jobs:
             prom/prometheus:v3.2.1 \
             check rules /etc/prometheus/alerts.yml
           python -m json.tool infra/grafana/dashboards/nova-overview.json >/dev/null
+          docker run --rm --entrypoint /bin/amtool -v "$GITHUB_WORKSPACE/infra/alertmanager:/etc/alertmanager:ro" prom/alertmanager:v0.28.1 check-config /etc/alertmanager/alertmanager.yml
+          node --check infra/whatsapp-alert-bridge/server.js
+          docker compose config --quiet
 
       - name: Start media infrastructure
         run: docker compose up -d postgres redis garage clamav
