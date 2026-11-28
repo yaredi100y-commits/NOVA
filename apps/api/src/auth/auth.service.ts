@@ -154,6 +154,50 @@ export class AuthService {
     return { message: 'Password updated. Please sign in again.' };
   }
 
+  async refresh(refreshToken: string) {
+    if (!refreshToken || refreshToken.length < 40 || refreshToken.length > 200) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+    const oldHash = createHash('sha256').update(refreshToken).digest('hex');
+    const session = await this.prisma.session.findFirst({
+      where: { tokenHash: oldHash, revokedAt: null, expiresAt: { gt: new Date() } },
+      select: { id: true, userId: true },
+    });
+    if (!session) throw new UnauthorizedException('Invalid or expired refresh token');
+
+    const nextRaw = randomBytes(48).toString('base64url');
+    const nextHash = createHash('sha256').update(nextRaw).digest('hex');
+    const nextExpiry = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    const changed = await this.prisma.session.updateMany({
+      where: { id: session.id, tokenHash: oldHash, revokedAt: null, expiresAt: { gt: new Date() } },
+      data: { tokenHash: nextHash, expiresAt: nextExpiry, lastUsedAt: new Date() },
+    });
+    if (changed.count !== 1) throw new UnauthorizedException('Refresh token has already been used');
+
+    const accessToken = await this.jwt.signAsync(
+      { sub: session.userId },
+      {
+        secret: this.config.getOrThrow<string>('JWT_ACCESS_SECRET'),
+        expiresIn: '15m',
+        issuer: 'nova-api',
+        audience: 'nova-clients',
+      },
+    );
+    return { accessToken, refreshToken: nextRaw, tokenType: 'Bearer', expiresIn: 900 };
+  }
+
+  async logout(refreshToken: string) {
+    if (!refreshToken || refreshToken.length < 40 || refreshToken.length > 200) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+    const tokenHash = createHash('sha256').update(refreshToken).digest('hex');
+    await this.prisma.session.updateMany({
+      where: { tokenHash, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    return { message: 'Session revoked.' };
+  }
+
   async login(dto: LoginDto) {
     const email = dto.email.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({
