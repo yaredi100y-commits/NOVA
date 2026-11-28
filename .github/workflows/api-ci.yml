@@ -1,6 +1,7 @@
 name: NOVA API CI
 
 on:
+  workflow_dispatch:
   push:
     paths:
       - "apps/api/**"
