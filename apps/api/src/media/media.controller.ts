@@ -32,6 +32,14 @@ export class MediaController {
     return this.media.completeUpload(req.user.sub, assetId);
   }
 
+  @Get(':assetId')
+  status(
+    @Req() req: AuthenticatedRequest,
+    @Param('assetId', ParseUUIDPipe) assetId: string,
+  ) {
+    return this.media.getStatus(req.user.sub, assetId);
+  }
+
   @Get(':assetId/download')
   download(
     @Req() req: AuthenticatedRequest,
