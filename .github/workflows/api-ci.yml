@@ -16,6 +16,8 @@ permissions:
 jobs:
   validate-and-build:
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://nova:ci_only_password@localhost:5432/nova
     defaults:
       run:
         working-directory: apps/api
@@ -27,8 +29,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: "npm"
-          cache-dependency-path: apps/api/package.json
 
       - name: Install dependencies
         run: npm install --no-audit --no-fund
