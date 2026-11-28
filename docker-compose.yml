@@ -35,7 +35,7 @@ services:
     image: dxflrs/garage:v2.6.0
     container_name: nova-garage
     restart: unless-stopped
-    command: server --single-node --default-bucket
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
     environment:
       GARAGE_DEFAULT_ACCESS_KEY: ${GARAGE_DEFAULT_ACCESS_KEY:-GK00000000000000000000000000000000}
       GARAGE_DEFAULT_SECRET_KEY: ${GARAGE_DEFAULT_SECRET_KEY:-nova-local-secret-change-me-0123456789abcdef0123456789abcdef}
