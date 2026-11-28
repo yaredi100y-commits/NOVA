@@ -256,13 +256,27 @@ services:
       - "8090"
     environment:
       PORT: 8090
-      ALERTMANAGER_WEBHOOK_TOKEN: ${ALERTMANAGER_WEBHOOK_TOKEN:-local-webhook-token-change-before-deploy}
       WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
       WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
       WHATSAPP_RECIPIENT: ${WHATSAPP_RECIPIENT:-}
       WHATSAPP_GRAPH_VERSION: ${WHATSAPP_GRAPH_VERSION:-v27.0}
       WHATSAPP_ALERT_TEMPLATE: ${WHATSAPP_ALERT_TEMPLATE:-nova_alert_notification}
       WHATSAPP_TEMPLATE_LANGUAGE: ${WHATSAPP_TEMPLATE_LANGUAGE:-en_US}
+
+  mailpit:
+    image: axllent/mailpit:v1.22.3
+    profiles: ["email-test"]
+    container_name: nova-mailpit
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+    expose:
+      - "1025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
 
   alertmanager:
     image: prom/alertmanager:v0.28.1
@@ -278,8 +292,9 @@ services:
       - ./infra/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
       - nova_alertmanager_data:/alertmanager
     environment:
-      SMTP_HOST: ${SMTP_HOST:-localhost}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_REQUIRE_TLS: ${SMTP_REQUIRE_TLS:-true}
       SMTP_FROM: ${SMTP_FROM:-alerts@nova.local}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
@@ -288,8 +303,6 @@ services:
     depends_on:
       prometheus:
         condition: service_healthy
-      whatsapp-alert-bridge:
-        condition: service_started
 
 volumes:
   nova_postgres_data:
