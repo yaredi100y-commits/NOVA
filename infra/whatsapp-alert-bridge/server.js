@@ -1,0 +1,95 @@
+const http = require('node:http');
+
+const port = Number(process.env.PORT || 8090);
+const webhookToken = process.env.ALERTMANAGER_WEBHOOK_TOKEN || '';
+const accessToken = process.env.WHATSAPP_ACCESS_TOKEN || '';
+const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID || '';
+const recipient = process.env.WHATSAPP_RECIPIENT || '';
+const graphVersion = process.env.WHATSAPP_GRAPH_VERSION || 'v23.0';
+const templateName = process.env.WHATSAPP_ALERT_TEMPLATE || 'nova_alert_notification';
+const templateLanguage = process.env.WHATSAPP_TEMPLATE_LANGUAGE || 'en_US';
+
+function respond(res, status, body) {
+  res.writeHead(status, { 'content-type': 'application/json' });
+  res.end(JSON.stringify(body));
+}
+
+function summarize(payload) {
+  const alerts = Array.isArray(payload.alerts) ? payload.alerts : [];
+  return alerts.slice(0, 5).map((alert) => {
+    const labels = alert.labels || {};
+    const annotations = alert.annotations || {};
+    const state = String(alert.status || payload.status || 'unknown').toUpperCase();
+    const severity = String(labels.severity || 'info').toUpperCase();
+    const name = String(labels.alertname || 'NOVA alert');
+    const detail = String(annotations.summary || annotations.description || 'No description');
+    return `${state} [${severity}] ${name}: ${detail}`.slice(0, 900);
+  }).join('\n');
+}
+
+async function sendWhatsApp(payload) {
+  if (!accessToken || !phoneNumberId || !recipient) {
+    throw new Error('WhatsApp credentials are not fully configured');
+  }
+
+  const bodyText = summarize(payload) || 'NOVA monitoring notification';
+  const response = await fetch(`https://graph.facebook.com/${graphVersion}/${phoneNumberId}/messages`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${accessToken}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to: recipient,
+      type: 'template',
+      template: {
+        name: templateName,
+        language: { code: templateLanguage },
+        components: [{
+          type: 'body',
+          parameters: [{ type: 'text', text: bodyText.slice(0, 1024) }],
+        }],
+      },
+    }),
+    signal: AbortSignal.timeout(10000),
+  });
+
+  if (!response.ok) {
+    const responseText = await response.text();
+    throw new Error(`WhatsApp API returned ${response.status}: ${responseText.slice(0, 500)}`);
+  }
+}
+
+const server = http.createServer(async (req, res) => {
+  if (req.method === 'GET' && req.url === '/health') {
+    return respond(res, 200, { status: 'ok' });
+  }
+  if (req.method !== 'POST' || req.url !== '/alerts') {
+    return respond(res, 404, { error: 'not_found' });
+  }
+  if (!webhookToken || req.headers.authorization !== `Bearer ${webhookToken}`) {
+    return respond(res, 401, { error: 'unauthorized' });
+  }
+
+  try {
+    let raw = '';
+    for await (const chunk of req) {
+      raw += chunk;
+      if (raw.length > 1024 * 1024) {
+        return respond(res, 413, { error: 'payload_too_large' });
+      }
+    }
+    const payload = JSON.parse(raw);
+    await sendWhatsApp(payload);
+    return respond(res, 200, { status: 'sent' });
+  } catch (error) {
+    console.error('WhatsApp alert delivery failed:', error.message);
+    return respond(res, 502, { error: 'delivery_failed' });
+  }
+});
+
+server.listen(port, '0.0.0.0', () => {
+  console.log(`NOVA WhatsApp alert bridge listening on ${port}`);
+});
