@@ -29,6 +29,13 @@ enum FollowRequestStatus {
   CANCELED
 }
 
+enum NotificationType {
+  FOLLOWED
+  FOLLOW_REQUEST
+  FOLLOW_REQUEST_ACCEPTED
+  SYSTEM
+}
+
 enum VerificationPurpose {
   EMAIL_VERIFICATION
   PASSWORD_RESET
@@ -65,6 +72,8 @@ model User {
   receivedFollowRequests FollowRequest[] @relation("FollowRequestRecipient")
   blocksMade Block[] @relation("Blocker")
   blocksReceived Block[] @relation("Blocked")
+  notificationsReceived Notification[] @relation("NotificationRecipient")
+  notificationsActed Notification[] @relation("NotificationActor")
 
   @@index([status, createdAt])
   @@map("users")
@@ -102,6 +111,27 @@ model Block {
   @@unique([blockerId, blockedId])
   @@index([blockedId, createdAt])
   @@map("user_blocks")
+}
+
+
+model Notification {
+  id           String           @id @default(uuid()) @db.Uuid
+  recipientId  String           @map("recipient_id") @db.Uuid
+  actorId      String?          @map("actor_id") @db.Uuid
+  type         NotificationType
+  title        String           @db.VarChar(160)
+  body         String           @db.VarChar(500)
+  resourceType String?          @map("resource_type") @db.VarChar(40)
+  resourceId   String?          @map("resource_id") @db.VarChar(128)
+  readAt       DateTime?        @map("read_at") @db.Timestamptz(6)
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  recipient User  @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actor     User? @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([recipientId, readAt, createdAt])
+  @@index([actorId, createdAt])
+  @@map("notifications")
 }
 
 model Role {
