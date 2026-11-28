@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { MediaAssetStatus, MediaPurpose } from '@prisma/client';
 import { MediaStorageService } from './media-storage.service';
 
@@ -54,11 +54,7 @@ describe('MediaStorageService profile media access', () => {
 
     await expect(
       service.getReadyProfileImageAsset('user-1', 'asset-1', MediaPurpose.COVER),
-    ).rejects.toBeInstanceOf(ForbiddenException).catch(async () => {
-      await expect(
-        service.getReadyProfileImageAsset('user-1', 'asset-1', MediaPurpose.COVER),
-      ).rejects.toThrow('finish security checks and processing');
-    });
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('returns null rather than signing a profile key that is not owned and READY', async () => {
