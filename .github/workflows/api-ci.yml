@@ -88,3 +88,30 @@ jobs:
 
       - name: Build API
         run: npm run build
+
+      - name: Apply database migrations
+        run: npm run db:migrate:deploy
+
+      - name: Start real API server
+        run: |
+          npm run start:prod > /tmp/nova-api.log 2>&1 &
+          echo $! > /tmp/nova-api.pid
+
+      - name: Wait for API readiness
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:3000/api/v1/health >/dev/null; then
+              echo "NOVA API is ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/nova-api.log
+          exit 1
+
+      - name: Run real HTTP integration tests
+        run: npm run test:e2e
+
+      - name: Show API logs on failure
+        if: failure()
+        run: cat /tmp/nova-api.log || true
