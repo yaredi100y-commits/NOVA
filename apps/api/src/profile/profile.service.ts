@@ -1,11 +1,33 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { MediaPurpose } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { FollowRequestsService } from '../social/follow-requests.service';
+import { MediaStorageService } from '../media/media-storage.service';
 
 @Injectable()
 export class ProfileService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly media: MediaStorageService,
+  ) {}
+
+  private async presentProfile<T extends {
+    userId: string;
+    avatarObjectKey: string | null;
+    coverObjectKey: string | null;
+  }>(profile: T) {
+    const { avatarObjectKey, coverObjectKey, ...safeProfile } = profile;
+    const [avatarUrl, coverUrl] = await Promise.all([
+      avatarObjectKey
+        ? this.media.createProfileImageDeliveryUrl(profile.userId, avatarObjectKey, MediaPurpose.AVATAR)
+        : Promise.resolve(null),
+      coverObjectKey
+        ? this.media.createProfileImageDeliveryUrl(profile.userId, coverObjectKey, MediaPurpose.COVER)
+        : Promise.resolve(null),
+    ]);
+    return { ...safeProfile, avatarUrl, coverUrl };
+  }
 
   async getMyProfile(userId: string) {
     const profile = await this.prisma.profile.findUnique({
@@ -26,7 +48,7 @@ export class ProfileService {
       },
     });
     if (!profile) throw new NotFoundException('Profile not found');
-    return profile;
+    return this.presentProfile(profile);
   }
 
   async getVisibleProfile(username: string, viewerId: string, access: FollowRequestsService) {
@@ -42,7 +64,7 @@ export class ProfileService {
     if (!(await access.canViewPrivateProfile(viewerId, profile.userId))) {
       throw new ForbiddenException('Follow request approval is required to view this private profile');
     }
-    return profile;
+    return this.presentProfile(profile);
   }
 
   async updateMyProfile(userId: string, dto: UpdateProfileDto) {
@@ -64,23 +86,50 @@ export class ProfileService {
       data.usernameNormalized = normalized;
     }
 
-    return this.prisma.profile.update({
+    const updated = await this.prisma.profile.update({
       where: { userId },
       data,
       select: {
-        id: true,
-        userId: true,
-        accountType: true,
-        displayName: true,
-        username: true,
-        bio: true,
-        avatarObjectKey: true,
-        coverObjectKey: true,
-        preferredLanguage: true,
-        isPrivate: true,
-        createdAt: true,
-        updatedAt: true,
+        id: true, userId: true, accountType: true, displayName: true, username: true,
+        bio: true, avatarObjectKey: true, coverObjectKey: true, preferredLanguage: true,
+        isPrivate: true, createdAt: true, updatedAt: true,
       },
     });
+    return this.presentProfile(updated);
+  }
+
+  async setProfileImage(userId: string, purpose: MediaPurpose, assetId: string) {
+    if (purpose !== MediaPurpose.AVATAR && purpose !== MediaPurpose.COVER) {
+      throw new ForbiddenException('Unsupported profile image purpose');
+    }
+    const processedObjectKey = await this.media.getReadyProfileImageAsset(userId, assetId, purpose);
+    const field = purpose === MediaPurpose.AVATAR ? 'avatarObjectKey' : 'coverObjectKey';
+    const updated = await this.prisma.profile.update({
+      where: { userId },
+      data: { [field]: processedObjectKey },
+      select: {
+        id: true, userId: true, accountType: true, displayName: true, username: true,
+        bio: true, avatarObjectKey: true, coverObjectKey: true, preferredLanguage: true,
+        isPrivate: true, createdAt: true, updatedAt: true,
+      },
+    });
+    return this.presentProfile(updated);
+  }
+
+  async clearProfileImage(userId: string, purpose: MediaPurpose) {
+    if (purpose !== MediaPurpose.AVATAR && purpose !== MediaPurpose.COVER) {
+      throw new ForbiddenException('Unsupported profile image purpose');
+    }
+    const field = purpose === MediaPurpose.AVATAR ? 'avatarObjectKey' : 'coverObjectKey';
+    const updated = await this.prisma.profile.update({
+      where: { userId },
+      data: { [field]: null },
+      select: {
+        id: true, userId: true, accountType: true, displayName: true, username: true,
+        bio: true, avatarObjectKey: true, coverObjectKey: true, preferredLanguage: true,
+        isPrivate: true, createdAt: true, updatedAt: true,
+      },
+    });
+    return this.presentProfile(updated);
   }
 }
