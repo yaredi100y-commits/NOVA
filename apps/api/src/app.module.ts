@@ -7,6 +7,7 @@ import { ProfileModule } from './profile/profile.module';
 import { FollowRequestsModule } from './social/follow-requests.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { ModerationModule } from './moderation/moderation.module';
+import { ContentModule } from './content/content.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { ModerationModule } from './moderation/moderation.module';
     FollowRequestsModule,
     NotificationsModule,
     ModerationModule,
+    ContentModule,
   ],
 })
 export class AppModule {}
