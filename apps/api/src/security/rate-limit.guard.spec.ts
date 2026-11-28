@@ -8,6 +8,9 @@ describe('RateLimitGuard', () => {
   const reflector = {
     getAllAndOverride: jest.fn(),
   } as unknown as Reflector;
+  const securityMetrics = {
+    recordSecurityEvent: jest.fn(),
+  };
   const rateLimits = {
     consume: jest.fn(),
   } as unknown as RateLimitService;
@@ -22,7 +25,7 @@ describe('RateLimitGuard', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    guard = new RateLimitGuard(reflector, rateLimits);
+    guard = new RateLimitGuard(reflector, rateLimits, securityMetrics as any);
   });
 
   it('allows a request while the shared Redis counter is within its limit', async () => {
@@ -58,6 +61,7 @@ describe('RateLimitGuard', () => {
     });
 
     await expect(guard.canActivate(context({ ip: '192.0.2.10' }))).rejects.toMatchObject({ status: 429 });
+    expect(securityMetrics.recordSecurityEvent).toHaveBeenCalledWith('rate_limit_block', 'ip_bucket');
   });
 
   it('skips rate limiting for explicitly exempt health checks', async () => {
