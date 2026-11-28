@@ -14,6 +14,7 @@ import {
 } from './rate-limit.constants';
 import { RateLimitService } from './rate-limit.service';
 import { HttpMetricsService } from '../health/http-metrics.service';
+import { SecurityAuditService } from './security-audit.service';
 
 @Injectable()
 export class RateLimitGuard implements CanActivate {
@@ -21,6 +22,7 @@ export class RateLimitGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly rateLimits: RateLimitService,
     private readonly securityMetrics: HttpMetricsService,
+    private readonly securityAudit: SecurityAuditService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -55,6 +57,7 @@ export class RateLimitGuard implements CanActivate {
     );
     if (!ipResult.allowed) {
       this.securityMetrics.recordSecurityEvent('rate_limit_block', 'ip_bucket');
+      await this.securityAudit.record({ eventType: 'security.rate_limit.blocked', outcome: 'DENIED', reason: 'ip_bucket' });
       this.throwRateLimited(ipResult.retryAfterSeconds);
     }
 
@@ -71,6 +74,7 @@ export class RateLimitGuard implements CanActivate {
         );
         if (!accountResult.allowed) {
           this.securityMetrics.recordSecurityEvent('rate_limit_block', 'account_bucket');
+          await this.securityAudit.record({ eventType: 'security.rate_limit.blocked', outcome: 'DENIED', reason: 'account_bucket' });
           this.throwRateLimited(accountResult.retryAfterSeconds);
         }
       }
