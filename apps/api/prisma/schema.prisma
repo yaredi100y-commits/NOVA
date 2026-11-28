@@ -604,6 +604,7 @@ model AdCreative {
   updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   campaign AdCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  deliveryEvents AdDeliveryEvent[]
 
   @@index([campaignId, status])
   @@index([placement, status])
@@ -624,6 +625,7 @@ model AdDeliveryEvent {
   occurredAt         DateTime              @default(now()) @map("occurred_at") @db.Timestamptz(6)
 
   campaign AdCampaign @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  creative AdCreative @relation(fields: [creativeId], references: [id], onDelete: Restrict)
   viewer   User?       @relation("AdViewerEvents", fields: [viewerUserId], references: [id], onDelete: SetNull)
 
   @@index([campaignId, eventType, occurredAt])
