@@ -182,6 +182,19 @@ export class MediaStorageService {
     return asset.processedObjectKey;
   }
 
+  async getStatus(ownerId: string, assetId: string) {
+    const asset = await this.prisma.mediaAsset.findFirst({
+      where: { id: assetId, ownerId },
+      select: {
+        id: true, purpose: true, status: true, mimeType: true,
+        processedMimeType: true, sizeBytes: true, width: true, height: true,
+        durationSeconds: true, createdAt: true, processedAt: true,
+      },
+    });
+    if (!asset) throw new NotFoundException('Media asset not found');
+    return { ...asset, sizeBytes: asset.sizeBytes.toString() };
+  }
+
   async createDownloadUrl(ownerId: string, assetId: string) {
     const asset = await this.prisma.mediaAsset.findUnique({ where: { id: assetId } });
     if (!asset || asset.ownerId !== ownerId) throw new NotFoundException('Media asset not found');
