@@ -73,3 +73,7 @@ Configure these values in the deployment environment (never commit real values):
 - `WHATSAPP_ALERT_TEMPLATE` and `WHATSAPP_TEMPLATE_LANGUAGE` must match an approved WhatsApp message template. The template must contain one body text parameter for the alert summary.
 
 The WhatsApp bridge is not published to the host; only containers on the private Compose network can reach it. WhatsApp delivery requires a valid Meta Business setup, an approved template, and a recipient allowed by the WhatsApp account. Email/WhatsApp delivery is not considered verified until real credentials are configured and a test alert is received. Local default values are placeholders and will not deliver messages.
+
+### Meta WhatsApp Cloud API
+
+NOVA's WhatsApp alert bridge targets Meta Graph API v27.0. Production activation requires the NOVA business administrator to complete Meta's business and phone-number setup, configure a production messaging credential in the deployment secret manager, and obtain approval for the utility alert template configured by `WHATSAPP_ALERT_TEMPLATE`. Keep all credentials out of GitHub and chat. The alert bridge is for operational notifications to an authorized operations recipient, not bulk messaging.
