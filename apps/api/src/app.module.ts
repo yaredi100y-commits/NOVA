@@ -9,6 +9,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { ModerationModule } from './moderation/moderation.module';
 import { ContentModule } from './content/content.module';
 import { EngagementModule } from './engagement/engagement.module';
+import { MediaModule } from './media/media.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { EngagementModule } from './engagement/engagement.module';
     ModerationModule,
     ContentModule,
     EngagementModule,
+    MediaModule,
   ],
 })
 export class AppModule {}
