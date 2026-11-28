@@ -82,7 +82,7 @@ export class MediaStorageService {
     const id = randomUUID();
     const objectKey = `users/${ownerId}/${input.purpose.toLowerCase()}/${id}.${rule.extension}`;
     const expiresAt = new Date(Date.now() + this.ttl('MEDIA_UPLOAD_URL_TTL_SECONDS', 300) * 1000);
-    const filename = input.filename?.replaceAll('/', '').replaceAll('\\\\', '').replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 255) || null;
+    const filename = input.filename?.replaceAll('/', '').replaceAll(String.fromCharCode(92), '').replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 255) || null;
 
     const asset = await this.prisma.mediaAsset.create({
       data: {
