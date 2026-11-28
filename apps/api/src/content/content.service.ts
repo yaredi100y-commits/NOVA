@@ -80,8 +80,9 @@ export class ContentService {
     authorId: string;
     mediaObjectKey: string | null;
     thumbnailObjectKey: string | null;
+    author?: { id: string; profile?: { avatarObjectKey: string | null } | null } | null;
   }>(item: T) {
-    const { mediaObjectKey, thumbnailObjectKey, ...safeItem } = item;
+    const { mediaObjectKey, thumbnailObjectKey, author, ...safeItem } = item;
     const media = mediaObjectKey
       ? await this.media.createContentDeliveryUrls(
           item.authorId,
@@ -89,7 +90,24 @@ export class ContentService {
           thumbnailObjectKey,
         )
       : null;
-    return { ...safeItem, media };
+
+    let safeAuthor = author;
+    if (author?.profile) {
+      const { avatarObjectKey, ...safeProfile } = author.profile;
+      const avatar = avatarObjectKey
+        ? await this.media.createProfileImageDeliveryUrl(author.id, avatarObjectKey)
+        : null;
+      safeAuthor = {
+        ...author,
+        profile: { ...safeProfile, avatarUrl: avatar?.url ?? null },
+      };
+    }
+
+    return {
+      ...safeItem,
+      ...(author !== undefined ? { author: safeAuthor } : {}),
+      media,
+    };
   }
 
   async listMine(authorId: string) {
