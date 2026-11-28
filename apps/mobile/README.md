@@ -1,3 +1,35 @@
-# mobile
+# NOVA Mobile
 
-Scaffold directory for the NOVA project. Implementation will be added in its planned development phase.
+Flutter application scaffold for Android and iOS. English is the initial default locale; Swahili, French, Arabic, and Spanish are also configured.
+
+## Google Mobile Ads foundation
+
+The mobile app includes the official `google_mobile_ads` Flutter plugin and a consent-gated bootstrap service:
+
+- `lib/services/google_mobile_ads_service.dart` refreshes UMP consent information on each enabled app launch.
+- It displays any required consent form and checks Google's `canRequestAds()` result.
+- It initializes Mobile Ads only when the feature flag is enabled and UMP permits ad requests.
+- The service exposes whether a privacy-options entry point is required, and a method to open that form.
+- Ads are disabled by default. The app does not request or display ad inventory yet.
+
+### Feature flag
+
+The default build leaves Google Ads disabled. Only enable it after an authorized business administrator has created the publisher apps, configured privacy messages, and added the platform-specific AdMob App IDs to the native project:
+
+```sh
+flutter run --dart-define=NOVA_GOOGLE_ADS_ENABLED=true
+```
+
+The Android `com.google.android.gms.ads.APPLICATION_ID` manifest entry and iOS `GADApplicationIdentifier` Info.plist entry are required before SDK initialization. The native `android/` and `ios/` project directories are not present in this repository scaffold yet, so these identifiers have not been configured. Do not enable the flag in a release build until those platform files and the CMP configuration are complete.
+
+No live Ad Unit IDs are hardcoded. Use Google's official test ad units and registered test devices when the banner/ad placement layer is added. Never click live ads during development.
+
+## CI
+
+The `NOVA Mobile CI` workflow runs Flutter dependency installation, static analysis, and tests for changes under `apps/mobile/`.
+
+## Official references
+
+- Google Mobile Ads Flutter setup: https://developers.google.com/admob/flutter/quick-start
+- Google UMP consent for Flutter: https://developers.google.com/admob/flutter/privacy
+- Flutter package: https://pub.dev/packages/google_mobile_ads
