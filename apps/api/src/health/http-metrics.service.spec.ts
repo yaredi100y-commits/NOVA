@@ -20,3 +20,20 @@ describe('HttpMetricsService', () => {
     expect(metrics.render()).toContain('route="unmatched"');
   });
 });
+
+
+describe('security event metrics', () => {
+  it('records only bounded security event labels and never accepts identifiers or payloads', () => {
+    const metrics = new HttpMetricsService();
+    metrics.recordSecurityEvent('auth_login_failure', 'invalid_password');
+    metrics.recordSecurityEvent('auth_login_failure', 'unknown_account');
+    metrics.recordSecurityEvent('rate_limit_block', 'ip_bucket');
+
+    const output = metrics.render();
+    expect(output).toContain('nova_security_events_total{event_type="auth_login_failure",reason="invalid_password"} 1');
+    expect(output).toContain('nova_security_events_total{event_type="auth_login_failure",reason="unknown_account"} 1');
+    expect(output).toContain('nova_security_events_total{event_type="rate_limit_block",reason="ip_bucket"} 1');
+    expect(output).not.toContain('password');
+    expect(output).not.toContain('token');
+  });
+});
