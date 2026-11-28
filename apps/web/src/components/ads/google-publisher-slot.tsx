@@ -61,7 +61,7 @@ export function GooglePublisherSlot({
     }
 
     let active = true;
-    window.googletag = window.googletag || { cmd: [] };
+    const googletag = window.googletag ?? (window.googletag = { cmd: [] } as unknown as GoogleTag);
 
     let script = document.getElementById(GPT_SCRIPT_ID) as HTMLScriptElement | null;
     if (!script) {
@@ -74,27 +74,27 @@ export function GooglePublisherSlot({
     }
 
     let cleanupSlot: (() => void) | undefined;
-    window.googletag.cmd.push(() => {
-      if (!active || !window.googletag) return;
+    googletag.cmd.push(() => {
+      if (!active) return;
 
-      const slot = window.googletag
+      const slot = googletag
         .defineSlot(adUnitPath, sizes, elementId)
-        ?.addService(window.googletag.pubads());
+        ?.addService(googletag.pubads());
 
       if (!slot) return;
 
       if (!window.__novaGoogleAdServicesEnabled) {
-        window.googletag.enableServices();
+        googletag.enableServices();
         window.__novaGoogleAdServicesEnabled = true;
       }
 
-      window.googletag.display(elementId);
+      googletag.display(elementId);
 
       const host = document.getElementById(elementId);
       if (host) host.dataset.googleAdSlotReady = 'true';
 
       cleanupSlot = () => {
-        window.googletag?.destroySlots([slot]);
+        googletag.destroySlots([slot]);
       };
     });
 
