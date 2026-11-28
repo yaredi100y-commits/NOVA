@@ -1,4 +1,7 @@
-import { Controller, Get, Param, ParseUUIDPipe, Patch, Req, UseGuards } from '@nestjs/common';
+import {
+  Controller, Get, Param, ParseUUIDPipe, Patch, Req, Sse, UseGuards,
+} from '@nestjs/common';
+import { Observable } from 'rxjs';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { NotificationsService } from './notifications.service';
 
@@ -17,6 +20,11 @@ export class NotificationsController {
   @Get('unread-count')
   unreadCount(@Req() req: AuthenticatedRequest) {
     return this.notifications.unreadCount(req.user.sub);
+  }
+
+  @Sse('stream')
+  stream(@Req() req: AuthenticatedRequest): Observable<import('@nestjs/common').MessageEvent> {
+    return this.notifications.stream(req.user.sub);
   }
 
   @Patch('read-all')
