@@ -10,6 +10,8 @@ import { ConfigService } from '@nestjs/config';
 import { SkipRateLimit } from '../security/rate-limit.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 import Redis from 'ioredis';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
 import { HttpMetricsService } from './http-metrics.service';
 
 @Controller({ path: 'health', version: '1' })
@@ -19,6 +21,8 @@ export class HealthController implements OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaService,
     private readonly metrics: HttpMetricsService,
+    @InjectQueue('transactional-email') private readonly emailQueue: Queue,
+    @InjectQueue('media-processing') private readonly mediaQueue: Queue,
     config: ConfigService,
   ) {
     this.redis = new Redis(config.get<string>('REDIS_URL') ?? 'redis://localhost:6379', {
@@ -84,7 +88,7 @@ export class HealthController implements OnModuleDestroy {
   @SkipRateLimit()
   @Get('metrics')
   @Header('Content-Type', 'text/plain; version=0.0.4; charset=utf-8')
-  getMetrics(): string {
+  async getMetrics(): Promise<string> {
     const memory = process.memoryUsage();
     const processMetrics = [
       '# HELP nova_process_uptime_seconds Process uptime in seconds',
@@ -97,7 +101,27 @@ export class HealthController implements OnModuleDestroy {
       '# TYPE nova_process_heap_used_bytes gauge',
       `nova_process_heap_used_bytes{service="nova-api"} ${memory.heapUsed}`,
     ];
-    return processMetrics.concat(this.metrics.render().trimEnd().split(String.fromCharCode(10))).join(String.fromCharCode(10)) + String.fromCharCode(10);
+    const queueMetrics = [
+      '# HELP nova_bullmq_queue_available Whether a BullMQ queue can be queried',
+      '# TYPE nova_bullmq_queue_available gauge',
+      '# HELP nova_bullmq_jobs Number of jobs by queue and state',
+      '# TYPE nova_bullmq_jobs gauge',
+    ];
+    for (const [name, queue] of [
+      ['transactional-email', this.emailQueue],
+      ['media-processing', this.mediaQueue],
+    ] as const) {
+      try {
+        const counts = await queue.getJobCounts('waiting', 'active', 'completed', 'failed', 'delayed', 'paused');
+        queueMetrics.push(`nova_bullmq_queue_available{queue="${name}"} 1`);
+        for (const [state, count] of Object.entries(counts)) {
+          queueMetrics.push(`nova_bullmq_jobs{queue="${name}",state="${state}"} ${count}`);
+        }
+      } catch {
+        queueMetrics.push(`nova_bullmq_queue_available{queue="${name}"} 0`);
+      }
+    }
+    return processMetrics.concat(queueMetrics, this.metrics.render().trimEnd().split(String.fromCharCode(10))).join(String.fromCharCode(10)) + String.fromCharCode(10);
   }
 
   async onModuleDestroy(): Promise<void> {
