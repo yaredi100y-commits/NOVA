@@ -1,6 +1,8 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
+import { ForbiddenException } from '@nestjs/common';
+import { FollowRequestsService } from '../social/follow-requests.service';
 
 @Injectable()
 export class ProfileService {
@@ -25,6 +27,22 @@ export class ProfileService {
       },
     });
     if (!profile) throw new NotFoundException('Profile not found');
+    return profile;
+  }
+
+  async getVisibleProfile(username: string, viewerId: string, access: FollowRequestsService) {
+    const profile = await this.prisma.profile.findFirst({
+      where: { usernameNormalized: username.toLowerCase(), user: { status: 'ACTIVE', deletedAt: null } },
+      select: {
+        id: true, userId: true, accountType: true, displayName: true, username: true,
+        bio: true, avatarObjectKey: true, coverObjectKey: true, preferredLanguage: true,
+        isPrivate: true, createdAt: true,
+      },
+    });
+    if (!profile) throw new NotFoundException('Profile not found');
+    if (!(await access.canViewPrivateProfile(viewerId, profile.userId))) {
+      throw new ForbiddenException('Follow request approval is required to view this private profile');
+    }
     return profile;
   }
 
