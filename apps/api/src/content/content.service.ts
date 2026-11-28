@@ -1,0 +1,188 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  ContentStatus,
+  ContentType,
+  ContentVisibility,
+} from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { FollowRequestsService } from '../social/follow-requests.service';
+import { CreateContentDto } from './dto/create-content.dto';
+import { UpdateContentDto } from './dto/update-content.dto';
+
+@Injectable()
+export class ContentService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly follows: FollowRequestsService,
+  ) {}
+
+  private validateContent(type: ContentType, data: {
+    title?: string | null;
+    body?: string | null;
+    mediaObjectKey?: string | null;
+  }) {
+    if ((type === ContentType.POST || type === ContentType.ARTICLE) && !data.body?.trim()) {
+      throw new BadRequestException('Text content requires a body');
+    }
+    if (type === ContentType.ARTICLE && !data.title?.trim()) {
+      throw new BadRequestException('Articles require a title');
+    }
+    if ((type === ContentType.VIDEO || type === ContentType.AUDIO) && !data.mediaObjectKey?.trim()) {
+      throw new BadRequestException('Video and audio content require a media object key');
+    }
+    if (data.mediaObjectKey && /^https?:\/\//i.test(data.mediaObjectKey)) {
+      throw new BadRequestException('Use a storage object key, not a public URL');
+    }
+  }
+
+  async create(authorId: string, input: CreateContentDto) {
+    this.validateContent(input.type, input);
+    const publish = input.publish === true;
+    const publishedAt = publish ? new Date() : null;
+    return this.prisma.contentItem.create({
+      data: {
+        authorId,
+        type: input.type,
+        visibility: input.visibility ?? ContentVisibility.PUBLIC,
+        title: input.title?.trim() || null,
+        body: input.body?.trim() || null,
+        mediaObjectKey: input.mediaObjectKey?.trim() || null,
+        thumbnailObjectKey: input.thumbnailObjectKey?.trim() || null,
+        durationSeconds: input.durationSeconds,
+        status: publish ? ContentStatus.PUBLISHED : ContentStatus.DRAFT,
+        publishedAt,
+      },
+      include: { author: { select: { id: true, profile: { select: { displayName: true, username: true, avatarObjectKey: true, isPrivate: true } } } } },
+    });
+  }
+
+  listMine(authorId: string) {
+    return this.prisma.contentItem.findMany({
+      where: { authorId, status: { not: ContentStatus.ARCHIVED } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 50,
+    });
+  }
+
+  async getById(viewerId: string, contentId: string) {
+    const item = await this.prisma.contentItem.findUnique({
+      where: { id: contentId },
+      include: { author: { select: { id: true, status: true, deletedAt: true, profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } } },
+    });
+    if (!item || item.status === ContentStatus.ARCHIVED || item.author.status !== 'ACTIVE' || item.author.deletedAt) {
+      throw new NotFoundException('Content not found');
+    }
+    if (item.authorId !== viewerId) {
+      await this.assertCanView(viewerId, item);
+    }
+    return item;
+  }
+
+  async update(authorId: string, contentId: string, input: UpdateContentDto) {
+    const item = await this.prisma.contentItem.findUnique({ where: { id: contentId } });
+    if (!item || item.authorId !== authorId || item.status === ContentStatus.ARCHIVED) {
+      throw new NotFoundException('Content not found');
+    }
+    const merged = { ...item, ...input };
+    this.validateContent(item.type, merged);
+    return this.prisma.contentItem.update({
+      where: { id: contentId },
+      data: {
+        ...input,
+        title: input.title === undefined ? undefined : input.title.trim() || null,
+        body: input.body === undefined ? undefined : input.body.trim() || null,
+        mediaObjectKey: input.mediaObjectKey === undefined ? undefined : input.mediaObjectKey.trim() || null,
+        thumbnailObjectKey: input.thumbnailObjectKey === undefined ? undefined : input.thumbnailObjectKey.trim() || null,
+      },
+    });
+  }
+
+  async publish(authorId: string, contentId: string) {
+    const item = await this.prisma.contentItem.findUnique({ where: { id: contentId } });
+    if (!item || item.authorId !== authorId || item.status === ContentStatus.ARCHIVED) {
+      throw new NotFoundException('Content not found');
+    }
+    this.validateContent(item.type, item);
+    if (item.status === ContentStatus.PUBLISHED) {
+      throw new ConflictException('Content is already published');
+    }
+    return this.prisma.contentItem.update({
+      where: { id: contentId },
+      data: { status: ContentStatus.PUBLISHED, publishedAt: new Date(), archivedAt: null },
+    });
+  }
+
+  async archive(authorId: string, contentId: string) {
+    const changed = await this.prisma.contentItem.updateMany({
+      where: { id: contentId, authorId, status: { not: ContentStatus.ARCHIVED } },
+      data: { status: ContentStatus.ARCHIVED, archivedAt: new Date() },
+    });
+    if (changed.count !== 1) throw new NotFoundException('Content not found');
+    return { id: contentId, status: ContentStatus.ARCHIVED };
+  }
+
+  async feed(viewerId: string, type?: ContentType, cursor?: string, requestedLimit?: string) {
+    const limit = requestedLimit === undefined ? 20 : Number(requestedLimit);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
+      throw new BadRequestException('limit must be an integer between 1 and 50');
+    }
+    if (cursor && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(cursor)) {
+      throw new BadRequestException('cursor must be a valid content ID');
+    }
+
+    const candidates = await this.prisma.contentItem.findMany({
+      where: {
+        status: ContentStatus.PUBLISHED,
+        visibility: { in: [ContentVisibility.PUBLIC, ContentVisibility.FOLLOWERS] },
+        publishedAt: { not: null },
+        ...(type ? { type } : {}),
+      },
+      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      take: limit + 1,
+      include: { author: { select: { id: true, status: true, deletedAt: true, profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } } },
+    });
+
+    const hasMore = candidates.length > limit;
+    const page = candidates.slice(0, limit);
+    const visible = [];
+    for (const item of page) {
+      if (item.author.status !== 'ACTIVE' || item.author.deletedAt || !item.author.profile) continue;
+      try {
+        await this.assertCanView(viewerId, item);
+        visible.push(item);
+      } catch (error) {
+        if (!(error instanceof ForbiddenException) && !(error instanceof NotFoundException)) throw error;
+      }
+    }
+    return {
+      items: visible,
+      nextCursor: hasMore ? page[page.length - 1]?.id ?? null : null,
+    };
+  }
+
+  private async assertCanView(viewerId: string, item: {
+    authorId: string;
+    visibility: ContentVisibility;
+  }) {
+    if (item.visibility === ContentVisibility.PRIVATE) {
+      throw new ForbiddenException('This content is private');
+    }
+    if (!(await this.follows.canViewPrivateProfile(viewerId, item.authorId))) {
+      throw new ForbiddenException('Access to this profile content is restricted');
+    }
+    if (item.visibility === ContentVisibility.FOLLOWERS && item.authorId !== viewerId) {
+      const accepted = await this.prisma.followRequest.findFirst({
+        where: { senderId: viewerId, recipientId: item.authorId, status: 'ACCEPTED' },
+        select: { id: true },
+      });
+      if (!accepted) throw new ForbiddenException('Following this account is required to view this content');
+    }
+  }
+}
