@@ -113,7 +113,11 @@ export class MediaStorageService {
       asset: { ...asset, sizeBytes: asset.sizeBytes.toString() },
       uploadUrl,
       method: 'PUT',
-      requiredHeaders: { 'Content-Type': mimeType },
+      requiredHeaders: {
+        'Content-Type': mimeType,
+        'x-amz-meta-owner-id': ownerId,
+        'x-amz-meta-asset-id': id,
+      },
       instructions: 'Upload the file bytes directly to uploadUrl using PUT. Then call the completion endpoint.',
     };
   }
