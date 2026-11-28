@@ -2,6 +2,9 @@ FROM node:22-bookworm-slim
 
 WORKDIR /app
 
+# Prisma needs the schema datasource variable during client generation; no DB connection is made here.
+ENV DATABASE_URL=postgresql://build:build@127.0.0.1:5432/nova
+
 COPY package*.json ./
 RUN npm install --no-audit --no-fund
 
