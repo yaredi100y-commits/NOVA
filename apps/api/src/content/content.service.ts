@@ -14,6 +14,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { FollowRequestsService } from '../social/follow-requests.service';
 import { CreateContentDto } from './dto/create-content.dto';
 import { UpdateContentDto } from './dto/update-content.dto';
+import { MediaStorageService } from '../media/media-storage.service';
 
 @Injectable()
 export class ContentService {
@@ -43,7 +44,7 @@ export class ContentService {
 
   async create(authorId: string, input: CreateContentDto) {
     this.validateContent(input.type, input);
-    const publish = input.publish === true;
+    if (input.mediaObjectKey) await this.media.assertReadyContentAsset(authorId, input.mediaObjectKey);\n    if (input.thumbnailObjectKey) await this.media.assertReadyContentAsset(authorId, input.thumbnailObjectKey, 'THUMBNAIL' as any);\n    const publish = input.publish === true;
     const publishedAt = publish ? new Date() : null;
     return this.prisma.contentItem.create({
       data: {
