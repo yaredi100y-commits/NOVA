@@ -11,6 +11,7 @@ import { ModerationModule } from './moderation/moderation.module';
 import { ContentModule } from './content/content.module';
 import { EngagementModule } from './engagement/engagement.module';
 import { MediaModule } from './media/media.module';
+import { SecurityModule } from './security/security.module';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { MediaModule } from './media/media.module';
       },
     }),
     PrismaModule,
+    SecurityModule,
     AuthModule,
     HealthModule,
     ProfileModule,
