@@ -6,13 +6,13 @@ import 'package:nova_mobile/services/google_mobile_ads_service.dart';
 import 'package:nova_mobile/widgets/nova_google_test_banner.dart';
 
 void main() {
-  testWidgets('NOVA mobile app displays its localized welcome screen', (
+  testWidgets('WINNA mobile app displays its localized welcome screen', (
     tester,
   ) async {
     await tester.pumpWidget(const NovaApp());
 
-    expect(find.text('NOVA'), findsOneWidget);
-    expect(find.text('Welcome to NOVA'), findsOneWidget);
+    expect(find.text('WINNA'), findsOneWidget);
+    expect(find.text('Welcome to WINNA'), findsOneWidget);
     expect(find.text('Language'), findsOneWidget);
   });
 
