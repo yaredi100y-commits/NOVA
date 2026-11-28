@@ -28,11 +28,12 @@ const runId = __ENV.RUN_ID || String(Date.now());
 
 export default function () {
   const unique = `${runId}-${__VU}-${__ITER}`;
+  const usernameSuffix = runId.replace(/[^a-zA-Z0-9]/g, '').slice(-6) || 'run001';
   const payload = JSON.stringify({
     email: `nova-load-${unique}@example.test`,
     password: __ENV.TEST_PASSWORD || 'NOVA-Load-Test-Only-2026!',
     displayName: `NOVA Load ${__VU}`,
-    username: `load_${__VU}_${__ITER}_${runId.slice(-6)}`.slice(0, 30),
+    username: `load_${__VU}_${__ITER}_${usernameSuffix}`.slice(0, 30),
   });
 
   const response = http.post(`${apiBase}/auth/register`, payload, {
