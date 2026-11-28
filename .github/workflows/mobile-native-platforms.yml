@@ -1,4 +1,4 @@
-name: NOVA Native Platform Setup
+name: WINNA Native Platform Setup
 
 on:
   push:
@@ -30,7 +30,7 @@ jobs:
       - name: Generate native platform projects
         working-directory: apps/mobile
         run: |
-          flutter create --platforms=android,ios --org com.novagroup --project-name nova .
+          flutter create --platforms=android,ios --org com.novagroup --project-name winna .
 
       - name: Install dependencies
         working-directory: apps/mobile
@@ -61,5 +61,5 @@ jobs:
             echo "Native platform files are already up to date."
             exit 0
           fi
-          git commit -m "build(mobile): add Android and iOS native projects"
+          git commit -m "build(mobile): add WINNA Android and iOS native projects"
           git push origin HEAD:main
