@@ -70,6 +70,25 @@ export default function AdminDashboardPage() {
       }));
       setData(Object.fromEntries(results));
       setActive('users');
+      setUserBusy(true);
+      setUserMessage('');
+      try {
+        const userResponse = await fetch('/api/admin/users?page=1&pageSize=20', {
+          headers: { Authorization: `Bearer ${token.trim()}` },
+          cache: 'no-store',
+        });
+        const userBody = await userResponse.json().catch(() => ({}));
+        if (!userResponse.ok) {
+          throw new Error(typeof userBody.message === 'string' ? userBody.message : `HTTP ${userResponse.status}`);
+        }
+        setUsers(userBody as UserList);
+        setUserPage(1);
+      } catch (userCause) {
+        setUsers(null);
+        setUserMessage(userCause instanceof Error ? userCause.message : 'Imeshindikana kupakia orodha ya watumiaji.');
+      } finally {
+        setUserBusy(false);
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Imeshindikana kupata takwimu.');
     } finally {
