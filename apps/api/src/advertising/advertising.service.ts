@@ -175,4 +175,47 @@ export class AdvertisingService {
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
+  async getCampaignReport(userId: string, campaignId: string) {
+    await this.assertAdvertiser(userId);
+    const campaign = await this.prisma.adCampaign.findFirst({
+      where: { id: campaignId, advertiserId: userId },
+      select: { id: true, name: true, currency: true, totalBudgetMinor: true },
+    });
+    if (!campaign) throw new NotFoundException('Campaign not found');
+    const grouped = await this.prisma.adDeliveryEvent.groupBy({
+      by: ['eventType'],
+      where: { campaignId },
+      _count: { _all: true },
+      _sum: { chargeMinor: true },
+    });
+    const events = grouped.map((entry) => ({
+      eventType: entry.eventType,
+      count: entry._count._all,
+      chargedMinor: (entry._sum.chargeMinor ?? BigInt(0)).toString(),
+    }));
+    const charged = grouped.reduce((total, entry) => total + (entry._sum.chargeMinor ?? BigInt(0)), BigInt(0));
+    return {
+      campaign: { ...campaign, totalBudgetMinor: campaign.totalBudgetMinor.toString() },
+      events,
+      recordedChargesMinor: charged.toString(),
+      currency: campaign.currency,
+    };
+  }
+
+  async listBudgetTransactions(userId: string, campaignId: string) {
+    await this.assertAdvertiser(userId);
+    const campaign = await this.prisma.adCampaign.findFirst({
+      where: { id: campaignId, advertiserId: userId },
+      select: { id: true },
+    });
+    if (!campaign) throw new NotFoundException('Campaign not found');
+    const entries = await this.prisma.adBudgetTransaction.findMany({
+      where: { campaignId, advertiserId: userId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 100,
+      select: { id: true, type: true, amountMinor: true, currency: true, reference: true, description: true, createdAt: true },
+    });
+    return entries.map((entry) => ({ ...entry, amountMinor: entry.amountMinor.toString() }));
+  }
+
 }
