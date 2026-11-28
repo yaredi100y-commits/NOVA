@@ -10,6 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import { SkipRateLimit } from '../security/rate-limit.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 import Redis from 'ioredis';
+import { HttpMetricsService } from './http-metrics.service';
 
 @Controller({ path: 'health', version: '1' })
 export class HealthController implements OnModuleDestroy {
@@ -17,6 +18,7 @@ export class HealthController implements OnModuleDestroy {
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly metrics: HttpMetricsService,
     config: ConfigService,
   ) {
     this.redis = new Redis(config.get<string>('REDIS_URL') ?? 'redis://localhost:6379', {
@@ -84,19 +86,18 @@ export class HealthController implements OnModuleDestroy {
   @Header('Content-Type', 'text/plain; version=0.0.4; charset=utf-8')
   getMetrics(): string {
     const memory = process.memoryUsage();
-    const labels = 'service="nova-api"';
-    return [
+    const processMetrics = [
       '# HELP nova_process_uptime_seconds Process uptime in seconds',
       '# TYPE nova_process_uptime_seconds gauge',
-      `nova_process_uptime_seconds{${labels}} ${process.uptime()}`,
+      `nova_process_uptime_seconds{service="nova-api"} ${process.uptime()}`,
       '# HELP nova_process_resident_memory_bytes Resident memory in bytes',
       '# TYPE nova_process_resident_memory_bytes gauge',
-      `nova_process_resident_memory_bytes{${labels}} ${memory.rss}`,
+      `nova_process_resident_memory_bytes{service="nova-api"} ${memory.rss}`,
       '# HELP nova_process_heap_used_bytes Node.js heap used in bytes',
       '# TYPE nova_process_heap_used_bytes gauge',
-      `nova_process_heap_used_bytes{${labels}} ${memory.heapUsed}`,
-      '',
-    ].join(String.fromCharCode(10));
+      `nova_process_heap_used_bytes{service="nova-api"} ${memory.heapUsed}`,
+    ];
+    return processMetrics.concat(this.metrics.render().trimEnd().split(String.fromCharCode(10))).join(String.fromCharCode(10)) + String.fromCharCode(10);
   }
 
   async onModuleDestroy(): Promise<void> {
