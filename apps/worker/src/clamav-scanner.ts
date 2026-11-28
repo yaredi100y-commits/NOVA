@@ -20,6 +20,25 @@ export async function scanWithClamAv(path: string): Promise<void> {
     socket.once('timeout', () => reject(new Error('ClamAV connection timed out')));
   });
 
+  let responseText = '';
+  let responseError: Error | null = null;
+  let finishResponse!: () => void;
+  const responseReady = new Promise<void>((resolve) => { finishResponse = resolve; });
+
+  // Subscribe before sending the terminator: ClamAV may answer immediately.
+  socket.on('data', (data: Buffer) => {
+    responseText += data.toString('utf8');
+    if (responseText.includes('\0')) finishResponse();
+  });
+  socket.on('error', (error) => {
+    responseError = error;
+    finishResponse();
+  });
+  socket.on('timeout', () => {
+    responseError = new Error('ClamAV scan timed out');
+    finishResponse();
+  });
+
   try {
     socket.write(Buffer.from('zINSTREAM\0'));
     for await (const raw of createReadStream(path)) {
@@ -30,15 +49,10 @@ export async function scanWithClamAv(path: string): Promise<void> {
       if (!socket.write(chunk)) await drain(socket);
     }
     socket.write(Buffer.alloc(4));
-    const response = await new Promise<string>((resolve, reject) => {
-      let result = '';
-      socket.on('data', (data: Buffer) => {
-        result += data.toString('utf8');
-        if (result.includes('\0')) resolve(result.replace(/\0/g, '').trim());
-      });
-      socket.once('error', reject);
-      socket.once('timeout', () => reject(new Error('ClamAV scan timed out')));
-    });
+    await responseReady;
+    if (responseError) throw responseError;
+
+    const response = responseText.replace(/\0/g, '').trim();
     if (response.includes('FOUND')) throw new Error('MALWARE_DETECTED');
     if (!response.endsWith('OK')) throw new Error('ClamAV did not return a clean scan result');
   } finally {
