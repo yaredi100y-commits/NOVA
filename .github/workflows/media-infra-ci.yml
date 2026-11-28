@@ -65,6 +65,19 @@ jobs:
           node --test infra/whatsapp-alert-bridge/server.test.js
           docker compose config --quiet
 
+      - name: Verify Alertmanager email delivery through Mailpit
+        run: |
+          SMTP_HOST=mailpit \
+          SMTP_PORT=1025 \
+          SMTP_REQUIRE_TLS=false \
+          SMTP_FROM=alerts@nova.local \
+          SMTP_USER= \
+          SMTP_PASSWORD= \
+          ALERT_EMAIL_TO=ops@example.invalid \
+            docker compose --profile email-test up -d mailpit alertmanager
+          python infra/alertmanager/test-email-e2e.py
+          docker compose stop alertmanager mailpit
+
       - name: Start media infrastructure
         run: docker compose up -d postgres redis garage clamav
 
