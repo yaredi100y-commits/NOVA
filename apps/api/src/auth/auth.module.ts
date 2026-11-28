@@ -3,11 +3,12 @@ import { ConfigModule } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { EmailDeliveryService } from './email-delivery.service';
 
 @Module({
   imports: [ConfigModule, JwtModule.register({})],
   controllers: [AuthController],
-  providers: [AuthService],
+  providers: [AuthService, EmailDeliveryService],
   exports: [AuthService],
 })
 export class AuthModule {}
