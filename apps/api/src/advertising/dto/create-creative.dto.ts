@@ -22,9 +22,4 @@ export class CreateCreativeDto {
   @IsUrl({ protocols: ['https'], require_protocol: true })
   @MaxLength(2048)
   destinationUrl?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(512)
-  mediaObjectKey?: string;
 }
