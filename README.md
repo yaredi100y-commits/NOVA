@@ -110,3 +110,12 @@ NOVA notifications use email only. WhatsApp alert delivery is not part of the de
 The API exports bounded-cardinality `nova_security_events_total` counters for authentication login failures (unknown account, invalid password, inactive account) and rate-limit blocks (IP bucket, account bucket). The counters contain no raw email addresses, IP addresses, passwords, OTPs, access tokens, or refresh tokens. Prometheus alerts when aggregate login failures or rate-limit blocks remain elevated.
 
 These are operational aggregate counters held in each API process; they are not a durable, per-user security audit trail and reset when a process restarts. They also do not yet cover privileged account changes, role/permission changes, session revocations, or suspicious account lifecycle events. Those require a restricted, durable audit-event store and explicit instrumentation at each sensitive operation before security coverage can be considered complete. Alert thresholds are initial heuristics and may need tuning to reduce false positives.
+
+
+### Durable security audit log (initial scope)
+
+The API persists security events in PostgreSQL `security_audit_events`. Initial event coverage includes denied login attempts and rate-limit blocks. The schema stores event type, outcome, bounded reason, optional actor/subject identifiers, explicitly supplied low-sensitivity metadata, and timestamp. It does not store passwords, OTPs, access/refresh tokens, raw request bodies, email addresses, or IP addresses.
+
+Audit rows are append-only through a PostgreSQL trigger that rejects UPDATE and DELETE operations. This is a database safeguard, not protection against a database owner or privileged operator who can alter schema objects. Production access to the table and database credentials must be restricted and audited.
+
+This is not yet a complete security audit system: privileged role/permission changes, admin actions, session revocations, and other sensitive account changes must be instrumented at their mutation points before coverage can be considered comprehensive. No public API endpoint exposes audit records in this phase.
