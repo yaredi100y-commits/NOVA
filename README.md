@@ -1,6 +1,6 @@
-# NOVA
+# WINNA
 
-NOVA is a global entertainment and information platform for Android, iOS, and the web.
+WINNA is a global entertainment and information platform for Android, iOS, and the web.
 
 ## Product areas
 
@@ -22,17 +22,17 @@ NOVA is a global entertainment and information platform for Android, iOS, and th
 
 ## Architecture principles
 
-NOVA will begin as a modular monolith with independently scalable background workers. The system will use documented APIs, automated testing, CI/CD, observability, secure secrets management, and regular backups.
+WINNA will begin as a modular monolith with independently scalable background workers. The system will use documented APIs, automated testing, CI/CD, observability, secure secrets management, and regular backups.
 
 ## Advertising and monetization
 
-Advertising is the primary monetization stream, supported by NOVA-managed direct campaigns and suitable advertising-network integrations. Premium subscriptions and other commercial services are secondary.
+Advertising is the primary monetization stream, supported by WINNA-managed direct campaigns and suitable advertising-network integrations. Premium subscriptions and other commercial services are secondary.
 
-Advertising must enforce consent, age-appropriate eligibility, brand safety, frequency limits, budget controls, fraud prevention, and transparent financial reporting. NOVA will not use behavioral ad profiling for users under 18; contextual advertising must comply with applicable laws and platform policies.
+Advertising must enforce consent, age-appropriate eligibility, brand safety, frequency limits, budget controls, fraud prevention, and transparent financial reporting. WINNA will not use behavioral ad profiling for users under 18; contextual advertising must comply with applicable laws and platform policies.
 
 ## Development status
 
-This repository is the starting point for the NOVA engineering project. Product specifications and backlog items will be implemented incrementally and verified through tests and staging deployments.
+This repository is the starting point for the WINNA engineering project. Product specifications and backlog items will be implemented incrementally and verified through tests and staging deployments.
 
 ## Security
 
@@ -56,17 +56,17 @@ Prometheus scrapes:
 
 The media worker reports process health, memory, configured concurrency, completed/failed jobs, and media queue depth. BullMQ queue state is exposed for media processing and transactional email.
 
-Grafana is provisioned with the NOVA API Overview dashboard and Prometheus datasource. The local Grafana UI is bound to `http://127.0.0.1:3002`; configure `GRAFANA_ADMIN_USER` and a strong `GRAFANA_ADMIN_PASSWORD` before use. Prometheus is bound to `http://127.0.0.1:9090`; these administration interfaces are intentionally not exposed on public interfaces.
+Grafana is provisioned with the WINNA API Overview dashboard and Prometheus datasource. The local Grafana UI is bound to `http://127.0.0.1:3002`; configure `GRAFANA_ADMIN_USER` and a strong `GRAFANA_ADMIN_PASSWORD` before use. Prometheus is bound to `http://127.0.0.1:9090`; these administration interfaces are intentionally not exposed on public interfaces.
 
 Prometheus alert rules cover API availability, sustained 5xx and elevated 4xx rates, p95 latency, PostgreSQL and Redis availability, exporter/scrape failures, BullMQ queue availability and backlogs (including transactional email), media worker availability, media job failures, and API/media-worker memory thresholds. Alertmanager emails firing and resolved notifications to the configured operations mailbox. These operational signals are not a complete security monitoring system: security-specific events (for example authentication abuse, suspicious account activity, and privileged actions) still require dedicated audit-event instrumentation and detection rules before they can be claimed as covered.
 
-The Compose API healthcheck uses the readiness endpoint. A green container healthcheck, exporter status, or CI build is not proof of production capacity. NOVA's one-million-concurrent-user target still requires representative staging load tests, capacity planning, and production-grade highly available infrastructure.
+The Compose API healthcheck uses the readiness endpoint. A green container healthcheck, exporter status, or CI build is not proof of production capacity. WINNA's one-million-concurrent-user target still requires representative staging load tests, capacity planning, and production-grade highly available infrastructure.
 
 ## Email alert notifications
 
-Prometheus evaluates the NOVA alert rules and Alertmanager sends firing and resolved alerts to the configured operations email address. Alertmanager's local UI is bound to `http://127.0.0.1:9093`.
+Prometheus evaluates the WINNA alert rules and Alertmanager sends firing and resolved alerts to the configured operations email address. Alertmanager's local UI is bound to `http://127.0.0.1:9093`.
 
-Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_REQUIRE_TLS`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASSWORD`, and `ALERT_EMAIL_TO` in the deployment environment or `.env` file. Use a verified sender and an authorized NOVA operations mailbox. Never commit real credentials.
+Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_REQUIRE_TLS`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASSWORD`, and `ALERT_EMAIL_TO` in the deployment environment or `.env` file. Use a verified sender and an authorized WINNA operations mailbox. Never commit real credentials.
 
 Alertmanager does not expand these environment placeholders itself. Render its configuration before starting the service:
 
@@ -90,7 +90,7 @@ The Compose file includes Mailpit under the `email-test` profile. It captures te
 
 ### Production SMTP verification
 
-Production delivery must be tested with a verified sender domain and a mailbox authorized for NOVA operations. A domain administrator should publish the SMTP provider's exact SPF and DKIM DNS records and configure a DMARC policy before production sending. Do not guess DNS values; use the values supplied by the selected provider.
+Production delivery must be tested with a verified sender domain and a mailbox authorized for WINNA operations. A domain administrator should publish the SMTP provider's exact SPF and DKIM DNS records and configure a DMARC policy before production sending. Do not guess DNS values; use the values supplied by the selected provider.
 
 Store SMTP credentials in the deployment secret manager or protected environment variables, never in Git, source code, chat messages, or CI logs. A designated, authorized adult business administrator should own the provider account, sender-domain verification, mailbox, and credentials.
 
@@ -102,7 +102,7 @@ python infra/alertmanager/test-production-smtp.py
 
 The script uses `SMTP_HOST`, `SMTP_PORT`, `SMTP_REQUIRE_TLS`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASSWORD`, and `ALERT_EMAIL_TO`. With TLS required, it uses STARTTLS and verifies the server certificate. It sends one clearly labelled test email; check the authorized mailbox and its spam/quarantine folder. A server accepting the SMTP message is not by itself proof that it reached the inbox. Confirm receipt before switching Alertmanager from test settings to production settings.
 
-NOVA notifications use email only. WhatsApp alert delivery is not part of the deployment.
+WINNA notifications use email only. WhatsApp alert delivery is not part of the deployment.
 
 
 ## Security telemetry (initial phase)
