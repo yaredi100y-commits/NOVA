@@ -1,5 +1,7 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, MessageEvent, NotFoundException } from '@nestjs/common';
 import { NotificationType } from '@prisma/client';
+import { Observable, Subject, interval, merge } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { PrismaService } from '../prisma/prisma.service';
 
 type CreateNotificationInput = {
@@ -14,11 +16,13 @@ type CreateNotificationInput = {
 
 @Injectable()
 export class NotificationsService {
+  private readonly streams = new Map<string, Set<Subject<MessageEvent>>>();
+
   constructor(private readonly prisma: PrismaService) {}
 
-  create(input: CreateNotificationInput) {
+  async create(input: CreateNotificationInput) {
     if (input.actorId && input.actorId === input.recipientId) return null;
-    return this.prisma.notification.create({
+    const notification = await this.prisma.notification.create({
       data: {
         recipientId: input.recipientId,
         actorId: input.actorId ?? null,
@@ -28,8 +32,36 @@ export class NotificationsService {
         resourceType: input.resourceType,
         resourceId: input.resourceId,
       },
-      select: { id: true, type: true, createdAt: true },
+      select: { id: true, type: true, title: true, body: true, resourceType: true, resourceId: true, createdAt: true },
     });
+    this.publish(input.recipientId, { type: 'notification', data: notification });
+    return notification;
+  }
+
+  stream(userId: string): Observable<MessageEvent> {
+    return new Observable<MessageEvent>((subscriber) => {
+      const subject = new Subject<MessageEvent>();
+      const userStreams = this.streams.get(userId) ?? new Set<Subject<MessageEvent>>();
+      userStreams.add(subject);
+      this.streams.set(userId, userStreams);
+      subscriber.next({ type: 'connected', data: { connected: true } });
+      const liveSubscription = subject.subscribe(subscriber);
+      const heartbeatSubscription = interval(25000).subscribe(() => {
+        subscriber.next({ type: 'heartbeat', data: { at: new Date().toISOString() } });
+      });
+      return () => {
+        liveSubscription.unsubscribe();
+        heartbeatSubscription.unsubscribe();
+        subject.complete();
+        const current = this.streams.get(userId);
+        current?.delete(subject);
+        if (current?.size === 0) this.streams.delete(userId);
+      };
+    });
+  }
+
+  private publish(userId: string, event: MessageEvent) {
+    for (const stream of this.streams.get(userId) ?? []) stream.next(event);
   }
 
   async list(userId: string) {
@@ -37,12 +69,10 @@ export class NotificationsService {
       this.prisma.block.findMany({ where: { blockerId: userId }, select: { blockedId: true } }),
       this.prisma.block.findMany({ where: { blockedId: userId }, select: { blockerId: true } }),
     ]);
-    const blockedActorIds = [
-      ...new Set([
-        ...blockedByMe.map((item) => item.blockedId),
-        ...blockedMe.map((item) => item.blockerId),
-      ]),
-    ];
+    const blockedActorIds = [...new Set([
+      ...blockedByMe.map((item) => item.blockedId),
+      ...blockedMe.map((item) => item.blockerId),
+    ])];
     return this.prisma.notification.findMany({
       where: {
         recipientId: userId,
@@ -51,20 +81,9 @@ export class NotificationsService {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: 50,
       select: {
-        id: true,
-        type: true,
-        title: true,
-        body: true,
-        resourceType: true,
-        resourceId: true,
-        readAt: true,
-        createdAt: true,
-        actor: {
-          select: {
-            id: true,
-            profile: { select: { displayName: true, username: true, avatarObjectKey: true } },
-          },
-        },
+        id: true, type: true, title: true, body: true, resourceType: true,
+        resourceId: true, readAt: true, createdAt: true,
+        actor: { select: { id: true, profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } },
       },
     });
   }
@@ -74,16 +93,13 @@ export class NotificationsService {
       this.prisma.block.findMany({ where: { blockerId: userId }, select: { blockedId: true } }),
       this.prisma.block.findMany({ where: { blockedId: userId }, select: { blockerId: true } }),
     ]);
-    const blockedActorIds = [
-      ...new Set([
-        ...blockedByMe.map((item) => item.blockedId),
-        ...blockedMe.map((item) => item.blockerId),
-      ]),
-    ];
+    const blockedActorIds = [...new Set([
+      ...blockedByMe.map((item) => item.blockedId),
+      ...blockedMe.map((item) => item.blockerId),
+    ])];
     const count = await this.prisma.notification.count({
       where: {
-        recipientId: userId,
-        readAt: null,
+        recipientId: userId, readAt: null,
         OR: [{ actorId: null }, { actorId: { notIn: blockedActorIds } }],
       },
     });
