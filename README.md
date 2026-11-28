@@ -49,3 +49,5 @@ The API exposes:
 Prometheus scrapes every API replica through Docker DNS service discovery. With the local Compose stack running, the Prometheus UI is bound to `http://127.0.0.1:9090` and is intentionally not exposed on public interfaces. Metrics currently cover process-level health; request, latency, queue, database, and infrastructure exporters are subsequent observability work.
 
 The Compose API healthcheck uses the readiness endpoint. Do not treat a green container healthcheck as proof of production capacity; capacity claims require representative staging load tests.
+
+Grafana is provisioned with the NOVA API Overview dashboard and Prometheus datasource. The local Grafana UI is bound to `http://127.0.0.1:3002`; configure `GRAFANA_ADMIN_USER` and a strong `GRAFANA_ADMIN_PASSWORD` in the deployment environment before use. The dashboard currently visualizes API process uptime and memory. PostgreSQL, Redis, BullMQ, request-rate, and latency panels will be added as their exporters/instrumentation are deployed.
