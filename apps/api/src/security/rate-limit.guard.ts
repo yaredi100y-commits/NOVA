@@ -13,12 +13,14 @@ import {
   SKIP_RATE_LIMIT_METADATA,
 } from './rate-limit.constants';
 import { RateLimitService } from './rate-limit.service';
+import { HttpMetricsService } from '../health/http-metrics.service';
 
 @Injectable()
 export class RateLimitGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly rateLimits: RateLimitService,
+    private readonly securityMetrics: HttpMetricsService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -51,7 +53,10 @@ export class RateLimitGuard implements CanActivate {
       policy.limit,
       policy.windowSeconds,
     );
-    if (!ipResult.allowed) this.throwRateLimited(ipResult.retryAfterSeconds);
+    if (!ipResult.allowed) {
+      this.securityMetrics.recordSecurityEvent('rate_limit_block', 'ip_bucket');
+      this.throwRateLimited(ipResult.retryAfterSeconds);
+    }
 
     // Add a second privacy-preserving bucket for email-based auth flows. The
     // raw email is never written to Redis keys or logs.
@@ -64,7 +69,10 @@ export class RateLimitGuard implements CanActivate {
           policy.limit,
           policy.windowSeconds,
         );
-        if (!accountResult.allowed) this.throwRateLimited(accountResult.retryAfterSeconds);
+        if (!accountResult.allowed) {
+          this.securityMetrics.recordSecurityEvent('rate_limit_block', 'account_bucket');
+          this.throwRateLimited(accountResult.retryAfterSeconds);
+        }
       }
     }
     return true;
