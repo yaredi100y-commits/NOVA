@@ -26,14 +26,14 @@ jobs:
 
       - name: Validate Prometheus configuration, alert rules, and Grafana dashboard JSON
         run: |
-          docker run --rm \
+          docker run --rm --entrypoint /bin/promtool \
             -v "$GITHUB_WORKSPACE/infra/prometheus:/etc/prometheus:ro" \
             prom/prometheus:v3.2.1 \
-            promtool check config /etc/prometheus/prometheus.yml
-          docker run --rm \
+            check config /etc/prometheus/prometheus.yml
+          docker run --rm --entrypoint /bin/promtool \
             -v "$GITHUB_WORKSPACE/infra/prometheus:/etc/prometheus:ro" \
             prom/prometheus:v3.2.1 \
-            promtool check rules /etc/prometheus/alerts.yml
+            check rules /etc/prometheus/alerts.yml
           python -m json.tool infra/grafana/dashboards/nova-overview.json >/dev/null
 
       - name: Start media infrastructure
