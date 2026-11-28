@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { MediaAssetStatus, MediaPurpose } from '@prisma/client';
 import { MediaStorageService } from './media-storage.service';
 
@@ -107,6 +107,48 @@ describe('MediaStorageService profile media access', () => {
     ).rejects.toBeInstanceOf(ForbiddenException);
 
     expect(storage.createDownloadUrl).not.toHaveBeenCalled();
+  });
+
+  it('does not disclose or sign another user media asset', async () => {
+    prisma.mediaAsset.findUnique.mockResolvedValue({
+      id: 'asset-2',
+      ownerId: 'another-user',
+      status: MediaAssetStatus.READY,
+      processedObjectKey: 'processed/another-user/asset-2/media.webp',
+    });
+
+    await expect(
+      service.createDownloadUrl('user-1', 'asset-2'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    expect(storage.createDownloadUrl).not.toHaveBeenCalled();
+  });
+
+  it('does not issue a download URL before security processing is READY', async () => {
+    prisma.mediaAsset.findUnique.mockResolvedValue({
+      id: 'asset-3',
+      ownerId: 'user-1',
+      status: MediaAssetStatus.PROCESSING,
+      processedObjectKey: 'processed/user-1/asset-3/media.mp4',
+    });
+
+    await expect(
+      service.createDownloadUrl('user-1', 'asset-3'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+
+    expect(storage.createDownloadUrl).not.toHaveBeenCalled();
+  });
+
+  it('scopes processing status lookups to the authenticated owner', async () => {
+    prisma.mediaAsset.findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.getStatus('user-1', 'asset-owned-by-someone-else'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    expect(prisma.mediaAsset.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'asset-owned-by-someone-else', ownerId: 'user-1' },
+    }));
   });
 });
 
