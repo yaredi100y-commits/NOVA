@@ -56,6 +56,7 @@ The health endpoint confirms that the HTTP process is responding. It is not a su
 - `GET /advertising/campaigns` (lists the authenticated advertiser's campaigns)
 - `POST /advertising/campaigns/:campaignId/creatives` (adds a draft creative to an owned draft campaign)
 - `POST /advertising/campaigns/:campaignId/submit` (submits a campaign with at least one creative for review)
+- `POST /advertising/admin/campaigns/:campaignId/review` (PLATFORM_OWNER only; approves or rejects a campaign and its submitted creatives)
 
 ### Advertising Engine foundation
 
