@@ -18,7 +18,7 @@ The worker consumes the Redis/BullMQ media-processing queue. It runs separately 
 
 - PostgreSQL with all NOVA media migrations applied.
 - Redis 6.2+ for BullMQ.
-- Private S3-compatible object storage.
+- Private S3-compatible object storage (Garage for local Compose/CI; AWS S3 or Cloudflare R2 for hosted deployments).
 - ClamAV daemon reachable on TCP port 3310.
 - FFmpeg and FFprobe (included in the worker Docker image).
 
