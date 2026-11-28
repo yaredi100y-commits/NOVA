@@ -260,7 +260,7 @@ export class MediaStorageService {
   }
 
 
-  async createProfileImageDeliveryUrl(ownerId: string, processedObjectKey: string) {
+  async createProfileImageDeliveryUrl(ownerId: string, processedObjectKey: string): Promise<string | null> {
     const asset = await this.prisma.mediaAsset.findFirst({
       where: {
         ownerId,
@@ -270,14 +270,9 @@ export class MediaStorageService {
       },
       select: { processedObjectKey: true },
     });
-    if (!asset?.processedObjectKey) {
-      throw new NotFoundException('Profile image not found');
-    }
+    if (!asset?.processedObjectKey) return null;
     const expiresInSeconds = this.ttl('MEDIA_DOWNLOAD_URL_TTL_SECONDS', 300);
-    return {
-      url: await this.createDeliveryUrl(asset.processedObjectKey, expiresInSeconds),
-      expiresInSeconds,
-    };
+    return this.createDeliveryUrl(asset.processedObjectKey, expiresInSeconds);
   }
 
   async createContentDeliveryUrls(
