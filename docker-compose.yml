@@ -299,11 +299,7 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-ops@example.invalid}
-      ALERTMANAGER_WEBHOOK_TOKEN: ${ALERTMANAGER_WEBHOOK_TOKEN:-local-webhook-token-change-before-deploy}
-    depends_on:
-      prometheus:
-        condition: service_healthy
-
+ 
 volumes:
   nova_postgres_data:
   nova_redis_data:
