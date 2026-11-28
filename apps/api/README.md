@@ -31,7 +31,7 @@ The health endpoint confirms that the HTTP process is responding. It is not a su
 - `POST /auth/refresh`
 - `POST /auth/logout`
 - `GET /auth/me` (Bearer access token required)
-- `GET /profile/me` (Bearer access token required)
+- `GET /users/me/profile` (Bearer access token required)
 - `POST /media/uploads` (Bearer access token required)
 - `POST /media/uploads/:assetId/complete` (Bearer access token required)
 - `GET /media/:assetId` (Bearer access token required)
@@ -60,6 +60,16 @@ To inspect migration state from inside the API container:
 docker compose exec api npx prisma migrate status
 ```
 
-## Verification status
+## Integration tests
 
-CI currently runs API unit/build checks and a separate media-infrastructure smoke test. Starting this Compose stack and receiving a healthy response does not by itself prove registration, authentication, content, advertising, or media upload flows end-to-end. Those flows require authenticated integration tests against the running services before production release.
+The API CI starts real PostgreSQL and Redis services plus Mailpit for SMTP capture, applies the checked-in Prisma migrations, starts the compiled NestJS HTTP server, and runs `npm run test:e2e`.
+
+The HTTP integration suite verifies registration, email verification through the captured SMTP message, login/session creation, rejection of unauthenticated and invalid-password requests, JWT-protected profile access, content creation/listing in PostgreSQL, and refresh-token rotation/replay rejection.
+
+Run the integration suite against a running API and Mailpit instance with:
+
+```bash
+npm run test:e2e
+```
+
+This suite does not yet verify the complete S3 upload-to-READY media flow, advertising delivery, or production deployment. Those require separate end-to-end suites and infrastructure validation before production release.
