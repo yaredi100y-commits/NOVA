@@ -22,6 +22,13 @@ enum AccountType {
   BUSINESS
 }
 
+enum FollowRequestStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELED
+}
+
 enum VerificationPurpose {
   EMAIL_VERIFICATION
   PASSWORD_RESET
@@ -54,6 +61,8 @@ model User {
   oauthAccounts  OAuthAccount[]
   consents       ConsentRecord[]
   verificationCodes VerificationCode[]
+  sentFollowRequests FollowRequest[] @relation("FollowRequestSender")
+  receivedFollowRequests FollowRequest[] @relation("FollowRequestRecipient")
 
   @@index([status, createdAt])
   @@map("users")
@@ -164,4 +173,20 @@ model VerificationCode {
   @@index([userId, purpose, createdAt])
   @@index([expiresAt])
   @@map("verification_codes")
+}
+
+model FollowRequest {
+  id          String              @id @default(uuid()) @db.Uuid
+  senderId    String              @map("sender_id") @db.Uuid
+  recipientId String              @map("recipient_id") @db.Uuid
+  status      FollowRequestStatus @default(PENDING)
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  respondedAt DateTime?           @map("responded_at") @db.Timestamptz(6)
+  sender    User @relation("FollowRequestSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient User @relation("FollowRequestRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  @@unique([senderId, recipientId])
+  @@index([recipientId, status, createdAt])
+  @@index([senderId, status, createdAt])
+  @@map("follow_requests")
 }
