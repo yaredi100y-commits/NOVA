@@ -1,7 +1,6 @@
-import { Injectable, MessageEvent, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, MessageEvent, NotFoundException } from '@nestjs/common';
 import { NotificationType } from '@prisma/client';
-import { Observable, Subject, interval, merge } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { Observable, Subject, interval } from 'rxjs';
 import { PrismaService } from '../prisma/prisma.service';
 
 type CreateNotificationInput = {
@@ -16,26 +15,32 @@ type CreateNotificationInput = {
 
 @Injectable()
 export class NotificationsService {
+  private readonly logger = new Logger(NotificationsService.name);
   private readonly streams = new Map<string, Set<Subject<MessageEvent>>>();
 
   constructor(private readonly prisma: PrismaService) {}
 
   async create(input: CreateNotificationInput) {
     if (input.actorId && input.actorId === input.recipientId) return null;
-    const notification = await this.prisma.notification.create({
-      data: {
-        recipientId: input.recipientId,
-        actorId: input.actorId ?? null,
-        type: input.type,
-        title: input.title,
-        body: input.body,
-        resourceType: input.resourceType,
-        resourceId: input.resourceId,
-      },
-      select: { id: true, type: true, title: true, body: true, resourceType: true, resourceId: true, createdAt: true },
-    });
-    this.publish(input.recipientId, { type: 'notification', data: notification });
-    return notification;
+    try {
+      const notification = await this.prisma.notification.create({
+        data: {
+          recipientId: input.recipientId,
+          actorId: input.actorId ?? null,
+          type: input.type,
+          title: input.title,
+          body: input.body,
+          resourceType: input.resourceType,
+          resourceId: input.resourceId,
+        },
+        select: { id: true, type: true, title: true, body: true, resourceType: true, resourceId: true, createdAt: true },
+      });
+      this.publish(input.recipientId, { type: 'notification', data: notification });
+      return notification;
+    } catch {
+      this.logger.error('Failed to persist a notification');
+      return null;
+    }
   }
 
   stream(userId: string): Observable<MessageEvent> {
@@ -122,6 +127,7 @@ export class NotificationsService {
       select: { id: true, readAt: true },
     });
     if (!existing) throw new NotFoundException('Notification not found');
+    this.publish(userId, { type: 'notification_read', data: existing });
     return existing;
   }
 
@@ -130,6 +136,7 @@ export class NotificationsService {
       where: { recipientId: userId, readAt: null },
       data: { readAt: new Date() },
     });
+    this.publish(userId, { type: 'notifications_read_all', data: { updatedCount: result.count } });
     return { updatedCount: result.count };
   }
 }
