@@ -1,3 +1,4 @@
+import { createServer } from 'node:http';
 import { Redis } from 'ioredis';
 import { Worker, Job } from 'bullmq';
 import { Pool } from 'pg';
@@ -14,6 +15,8 @@ const database = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 }
 const processor = new MediaProcessor(database);
 const recoveryQueue = new Queue('media-processing', { connection });
 const storageBucket = process.env.S3_BUCKET ?? '';
+let completedJobs = 0;
+let failedJobs = 0;
 const storageClient = new S3Client({
   region: process.env.S3_REGION ?? 'auto',
   endpoint: process.env.S3_ENDPOINT || undefined,
@@ -46,13 +49,53 @@ const worker = new Worker(
 );
 
 worker.on('completed', job => {
+  completedJobs += 1;
   process.stdout.write(JSON.stringify({ event: 'media_job_completed', jobId: job.id }) + '\n');
 });
 worker.on('failed', (job, error) => {
+  failedJobs += 1;
   process.stderr.write(JSON.stringify({
     event: 'media_job_failed', jobId: job?.id, error: error.message.slice(0, 300),
   }) + '\n');
 });
+
+const metricsServer = createServer((request, response) => {
+  if (request.url !== '/metrics') {
+    response.writeHead(404).end();
+    return;
+  }
+  void recoveryQueue.getJobCounts('waiting', 'active', 'completed', 'failed', 'delayed', 'paused').then(counts => {
+    const memory = process.memoryUsage();
+    const lines = [
+      '# HELP nova_media_worker_up Media worker process is running',
+      '# TYPE nova_media_worker_up gauge',
+      'nova_media_worker_up 1',
+      '# HELP nova_media_worker_concurrency Configured media worker concurrency',
+      '# TYPE nova_media_worker_concurrency gauge',
+      `nova_media_worker_concurrency ${concurrency}`,
+      '# HELP nova_media_worker_uptime_seconds Media worker uptime in seconds',
+      '# TYPE nova_media_worker_uptime_seconds gauge',
+      `nova_media_worker_uptime_seconds ${process.uptime()}`,
+      '# HELP nova_media_worker_resident_memory_bytes Media worker resident memory',
+      '# TYPE nova_media_worker_resident_memory_bytes gauge',
+      `nova_media_worker_resident_memory_bytes ${memory.rss}`,
+      '# HELP nova_media_jobs_completed_total Media jobs completed since process start',
+      '# TYPE nova_media_jobs_completed_total counter',
+      `nova_media_jobs_completed_total ${completedJobs}`,
+      '# HELP nova_media_jobs_failed_total Media jobs failed since process start',
+      '# TYPE nova_media_jobs_failed_total counter',
+      `nova_media_jobs_failed_total ${failedJobs}`,
+      '# HELP nova_bullmq_jobs Number of media jobs by queue state',
+      '# TYPE nova_bullmq_jobs gauge',
+      ...Object.entries(counts).map(([state, count]) => `nova_bullmq_jobs{queue="media-processing",state="${state}"} ${count}`),
+    ];
+    response.writeHead(200, { 'content-type': 'text/plain; version=0.0.4; charset=utf-8' });
+    response.end(lines.join(String.fromCharCode(10)) + String.fromCharCode(10));
+  }).catch(() => {
+    response.writeHead(503).end();
+  });
+});
+metricsServer.listen(Number(process.env.METRICS_PORT ?? 9464), '0.0.0.0');
 worker.on('error', error => {
   process.stderr.write(JSON.stringify({ event: 'media_worker_error', error: error.message }) + '\n');
 });
@@ -60,6 +103,7 @@ worker.on('error', error => {
 async function shutdown() {
   clearInterval(recoveryTimer);
   clearInterval(cleanupTimer);
+  await new Promise<void>(resolve => metricsServer.close(() => resolve()));
   await worker.close();
   await recoveryQueue.close();
   storageClient.destroy();
