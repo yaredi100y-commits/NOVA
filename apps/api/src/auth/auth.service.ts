@@ -19,7 +19,7 @@ export class AuthService {
     const email = dto.email.trim().toLowerCase();
     const username = dto.username.trim().toLowerCase();
     const existing = await this.prisma.user.findFirst({
-      where: { OR: [{ emailNormalized: email }, { profile: { usernameNormalized: username } }] },
+      where: { OR: [{ emailNormalized: email }, { profile: { is: { usernameNormalized: username } } }] },
       select: { id: true },
     });
     if (existing) throw new ConflictException('Account details are unavailable');
