@@ -70,8 +70,22 @@ export class NotificationsService {
   }
 
   async unreadCount(userId: string) {
+    const [blockedByMe, blockedMe] = await Promise.all([
+      this.prisma.block.findMany({ where: { blockerId: userId }, select: { blockedId: true } }),
+      this.prisma.block.findMany({ where: { blockedId: userId }, select: { blockerId: true } }),
+    ]);
+    const blockedActorIds = [
+      ...new Set([
+        ...blockedByMe.map((item) => item.blockedId),
+        ...blockedMe.map((item) => item.blockerId),
+      ]),
+    ];
     const count = await this.prisma.notification.count({
-      where: { recipientId: userId, readAt: null },
+      where: {
+        recipientId: userId,
+        readAt: null,
+        OR: [{ actorId: null }, { actorId: { notIn: blockedActorIds } }],
+      },
     });
     return { unreadCount: count };
   }
