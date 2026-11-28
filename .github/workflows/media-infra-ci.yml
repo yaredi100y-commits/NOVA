@@ -27,8 +27,29 @@ jobs:
 
       - name: Verify PostgreSQL and Redis
         run: |
-          docker compose exec -T postgres pg_isready -U nova -d nova
-          test "$(docker compose exec -T redis redis-cli ping | tr -d '\r')" = "PONG"
+          for attempt in $(seq 1 30); do
+            if docker compose exec -T postgres pg_isready -U nova -d nova >/dev/null 2>&1; then
+              echo "PostgreSQL is accepting connections"
+              break
+            fi
+            if [ "$attempt" -eq 30 ]; then
+              docker compose logs postgres
+              echo "PostgreSQL did not become ready"
+              exit 1
+            fi
+            sleep 2
+          done
+
+          for attempt in $(seq 1 30); do
+            if [ "$(docker compose exec -T redis redis-cli ping 2>/dev/null | tr -d '\r')" = "PONG" ]; then
+              echo "Redis is responding"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs redis
+          echo "Redis did not become ready"
+          exit 1
 
       - name: Verify Garage single-node storage and private bucket
         run: |
