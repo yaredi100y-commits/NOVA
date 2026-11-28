@@ -58,6 +58,31 @@ async function main() {
   assert.equal(registration.data?.user?.status, 'PENDING');
   console.log('PASS: registration persists a pending user through the real API');
 
+  // Exercise the unique-index race: both requests can pass the preflight
+  // lookup, but only one may create the same email/username.
+  const raceEmail = `nova.registration.race.${suffix}@example.test`;
+  const raceUsername = `race_${username.slice(-16)}`;
+  const raceBody = {
+    email: raceEmail,
+    password,
+    displayName: 'NOVA Registration Race',
+    username: raceUsername,
+  };
+  const raceResults = await Promise.all([
+    jsonRequest(`${API}/auth/register`, { method: 'POST', body: raceBody }),
+    jsonRequest(`${API}/auth/register`, { method: 'POST', body: raceBody }),
+  ]);
+  assert.deepEqual(
+    raceResults.map((result) => result.response.status).sort((a, b) => a - b),
+    [201, 409],
+    JSON.stringify(raceResults.map((result) => ({
+      status: result.response.status,
+      data: result.data,
+    }))),
+  );
+  console.log('PASS: concurrent duplicate registrations create exactly one account');
+
+
   const verificationCode = await waitFor(async () => {
     const listResponse = await fetch(`${MAILPIT}/api/v1/messages?limit=20`);
     if (!listResponse.ok) return null;
