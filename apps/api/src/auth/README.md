@@ -22,3 +22,21 @@
 - Security review, integration tests, and successful database migration.
 
 Do not expose these endpoints publicly until the outstanding controls and tests are completed. Never commit real JWT secrets or provider credentials.
+
+## Email verification and password reset added
+- Six-digit codes are generated using a cryptographically secure random generator.
+- Codes expire after 10 minutes and are stored as HMAC-SHA256 hashes using OTP_HASH_SECRET.
+- Previous unconsumed codes are invalidated when a new code is issued.
+- Verification attempts are limited to five per issued code.
+- Email verification activates a pending account.
+- Password reset invalidates existing sessions after changing the password.
+- SMTP delivery uses SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASSWORD, and SMTP_FROM.
+- API routes: POST /api/v1/auth/verify-email, /resend-verification, /password/forgot, and /password/reset.
+
+## Remaining security work
+- Add distributed rate limiting and abuse controls to registration, resend, login, and password reset.
+- Add a transactional outbox/retry mechanism for reliable email delivery.
+- Add refresh-token rotation/replay detection and logout endpoints.
+- Add concurrency-focused tests for OTP consumption and session revocation.
+- Configure production SMTP and unique high-entropy JWT_ACCESS_SECRET and OTP_HASH_SECRET values outside source control.
+- Generate Prisma Client, apply the migration, run build/lint/unit/integration tests, and perform security review.
