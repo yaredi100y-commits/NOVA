@@ -37,7 +37,30 @@ jobs:
             prom/prometheus:v3.2.1 \
             check rules /etc/prometheus/alerts.yml
           python -m json.tool infra/grafana/dashboards/nova-overview.json >/dev/null
-          docker run --rm --entrypoint /bin/amtool -v "$GITHUB_WORKSPACE/infra/alertmanager:/etc/alertmanager:ro" prom/alertmanager:v0.28.1 check-config /etc/alertmanager/alertmanager.yml
+          python - <<'PY'
+          from pathlib import Path
+          import re
+
+          values = {
+              "SMTP_HOST": "smtp.example.com",
+              "SMTP_PORT": "587",
+              "SMTP_FROM": "alerts@example.com",
+              "SMTP_USER": "ci-user",
+              "SMTP_PASSWORD": "ci-password",
+              "SMTP_REQUIRE_TLS": "true",
+              "ALERT_EMAIL_TO": "ops@example.com",
+          }
+          config = Path("infra/alertmanager/alertmanager.yml").read_text()
+          config = re.sub(
+              r"\$\{([A-Z_]+)\}",
+              lambda match: values[match.group(1)],
+              config,
+          )
+          Path("/tmp/nova-alertmanager-ci.yml").write_text(config)
+          PY
+          docker run --rm --entrypoint /bin/amtool \
+            -v "/tmp/nova-alertmanager-ci.yml:/etc/alertmanager/alertmanager.yml:ro" \
+            prom/alertmanager:v0.28.1 check-config /etc/alertmanager/alertmanager.yml
           node --check infra/whatsapp-alert-bridge/server.js
           node --test infra/whatsapp-alert-bridge/server.test.js
           docker compose config --quiet
