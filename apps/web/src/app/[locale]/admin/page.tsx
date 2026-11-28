@@ -10,7 +10,7 @@ type DashboardData = {
   moderation?: { openReports?: number; inReviewReports?: number };
   media?: { awaitingProcessing?: number };
   security?: { auditEventsLast30Days?: number };
-  advertising?: { status?: string; message?: string };
+  advertising?: { status?: string; delivery?: string; billing?: string; campaigns?: { total?: number; pendingReview?: number; active?: number } };
 };
 
 type Stats = Record<string, unknown>;
@@ -285,7 +285,7 @@ export default function AdminDashboardPage() {
         <section className="admin-panel admin-detail">
           <h2>{labels[active]}</h2>
           {active === 'overview' && overview?.advertising && (
-            <p className="admin-status">Advertising Engine: {overview.advertising.status}. {overview.advertising.message}</p>
+            <p className="admin-status">Advertising Engine: {overview.advertising.status}. Kampeni: {number(overview.advertising.campaigns?.total)} • Zinasubiri ukaguzi: {number(overview.advertising.campaigns?.pendingReview)} • Active: {number(overview.advertising.campaigns?.active)} • Delivery: {overview.advertising.delivery} • Billing: {overview.advertising.billing}</p>
           )}
           <pre>{activeData ? JSON.stringify(activeData, null, 2) : 'Ingiza token na bonyeza “Pakia takwimu” ili kuona taarifa.'}</pre>
           {overview?.generatedAt && <p className="admin-note">Imetengenezwa: {new Date(overview.generatedAt).toLocaleString()}</p>}
