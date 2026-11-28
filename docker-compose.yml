@@ -246,6 +246,51 @@ services:
       timeout: 5s
       retries: 5
 
+
+  whatsapp-alert-bridge:
+    build:
+      context: ./infra/whatsapp-alert-bridge
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    expose:
+      - "8090"
+    environment:
+      PORT: 8090
+      ALERTMANAGER_WEBHOOK_TOKEN: ${ALERTMANAGER_WEBHOOK_TOKEN:-local-webhook-token-change-before-deploy}
+      WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_RECIPIENT: ${WHATSAPP_RECIPIENT:-}
+      WHATSAPP_GRAPH_VERSION: ${WHATSAPP_GRAPH_VERSION:-v23.0}
+      WHATSAPP_ALERT_TEMPLATE: ${WHATSAPP_ALERT_TEMPLATE:-nova_alert_notification}
+      WHATSAPP_TEMPLATE_LANGUAGE: ${WHATSAPP_TEMPLATE_LANGUAGE:-en_US}
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    container_name: nova-alertmanager
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --config.expand-env
+      - --web.listen-address=0.0.0.0:9093
+    ports:
+      - "127.0.0.1:9093:9093"
+    volumes:
+      - ./infra/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - nova_alertmanager_data:/alertmanager
+    environment:
+      SMTP_HOST: ${SMTP_HOST:-localhost}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_FROM: ${SMTP_FROM:-alerts@nova.local}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-ops@example.invalid}
+      ALERTMANAGER_WEBHOOK_TOKEN: ${ALERTMANAGER_WEBHOOK_TOKEN:-local-webhook-token-change-before-deploy}
+    depends_on:
+      prometheus:
+        condition: service_healthy
+      whatsapp-alert-bridge:
+        condition: service_started
+
 volumes:
   nova_postgres_data:
   nova_redis_data:
@@ -253,3 +298,4 @@ volumes:
   nova_garage_data:
   nova_prometheus_data:
   nova_grafana_data:
+  nova_alertmanager_data:
