@@ -1,6 +1,6 @@
 {
   "@@locale": "fr",
-  "appName": "NOVA",
+  "appName": "WINNA",
   "home": "Accueil",
   "watch": "Regarder",
   "discover": "Découvrir",
@@ -8,5 +8,5 @@
   "profile": "Profil",
   "settings": "Paramètres",
   "language": "Langue",
-  "welcome": "Bienvenue sur NOVA"
+  "welcome": "Bienvenue sur WINNA"
 }
