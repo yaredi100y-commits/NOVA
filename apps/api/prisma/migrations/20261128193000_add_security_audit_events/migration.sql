@@ -19,3 +19,17 @@ CREATE INDEX "security_audit_events_actor_id_created_at_idx"
   ON "security_audit_events"("actor_id", "created_at");
 CREATE INDEX "security_audit_events_subject_id_created_at_idx"
   ON "security_audit_events"("subject_id", "created_at");
+
+-- Keep audit rows append-only for the application database role.
+CREATE FUNCTION nova_prevent_security_audit_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  RAISE EXCEPTION 'security audit events are append-only';
+END;
+$$;
+
+CREATE TRIGGER security_audit_events_no_update
+BEFORE UPDATE OR DELETE ON "security_audit_events"
+FOR EACH ROW EXECUTE FUNCTION nova_prevent_security_audit_mutation();
