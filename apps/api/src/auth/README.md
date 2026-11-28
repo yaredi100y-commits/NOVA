@@ -95,3 +95,22 @@ Serializable transaction. Duplicate assignment and missing revocation return
 conflict/not-found responses. This API is not yet a complete admin dashboard,
 and production deployment still requires migration/application verification
 and security review.
+
+
+## Admin dashboard API
+
+The Platform Owner-only dashboard exposes aggregate operational statistics:
+
+- `GET /admin/dashboard/overview` — user, content, moderation, media-processing,
+  and 30-day security-audit totals.
+- `GET /admin/dashboard/users` — account totals grouped by account status.
+- `GET /admin/dashboard/content` — content totals grouped by status and type.
+- `GET /admin/dashboard/moderation` — report totals grouped by workflow status.
+
+These endpoints return aggregate counts only; they do not return emails, phone
+numbers, access tokens, or individual account records. The overview explicitly
+marks advertising as `NOT_IMPLEMENTED`: the current Prisma schema does not yet
+contain campaign, impression, click, billing, or ad-delivery models, so no
+advertising performance is fabricated. Dashboard values are live database
+aggregates, not cached analytics. Production-scale dashboards will require
+query monitoring, caching/materialized aggregates, and authorization review.
