@@ -1,9 +1,26 @@
 import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { HttpMetricsService } from './health/http-metrics.service';
+import type { NextFunction, Request, Response } from 'express';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+
+  const httpMetrics = app.get(HttpMetricsService);
+  app.use((request: Request, response: Response, next: NextFunction) => {
+    const startedAt = process.hrtime.bigint();
+    response.on('finish', () => {
+      if (request.path === '/api/v1/health/metrics') return;
+      const routePath = request.route?.path;
+      const route = typeof routePath === 'string'
+        ? `${request.baseUrl ?? ''}${routePath}`
+        : 'unmatched';
+      const durationSeconds = Number(process.hrtime.bigint() - startedAt) / 1_000_000_000;
+      httpMetrics.record(request.method, route, response.statusCode, durationSeconds);
+    });
+    next();
+  });
 
   app.setGlobalPrefix('api');
   app.enableVersioning({
