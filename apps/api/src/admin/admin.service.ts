@@ -121,7 +121,7 @@ export class AdminService {
 
   async getDashboardOverview() {
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-    const [totalUsers, activeUsers, newUsers30d, totalContent, publishedContent, openReports, inReviewReports, unresolvedMedia, auditEvents30d] = await Promise.all([
+    const [totalUsers, activeUsers, newUsers30d, totalContent, publishedContent, openReports, inReviewReports, unresolvedMedia, auditEvents30d, totalAdCampaigns, pendingAdCampaigns, activeAdCampaigns] = await Promise.all([
       this.prisma.user.count({ where: { deletedAt: null } }),
       this.prisma.user.count({ where: { status: 'ACTIVE', deletedAt: null } }),
       this.prisma.user.count({ where: { createdAt: { gte: since }, deletedAt: null } }),
@@ -131,6 +131,9 @@ export class AdminService {
       this.prisma.moderationReport.count({ where: { status: 'IN_REVIEW' } }),
       this.prisma.mediaAsset.count({ where: { status: { in: ['PENDING', 'UPLOADED', 'PROCESSING'] } } }),
       this.prisma.securityAuditEvent.count({ where: { createdAt: { gte: since } } }),
+      this.prisma.adCampaign.count(),
+      this.prisma.adCampaign.count({ where: { status: 'PENDING_REVIEW' } }),
+      this.prisma.adCampaign.count({ where: { status: 'ACTIVE' } }),
     ]);
     return {
       generatedAt: new Date().toISOString(),
@@ -140,7 +143,7 @@ export class AdminService {
       moderation: { openReports, inReviewReports },
       media: { awaitingProcessing: unresolvedMedia },
       security: { auditEventsLast30Days: auditEvents30d },
-      advertising: { status: 'NOT_IMPLEMENTED', message: 'Advertising campaign and delivery models are not yet available in the API schema.' },
+      advertising: { status: 'FOUNDATION_READY', campaigns: { total: totalAdCampaigns, pendingReview: pendingAdCampaigns, active: activeAdCampaigns }, delivery: 'NOT_LIVE', billing: 'NOT_CONNECTED' },
     };
   }
 
