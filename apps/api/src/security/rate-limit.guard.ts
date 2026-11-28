@@ -3,7 +3,8 @@ import {
   CanActivate,
   ExecutionContext,
   Injectable,
-  TooManyRequestsException,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import {
@@ -70,10 +71,10 @@ export class RateLimitGuard implements CanActivate {
   }
 
   private throwRateLimited(retryAfterSeconds: number): never {
-    throw new TooManyRequestsException({
+    throw new HttpException({
       statusCode: 429,
       message: 'Too many requests. Please try again later.',
       retryAfterSeconds,
-    });
+    }, HttpStatus.TOO_MANY_REQUESTS);
   }
 }
