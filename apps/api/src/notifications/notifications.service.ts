@@ -32,9 +32,22 @@ export class NotificationsService {
     });
   }
 
-  list(userId: string) {
+  async list(userId: string) {
+    const [blockedByMe, blockedMe] = await Promise.all([
+      this.prisma.block.findMany({ where: { blockerId: userId }, select: { blockedId: true } }),
+      this.prisma.block.findMany({ where: { blockedId: userId }, select: { blockerId: true } }),
+    ]);
+    const blockedActorIds = [
+      ...new Set([
+        ...blockedByMe.map((item) => item.blockedId),
+        ...blockedMe.map((item) => item.blockerId),
+      ]),
+    ];
     return this.prisma.notification.findMany({
-      where: { recipientId: userId },
+      where: {
+        recipientId: userId,
+        OR: [{ actorId: null }, { actorId: { notIn: blockedActorIds } }],
+      },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: 50,
       select: {
