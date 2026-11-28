@@ -3,7 +3,9 @@ import { Worker, Job } from 'bullmq';
 import { Pool } from 'pg';
 import { MediaProcessor } from './media-processor.js';
 import { Queue } from 'bullmq';
+import { S3Client, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { recoverStalledMedia } from './media-recovery.js';
+import { cleanupExpiredMedia } from './media-cleanup.js';
 
 const connection = new Redis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379', {
   maxRetriesPerRequest: null,
@@ -11,6 +13,22 @@ const connection = new Redis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379', 
 const database = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
 const processor = new MediaProcessor(database);
 const recoveryQueue = new Queue('media-processing', { connection });
+const storageBucket = process.env.S3_BUCKET ?? '';
+const storageClient = new S3Client({
+  region: process.env.S3_REGION ?? 'auto',
+  endpoint: process.env.S3_ENDPOINT || undefined,
+  forcePathStyle: process.env.S3_FORCE_PATH_STYLE !== 'false',
+  credentials: {
+    accessKeyId: process.env.S3_ACCESS_KEY_ID ?? '',
+    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY ?? '',
+  },
+});
+async function deleteStoredMediaObject(key: string) {
+  if (!storageBucket || !key || key.startsWith('/') || key.includes('..')) {
+    throw new Error('Refusing unsafe media object deletion');
+  }
+  await storageClient.send(new DeleteObjectCommand({ Bucket: storageBucket, Key: key }));
+}
 const concurrency = Math.max(1, Math.min(4, Number(process.env.MEDIA_WORKER_CONCURRENCY ?? 1)));
 
 const worker = new Worker(
@@ -41,8 +59,10 @@ worker.on('error', error => {
 
 async function shutdown() {
   clearInterval(recoveryTimer);
+  clearInterval(cleanupTimer);
   await worker.close();
   await recoveryQueue.close();
+  storageClient.destroy();
   await database.end();
   await connection.quit();
   process.exit(0);
@@ -61,3 +81,15 @@ void recoverStalledMedia(database, recoveryQueue).catch(error => {
   process.stderr.write(JSON.stringify({ event: 'media_recovery_error', error: error instanceof Error ? error.message.slice(0, 300) : 'Unknown recovery error' }) + '\n');
 });
 process.stdout.write(JSON.stringify({ event: 'media_worker_started', concurrency }) + '\n');
+
+const cleanupTimer = setInterval(() => {
+  void cleanupExpiredMedia(database, deleteStoredMediaObject).then(count => {
+    if (count > 0) process.stdout.write(JSON.stringify({ event: 'media_cleanup_completed', count }) + '\\n');
+  }).catch(error => {
+    process.stderr.write(JSON.stringify({ event: 'media_cleanup_error', error: error instanceof Error ? error.message.slice(0, 300) : 'Unknown cleanup error' }) + '\\n');
+  });
+}, 60 * 60 * 1000);
+cleanupTimer.unref();
+void cleanupExpiredMedia(database, deleteStoredMediaObject).catch(error => {
+  process.stderr.write(JSON.stringify({ event: 'media_cleanup_error', error: error instanceof Error ? error.message.slice(0, 300) : 'Unknown cleanup error' }) + '\\n');
+});
