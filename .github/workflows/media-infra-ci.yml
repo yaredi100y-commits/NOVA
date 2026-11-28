@@ -39,6 +39,7 @@ jobs:
           python -m json.tool infra/grafana/dashboards/nova-overview.json >/dev/null
           docker run --rm --entrypoint /bin/amtool -v "$GITHUB_WORKSPACE/infra/alertmanager:/etc/alertmanager:ro" prom/alertmanager:v0.28.1 check-config /etc/alertmanager/alertmanager.yml
           node --check infra/whatsapp-alert-bridge/server.js
+          node --test infra/whatsapp-alert-bridge/server.test.js
           docker compose config --quiet
 
       - name: Start media infrastructure
