@@ -60,8 +60,8 @@ services:
       CLAMD_CONF_StreamMaxLength: 550M
       CLAMD_CONF_MaxFileSize: 550M
       CLAMD_CONF_MaxScanSize: 600M
-    expose:
-      - "3310"
+    ports:
+      - "127.0.0.1:3310:3310"
 
   api:
     build:
