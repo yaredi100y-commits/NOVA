@@ -7,6 +7,51 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum AdCampaignStatus {
+  DRAFT
+  PENDING_REVIEW
+  APPROVED
+  ACTIVE
+  PAUSED
+  COMPLETED
+  REJECTED
+}
+
+enum AdCreativeStatus {
+  DRAFT
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  ARCHIVED
+}
+
+enum AdPlacement {
+  FEED
+  VIDEO
+  SEARCH
+  SIDEBAR
+}
+
+enum AdDeliveryEventType {
+  IMPRESSION
+  CLICK
+  VIEW
+  CONVERSION
+}
+
+enum AdPersonalizationMode {
+  CONTEXTUAL
+  PERSONALIZED
+}
+
+enum AdBudgetTransactionType {
+  TOP_UP
+  RESERVATION
+  SPEND
+  REFUND
+  ADJUSTMENT
+}
+
 enum UserStatus {
   PENDING
   ACTIVE
@@ -174,6 +219,9 @@ model User {
   commentReactions CommentReaction[]
   mediaAssets MediaAsset[]
   securityAuditEvents SecurityAuditEvent[]
+  advertisingCampaigns AdCampaign[] @relation("AdvertiserCampaigns")
+  adBudgetTransactions AdBudgetTransaction[]
+  adDeliveryEvents AdDeliveryEvent[] @relation("AdViewerEvents")
 
   @@index([status, createdAt])
   @@map("users")
@@ -515,4 +563,90 @@ model SecurityAuditEvent {
   @@index([actorId, createdAt])
   @@index([subjectId, createdAt])
   @@map("security_audit_events")
+}
+
+
+model AdCampaign {
+  id                String           @id @default(uuid()) @db.Uuid
+  advertiserId      String           @map("advertiser_id") @db.Uuid
+  name              String           @db.VarChar(160)
+  status            AdCampaignStatus @default(DRAFT)
+  currency          String           @default("TZS") @db.Char(3)
+  totalBudgetMinor  BigInt           @map("total_budget_minor")
+  dailyBudgetMinor  BigInt?          @map("daily_budget_minor")
+  startsAt          DateTime?        @map("starts_at") @db.Timestamptz(6)
+  endsAt            DateTime?        @map("ends_at") @db.Timestamptz(6)
+  targeting         Json             @default("{}")
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  advertiser        User                 @relation("AdvertiserCampaigns", fields: [advertiserId], references: [id], onDelete: Restrict)
+  creatives         AdCreative[]
+  deliveryEvents    AdDeliveryEvent[]
+  budgetTransactions AdBudgetTransaction[]
+
+  @@index([advertiserId, status, createdAt])
+  @@index([status, startsAt, endsAt])
+  @@map("ad_campaigns")
+}
+
+model AdCreative {
+  id           String           @id @default(uuid()) @db.Uuid
+  campaignId   String           @map("campaign_id") @db.Uuid
+  name         String           @db.VarChar(160)
+  status       AdCreativeStatus @default(DRAFT)
+  placement    AdPlacement
+  headline     String           @db.VarChar(120)
+  body         String?          @db.VarChar(500)
+  destinationUrl String?        @map("destination_url") @db.VarChar(2048)
+  mediaObjectKey String?        @map("media_object_key") @db.VarChar(512)
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  campaign AdCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([campaignId, status])
+  @@index([placement, status])
+  @@map("ad_creatives")
+}
+
+model AdDeliveryEvent {
+  id                 String                @id @default(uuid()) @db.Uuid
+  campaignId         String                @map("campaign_id") @db.Uuid
+  creativeId         String                @map("creative_id") @db.Uuid
+  viewerUserId       String?               @map("viewer_user_id") @db.Uuid
+  eventType          AdDeliveryEventType   @map("event_type")
+  placement          AdPlacement
+  personalizationMode AdPersonalizationMode @default(CONTEXTUAL) @map("personalization_mode")
+  chargeMinor        BigInt                @default(0) @map("charge_minor")
+  currency           String                @default("TZS") @db.Char(3)
+  idempotencyKey     String                @unique @map("idempotency_key") @db.VarChar(128)
+  occurredAt         DateTime              @default(now()) @map("occurred_at") @db.Timestamptz(6)
+
+  campaign AdCampaign @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  viewer   User?       @relation("AdViewerEvents", fields: [viewerUserId], references: [id], onDelete: SetNull)
+
+  @@index([campaignId, eventType, occurredAt])
+  @@index([creativeId, eventType, occurredAt])
+  @@index([occurredAt])
+  @@map("ad_delivery_events")
+}
+
+model AdBudgetTransaction {
+  id             String                   @id @default(uuid()) @db.Uuid
+  campaignId     String                   @map("campaign_id") @db.Uuid
+  advertiserId   String                   @map("advertiser_id") @db.Uuid
+  type           AdBudgetTransactionType
+  amountMinor    BigInt                   @map("amount_minor")
+  currency       String                   @default("TZS") @db.Char(3)
+  reference      String?                  @unique @db.VarChar(128)
+  description    String?                  @db.VarChar(255)
+  createdAt      DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  campaign   AdCampaign @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  advertiser User       @relation(fields: [advertiserId], references: [id], onDelete: Restrict)
+
+  @@index([campaignId, createdAt])
+  @@index([advertiserId, createdAt])
+  @@map("ad_budget_transactions")
 }
