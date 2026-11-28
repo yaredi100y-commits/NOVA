@@ -64,10 +64,22 @@ async function sendWhatsApp(payload) {
     signal: AbortSignal.timeout(10000),
   });
 
-  if (!response.ok) {
-    const responseText = await response.text();
-    throw new Error(`WhatsApp API returned ${response.status}: ${responseText.slice(0, 500)}`);
+  const responseText = await response.text();
+  let result;
+  try {
+    result = JSON.parse(responseText);
+  } catch {
+    throw new Error(`WhatsApp API returned invalid JSON (HTTP ${response.status})`);
   }
+  if (!response.ok) {
+    const providerMessage = result.error?.message || `HTTP ${response.status}`;
+    throw new Error(`WhatsApp API delivery failed: ${String(providerMessage).slice(0, 300)}`);
+  }
+  const messageId = result.messages?.[0]?.id;
+  if (typeof messageId !== 'string' || !messageId.startsWith('wamid.')) {
+    throw new Error('WhatsApp API response did not contain a valid message ID');
+  }
+  return messageId;
 }
 
 const server = http.createServer(async (req, res) => {
@@ -90,8 +102,8 @@ const server = http.createServer(async (req, res) => {
       }
     }
     const payload = JSON.parse(raw);
-    await sendWhatsApp(payload);
-    return respond(res, 200, { status: 'sent' });
+    const providerMessageId = await sendWhatsApp(payload);
+    return respond(res, 200, { status: 'accepted_by_meta', provider_message_id: providerMessageId });
   } catch (error) {
     console.error('WhatsApp alert delivery failed:', error.message);
     return respond(res, 502, { error: 'delivery_failed' });
