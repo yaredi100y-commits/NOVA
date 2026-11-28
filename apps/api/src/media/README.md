@@ -40,6 +40,6 @@ Set `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY`. Se
 
 ## Important processing boundary
 
-The supplied MIME type and object metadata are not proof of the file's true contents. Before changing an asset to `READY`, a separate worker must inspect file signatures, scan for malware, enforce media duration/dimensions/codecs, transcode video/audio, generate thumbnails, and record processing outcomes. The current API intentionally does not expose download URLs for `PENDING` or `UPLOADED` assets. Do not treat `UPLOADED` as publishable media.
+The supplied MIME type and object metadata are not proof of the file's true contents. The presigned PUT URL remains usable until its expiry even after the completion endpoint is called, so a processing worker must not scan/promote an asset until `expiresAt` has passed. Before changing an asset to `READY`, a separate worker must inspect file signatures, scan for malware, enforce media duration/dimensions/codecs, transcode video/audio, generate thumbnails, and record processing outcomes. The current API intentionally does not expose download URLs for `PENDING` or `UPLOADED` assets. Do not treat `UPLOADED` as publishable media.
 
 Production follow-up work: worker queue/outbox, quarantine lifecycle and cleanup for expired uploads, storage lifecycle policies, per-user quotas and rate limits, image re-encoding, malware scanning, media transcoding, CDN delivery, signed download authorization for public/follower content, audit metrics, and automated tests.
