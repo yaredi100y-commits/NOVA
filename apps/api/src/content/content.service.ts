@@ -99,7 +99,7 @@ export class ContentService {
             : null;
           return {
             ...author,
-            profile: { ...safeProfile, avatarUrl: avatar?.url ?? null },
+            profile: { ...safeProfile, avatarUrl: avatar ?? null },
           };
         })()
       : author;
