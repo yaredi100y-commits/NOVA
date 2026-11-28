@@ -118,6 +118,52 @@ async function main() {
   assert.ok(list.data.some((item) => item.id === content.data.id));
   console.log('PASS: content listing reads the persisted record');
 
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/ZQAAAABJRU5ErkJggg==', 'base64');
+  const mediaUpload = await jsonRequest(`${API}/media/uploads`, {
+    method: 'POST',
+    token: login.data.accessToken,
+    body: { purpose: 'CONTENT', mimeType: 'image/png', sizeBytes: png.length, filename: 'nova-e2e.png' },
+  });
+  assert.equal(mediaUpload.response.status, 201, JSON.stringify(mediaUpload.data));
+  assert.equal(mediaUpload.data?.asset?.status, 'PENDING');
+  console.log('PASS: authenticated media upload creates a pending asset');
+
+  const putResponse = await fetch(mediaUpload.data.uploadUrl, {
+    method: 'PUT',
+    headers: mediaUpload.data.requiredHeaders,
+    body: png,
+  });
+  assert.ok(putResponse.ok, `presigned object upload failed: ${putResponse.status} ${await putResponse.text()}`);
+  console.log('PASS: bytes upload directly to private S3-compatible storage');
+
+  const completedUpload = await jsonRequest(`${API}/media/uploads/${mediaUpload.data.asset.id}/complete`, {
+    method: 'POST',
+    token: login.data.accessToken,
+  });
+  assert.equal(completedUpload.response.status, 201, JSON.stringify(completedUpload.data));
+  assert.equal(completedUpload.data?.status, 'UPLOADED');
+  console.log('PASS: API verifies object metadata and queues media processing');
+
+  const readyMedia = await waitFor(async () => {
+    const status = await jsonRequest(`${API}/media/${mediaUpload.data.asset.id}`, {
+      token: login.data.accessToken,
+    });
+    if (!status.response.ok) throw new Error(JSON.stringify(status.data));
+    if (status.data?.status === 'REJECTED') throw new Error('Media worker rejected the clean PNG fixture');
+    return status.data?.status === 'READY' ? status.data : null;
+  }, 'media worker to scan, process, and publish the image', 360000);
+  assert.equal(readyMedia.processedMimeType, 'image/webp');
+  console.log('PASS: ClamAV scan and image normalization complete; asset is READY');
+
+  const mediaDownload = await jsonRequest(`${API}/media/${mediaUpload.data.asset.id}/download`, {
+    token: login.data.accessToken,
+  });
+  assert.equal(mediaDownload.response.status, 200, JSON.stringify(mediaDownload.data));
+  const processedResponse = await fetch(mediaDownload.data.url);
+  assert.ok(processedResponse.ok, 'processed media download URL must resolve');
+  assert.match(processedResponse.headers.get('content-type') || '', /image\\/webp/i);
+  console.log('PASS: authenticated download returns only the processed WebP object');
+
   const invalidLogin = await jsonRequest(`${API}/auth/login`, {
     method: 'POST',
     body: { email, password: 'incorrect-password-123' },
