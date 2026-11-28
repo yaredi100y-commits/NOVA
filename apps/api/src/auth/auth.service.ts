@@ -1,11 +1,20 @@
-import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import { randomBytes, createHash } from 'node:crypto';
+import { randomBytes, randomInt, createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { VerifyCodeDto } from './dto/verify-code.dto';
+import { RequestResetDto } from './dto/request-reset.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
+import { EmailDeliveryService } from './email-delivery.service';
 
 @Injectable()
 export class AuthService {
@@ -13,7 +22,64 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
+    private readonly email: EmailDeliveryService,
   ) {}
+
+  private hashCode(userId: string, purpose: string, code: string): string {
+    const secret = this.config.getOrThrow<string>('OTP_HASH_SECRET');
+    return createHmac('sha256', secret).update(`${userId}:${purpose}:${code}`).digest('hex');
+  }
+
+  private async issueCode(userId: string, email: string, purpose: 'EMAIL_VERIFICATION' | 'PASSWORD_RESET') {
+    const code = randomInt(0, 1_000_000).toString().padStart(6, '0');
+    const now = new Date();
+    await this.prisma.$transaction([
+      this.prisma.verificationCode.updateMany({
+        where: { userId, purpose, consumedAt: null },
+        data: { consumedAt: now },
+      }),
+      this.prisma.verificationCode.create({
+        data: {
+          userId,
+          purpose,
+          codeHash: this.hashCode(userId, purpose, code),
+          expiresAt: new Date(now.getTime() + 10 * 60 * 1000),
+        },
+      }),
+    ]);
+    await this.email.sendCode(email, purpose, code);
+  }
+
+  private async consumeCode(email: string, purpose: 'EMAIL_VERIFICATION' | 'PASSWORD_RESET', code: string) {
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await this.prisma.user.findUnique({
+      where: { emailNormalized: normalizedEmail },
+      select: { id: true, status: true },
+    });
+    if (!user) throw new BadRequestException('Invalid or expired code');
+
+    const record = await this.prisma.verificationCode.findFirst({
+      where: {
+        userId: user.id,
+        purpose,
+        consumedAt: null,
+        expiresAt: { gt: new Date() },
+        attempts: { lt: 5 },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!record) throw new BadRequestException('Invalid or expired code');
+
+    const expected = Buffer.from(record.codeHash, 'hex');
+    const supplied = Buffer.from(this.hashCode(user.id, purpose, code), 'hex');
+    const matches = expected.length === supplied.length && timingSafeEqual(expected, supplied);
+    await this.prisma.verificationCode.update({
+      where: { id: record.id },
+      data: { attempts: { increment: 1 }, ...(matches ? { consumedAt: new Date() } : {}) },
+    });
+    if (!matches) throw new BadRequestException('Invalid or expired code');
+    return user;
+  }
 
   async register(dto: RegisterDto) {
     const email = dto.email.trim().toLowerCase();
@@ -42,10 +108,50 @@ export class AuthService {
       },
       select: { id: true, status: true, createdAt: true },
     });
-    return {
-      user,
-      message: 'Registration received. Account verification is required before sign-in.',
-    };
+    await this.issueCode(user.id, email, 'EMAIL_VERIFICATION');
+    return { user, message: 'Check your email for a verification code.' };
+  }
+
+  async verifyEmail(dto: VerifyCodeDto) {
+    const user = await this.consumeCode(dto.email, 'EMAIL_VERIFICATION', dto.code);
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { status: 'ACTIVE', emailVerifiedAt: new Date() },
+    });
+    return { message: 'Email verified. You can now sign in.' };
+  }
+
+  async resendVerification(dto: RequestResetDto) {
+    const email = dto.email.trim().toLowerCase();
+    const user = await this.prisma.user.findUnique({
+      where: { emailNormalized: email },
+      select: { id: true, status: true },
+    });
+    if (user?.status === 'PENDING') await this.issueCode(user.id, email, 'EMAIL_VERIFICATION');
+    return { message: 'If the account requires verification, a code will be sent.' };
+  }
+
+  async requestPasswordReset(dto: RequestResetDto) {
+    const email = dto.email.trim().toLowerCase();
+    const user = await this.prisma.user.findUnique({
+      where: { emailNormalized: email },
+      select: { id: true, status: true },
+    });
+    if (user?.status === 'ACTIVE') await this.issueCode(user.id, email, 'PASSWORD_RESET');
+    return { message: 'If an eligible account exists, password reset instructions will be sent.' };
+  }
+
+  async resetPassword(dto: ResetPasswordDto) {
+    const user = await this.consumeCode(dto.email, 'PASSWORD_RESET', dto.code);
+    const passwordHash = await bcrypt.hash(dto.newPassword, 12);
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: user.id }, data: { passwordHash } }),
+      this.prisma.session.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      }),
+    ]);
+    return { message: 'Password updated. Please sign in again.' };
   }
 
   async login(dto: LoginDto) {
