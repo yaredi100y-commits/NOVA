@@ -39,7 +39,7 @@ jobs:
           SMTP_FROM: ${{ secrets.SMTP_FROM }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
-          SMTP_REQUIRE_TLS: ${{ secrets.SMTP_REQUIRE_TLS }}
+          SMTP_REQUIRE_TLS: ${{ secrets.SMTP_REQUIRE_TLS || 'true' }}
           ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
         run: python infra/alertmanager/test-production-smtp.py
 
