@@ -8,12 +8,15 @@ import { CommentStatus, ReactionType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ContentService } from '../content/content.service';
 import { CreateCommentDto } from './dto/create-comment.dto';
+import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationType } from '@prisma/client';
 
 @Injectable()
 export class EngagementService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly content: ContentService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   private validateCursor(cursor?: string) {
@@ -94,12 +97,22 @@ export class EngagementService {
     const item = await this.content.getById(authorId, contentId);
     if (!item.allowComments) throw new ForbiddenException('Comments are disabled for this content');
     await this.assertInteractionAllowed(authorId, item.authorId);
-    return this.prisma.comment.create({
+    const comment = await this.prisma.comment.create({
       data: { contentId, authorId, body: input.body.trim() },
       include: {
         author: { select: { id: true, profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } },
       },
     });
+    await this.notifications.create({
+      recipientId: item.authorId,
+      actorId: authorId,
+      type: NotificationType.COMMENT,
+      title: 'New comment',
+      body: 'Someone commented on your content.',
+      resourceType: 'CONTENT',
+      resourceId: contentId,
+    });
+    return comment;
   }
 
   async reply(authorId: string, parentId: string, input: CreateCommentDto) {
@@ -112,12 +125,22 @@ export class EngagementService {
     if (!item.allowComments) throw new ForbiddenException('Comments are disabled for this content');
     await this.assertInteractionAllowed(authorId, item.authorId);
     await this.assertInteractionAllowed(authorId, parent.authorId);
-    return this.prisma.comment.create({
+    const reply = await this.prisma.comment.create({
       data: { contentId: parent.contentId, parentId, authorId, body: input.body.trim() },
       include: {
         author: { select: { id: true, profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } },
       },
     });
+    await this.notifications.create({
+      recipientId: parent.authorId,
+      actorId: authorId,
+      type: NotificationType.REPLY,
+      title: 'New reply',
+      body: 'Someone replied to your comment.',
+      resourceType: 'COMMENT',
+      resourceId: parentId,
+    });
+    return reply;
   }
 
   async updateComment(authorId: string, commentId: string, input: CreateCommentDto) {
@@ -141,12 +164,28 @@ export class EngagementService {
   async setContentReaction(userId: string, contentId: string, type: ReactionType) {
     const item = await this.content.getById(userId, contentId);
     await this.assertInteractionAllowed(userId, item.authorId);
-    return this.prisma.contentReaction.upsert({
+    const existing = await this.prisma.contentReaction.findUnique({
+      where: { contentId_userId: { contentId, userId } },
+      select: { id: true },
+    });
+    const reaction = await this.prisma.contentReaction.upsert({
       where: { contentId_userId: { contentId, userId } },
       create: { contentId, userId, type },
       update: { type },
       select: { contentId: true, type: true, createdAt: true, updatedAt: true },
     });
+    if (!existing) {
+      await this.notifications.create({
+        recipientId: item.authorId,
+        actorId: userId,
+        type: NotificationType.CONTENT_REACTION,
+        title: 'New reaction',
+        body: 'Someone reacted to your content.',
+        resourceType: 'CONTENT',
+        resourceId: contentId,
+      });
+    }
+    return reaction;
   }
 
   async removeContentReaction(userId: string, contentId: string) {
@@ -164,12 +203,28 @@ export class EngagementService {
     const item = await this.content.getById(userId, comment.contentId);
     await this.assertInteractionAllowed(userId, item.authorId);
     await this.assertInteractionAllowed(userId, comment.authorId);
-    return this.prisma.commentReaction.upsert({
+    const existing = await this.prisma.commentReaction.findUnique({
+      where: { commentId_userId: { commentId, userId } },
+      select: { id: true },
+    });
+    const reaction = await this.prisma.commentReaction.upsert({
       where: { commentId_userId: { commentId, userId } },
       create: { commentId, userId, type },
       update: { type },
       select: { commentId: true, type: true, createdAt: true, updatedAt: true },
     });
+    if (!existing) {
+      await this.notifications.create({
+        recipientId: comment.authorId,
+        actorId: userId,
+        type: NotificationType.COMMENT_REACTION,
+        title: 'New comment reaction',
+        body: 'Someone reacted to your comment.',
+        resourceType: 'COMMENT',
+        resourceId: commentId,
+      });
+    }
+    return reaction;
   }
 
   async removeCommentReaction(userId: string, commentId: string) {
