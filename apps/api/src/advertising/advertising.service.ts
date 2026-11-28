@@ -1,0 +1,120 @@
+import { ForbiddenException, Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { CreateCampaignDto } from './dto/create-campaign.dto';
+import { CreateCreativeDto } from './dto/create-creative.dto';
+
+@Injectable()
+export class AdvertisingService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  private async assertAdvertiser(userId: string): Promise<void> {
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, status: 'ACTIVE', deletedAt: null },
+      select: { profile: { select: { accountType: true } } },
+    });
+    if (!user || user.profile?.accountType !== 'ADVERTISER') {
+      throw new ForbiddenException('An active ADVERTISER account is required');
+    }
+  }
+
+  async createCampaign(userId: string, dto: CreateCampaignDto) {
+    await this.assertAdvertiser(userId);
+    if (dto.dailyBudgetMinor !== undefined && dto.dailyBudgetMinor > dto.totalBudgetMinor) {
+      throw new BadRequestException('Daily budget cannot exceed total budget');
+    }
+    const startsAt = dto.startsAt ? new Date(dto.startsAt) : null;
+    const endsAt = dto.endsAt ? new Date(dto.endsAt) : null;
+    if (startsAt && endsAt && endsAt <= startsAt) {
+      throw new BadRequestException('Campaign end must be later than start');
+    }
+    const targeting = {
+      countryCodes: [...new Set(dto.countryCodes ?? [])],
+      languages: [...new Set(dto.languages ?? [])],
+      targetingPolicy: 'NON_SENSITIVE_CONTEXTUAL_ONLY',
+    };
+    return this.prisma.adCampaign.create({
+      data: {
+        advertiserId: userId,
+        name: dto.name.trim(),
+        totalBudgetMinor: BigInt(dto.totalBudgetMinor),
+        dailyBudgetMinor: dto.dailyBudgetMinor === undefined ? null : BigInt(dto.dailyBudgetMinor),
+        startsAt,
+        endsAt,
+        targeting,
+      },
+      select: {
+        id: true, name: true, status: true, currency: true,
+        totalBudgetMinor: true, dailyBudgetMinor: true, startsAt: true, endsAt: true,
+        targeting: true, createdAt: true,
+      },
+    }).then((campaign) => ({
+      ...campaign,
+      totalBudgetMinor: campaign.totalBudgetMinor.toString(),
+      dailyBudgetMinor: campaign.dailyBudgetMinor?.toString() ?? null,
+    }));
+  }
+
+  async listCampaigns(userId: string) {
+    await this.assertAdvertiser(userId);
+    const campaigns = await this.prisma.adCampaign.findMany({
+      where: { advertiserId: userId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: {
+        id: true, name: true, status: true, currency: true,
+        totalBudgetMinor: true, dailyBudgetMinor: true, startsAt: true, endsAt: true,
+        targeting: true, createdAt: true,
+        _count: { select: { creatives: true } },
+      },
+    });
+    return campaigns.map((campaign) => ({
+      ...campaign,
+      totalBudgetMinor: campaign.totalBudgetMinor.toString(),
+      dailyBudgetMinor: campaign.dailyBudgetMinor?.toString() ?? null,
+    }));
+  }
+
+  async createCreative(userId: string, campaignId: string, dto: CreateCreativeDto) {
+    await this.assertAdvertiser(userId);
+    const campaign = await this.prisma.adCampaign.findFirst({
+      where: { id: campaignId, advertiserId: userId, status: 'DRAFT' },
+      select: { id: true },
+    });
+    if (!campaign) throw new NotFoundException('Draft campaign not found');
+    return this.prisma.adCreative.create({
+      data: {
+        campaignId,
+        name: dto.name.trim(),
+        placement: dto.placement,
+        headline: dto.headline.trim(),
+        body: dto.body?.trim(),
+        destinationUrl: dto.destinationUrl,
+        mediaObjectKey: dto.mediaObjectKey,
+      },
+      select: {
+        id: true, campaignId: true, name: true, status: true, placement: true,
+        headline: true, body: true, destinationUrl: true, createdAt: true,
+      },
+    });
+  }
+
+  async submitCampaign(userId: string, campaignId: string) {
+    await this.assertAdvertiser(userId);
+    return this.prisma.$transaction(async (tx) => {
+      const campaign = await tx.adCampaign.findFirst({
+        where: { id: campaignId, advertiserId: userId, status: 'DRAFT' },
+        select: { id: true, _count: { select: { creatives: true } } },
+      });
+      if (!campaign) throw new NotFoundException('Draft campaign not found');
+      if (campaign._count.creatives < 1) {
+        throw new BadRequestException('Add at least one creative before submitting the campaign');
+      }
+      const changed = await tx.adCampaign.updateMany({
+        where: { id: campaignId, advertiserId: userId, status: 'DRAFT' },
+        data: { status: 'PENDING_REVIEW' },
+      });
+      if (changed.count !== 1) throw new BadRequestException('Campaign state changed; refresh and retry');
+      return { campaignId, status: 'PENDING_REVIEW' as const };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
+}
