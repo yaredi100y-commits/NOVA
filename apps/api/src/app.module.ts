@@ -12,6 +12,7 @@ import { ContentModule } from './content/content.module';
 import { EngagementModule } from './engagement/engagement.module';
 import { MediaModule } from './media/media.module';
 import { SecurityModule } from './security/security.module';
+import { AdminModule } from './admin/admin.module';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { SecurityModule } from './security/security.module';
     ContentModule,
     EngagementModule,
     MediaModule,
+    AdminModule,
   ],
 })
 export class AppModule {}
