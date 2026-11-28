@@ -22,6 +22,13 @@ async function bootstrap() {
     }),
   );
 
+  // Only trust the explicitly configured reverse-proxy hop count. The API is
+  // not published directly by Compose; Nginx is the single ingress proxy.
+  const proxyHops = Number(process.env.TRUST_PROXY_HOPS ?? 0);
+  if (Number.isInteger(proxyHops) && proxyHops > 0) {
+    app.getHttpAdapter().getInstance().set('trust proxy', proxyHops);
+  }
+
   const port = Number(process.env.PORT ?? 3000);
   await app.listen(port, '0.0.0.0');
 }
