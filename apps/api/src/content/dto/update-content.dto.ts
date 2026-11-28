@@ -29,6 +29,10 @@ export class UpdateContentDto {
   thumbnailObjectKey?: string;
 
   @IsOptional()
+  @IsBoolean()
+  allowComments?: boolean;
+
+  @IsOptional()
   @IsInt()
   @Min(1)
   durationSeconds?: number;
