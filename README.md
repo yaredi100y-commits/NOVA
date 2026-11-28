@@ -103,3 +103,10 @@ python infra/alertmanager/test-production-smtp.py
 The script uses `SMTP_HOST`, `SMTP_PORT`, `SMTP_REQUIRE_TLS`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASSWORD`, and `ALERT_EMAIL_TO`. With TLS required, it uses STARTTLS and verifies the server certificate. It sends one clearly labelled test email; check the authorized mailbox and its spam/quarantine folder. A server accepting the SMTP message is not by itself proof that it reached the inbox. Confirm receipt before switching Alertmanager from test settings to production settings.
 
 NOVA notifications use email only. WhatsApp alert delivery is not part of the deployment.
+
+
+## Security telemetry (initial phase)
+
+The API exports bounded-cardinality `nova_security_events_total` counters for authentication login failures (unknown account, invalid password, inactive account) and rate-limit blocks (IP bucket, account bucket). The counters contain no raw email addresses, IP addresses, passwords, OTPs, access tokens, or refresh tokens. Prometheus alerts when aggregate login failures or rate-limit blocks remain elevated.
+
+These are operational aggregate counters held in each API process; they are not a durable, per-user security audit trail and reset when a process restarts. They also do not yet cover privileged account changes, role/permission changes, session revocations, or suspicious account lifecycle events. Those require a restricted, durable audit-event store and explicit instrumentation at each sensitive operation before security coverage can be considered complete. Alert thresholds are initial heuristics and may need tuning to reduce false positives.
