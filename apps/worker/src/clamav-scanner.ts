@@ -21,7 +21,7 @@ export async function scanWithClamAv(path: string): Promise<void> {
   });
 
   try {
-    socket.write(Buffer.from('zINSTREAM\\0'));
+    socket.write(Buffer.from('zINSTREAM\0'));
     for await (const raw of createReadStream(path)) {
       const chunk = Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
       const size = Buffer.alloc(4);
@@ -34,7 +34,7 @@ export async function scanWithClamAv(path: string): Promise<void> {
       let result = '';
       socket.on('data', (data: Buffer) => {
         result += data.toString('utf8');
-        if (result.includes('\\0')) resolve(result.replace(/\\0/g, '').trim());
+        if (result.includes('\0')) resolve(result.replace(/\0/g, '').trim());
       });
       socket.once('error', reject);
       socket.once('timeout', () => reject(new Error('ClamAV scan timed out')));
