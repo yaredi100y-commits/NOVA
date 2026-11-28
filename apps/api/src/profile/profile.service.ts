@@ -103,10 +103,12 @@ export class ProfileService {
       throw new ForbiddenException('Unsupported profile image purpose');
     }
     const processedObjectKey = await this.media.getReadyProfileImageAsset(userId, assetId, purpose);
-    const field = purpose === MediaPurpose.AVATAR ? 'avatarObjectKey' : 'coverObjectKey';
+    const imageData = purpose === MediaPurpose.AVATAR
+      ? { avatarObjectKey: processedObjectKey }
+      : { coverObjectKey: processedObjectKey };
     const updated = await this.prisma.profile.update({
       where: { userId },
-      data: { [field]: processedObjectKey },
+      data: imageData,
       select: {
         id: true, userId: true, accountType: true, displayName: true, username: true,
         bio: true, avatarObjectKey: true, coverObjectKey: true, preferredLanguage: true,
@@ -120,10 +122,12 @@ export class ProfileService {
     if (purpose !== MediaPurpose.AVATAR && purpose !== MediaPurpose.COVER) {
       throw new ForbiddenException('Unsupported profile image purpose');
     }
-    const field = purpose === MediaPurpose.AVATAR ? 'avatarObjectKey' : 'coverObjectKey';
+    const imageData = purpose === MediaPurpose.AVATAR
+      ? { avatarObjectKey: null }
+      : { coverObjectKey: null };
     const updated = await this.prisma.profile.update({
       where: { userId },
-      data: { [field]: null },
+      data: imageData,
       select: {
         id: true, userId: true, accountType: true, displayName: true, username: true,
         bio: true, avatarObjectKey: true, coverObjectKey: true, preferredLanguage: true,
