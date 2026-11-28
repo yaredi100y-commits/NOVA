@@ -26,7 +26,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Validate Prometheus configuration, alert rules, and Grafana dashboard JSON
+      - name: Validate Prometheus, Alertmanager, and Grafana configuration
         run: |
           docker run --rm --entrypoint /bin/promtool \
             -v "$GITHUB_WORKSPACE/infra/prometheus:/etc/prometheus:ro" \
@@ -37,29 +37,17 @@ jobs:
             prom/prometheus:v3.2.1 \
             check rules /etc/prometheus/alerts.yml
           python -m json.tool infra/grafana/dashboards/nova-overview.json >/dev/null
-          python - <<'PY'
-          from pathlib import Path
-          import re
-
-          values = {
-              "SMTP_HOST": "smtp.example.com",
-              "SMTP_PORT": "587",
-              "SMTP_FROM": "alerts@example.com",
-              "SMTP_USER": "ci-user",
-              "SMTP_PASSWORD": "ci-password",
-              "SMTP_REQUIRE_TLS": "true",
-              "ALERT_EMAIL_TO": "ops@example.com",
-          }
-          config = Path("infra/alertmanager/alertmanager.yml").read_text()
-          config = re.sub(
-              r"\$\{([A-Z_]+)\}",
-              lambda match: values[match.group(1)],
-              config,
-          )
-          Path("/tmp/nova-alertmanager-ci.yml").write_text(config)
-          PY
-          docker run --rm --entrypoint /bin/amtool \
-            -v "/tmp/nova-alertmanager-ci.yml:/etc/alertmanager/alertmanager.yml:ro" \
+          SMTP_HOST=smtp.example.com \
+          SMTP_PORT=587 \
+          SMTP_FROM=alerts@example.com \
+          SMTP_USER=ci-user \
+          SMTP_PASSWORD=ci-password \
+          SMTP_REQUIRE_TLS=true \
+          ALERT_EMAIL_TO=ops@example.com \
+            python infra/alertmanager/render-config.py
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE/infra/alertmanager/alertmanager.rendered.yml:/etc/alertmanager/alertmanager.yml:ro" \
+            --entrypoint /bin/amtool \
             prom/alertmanager:v0.28.1 check-config /etc/alertmanager/alertmanager.yml
           node --check infra/whatsapp-alert-bridge/server.js
           node --test infra/whatsapp-alert-bridge/server.test.js
@@ -74,7 +62,8 @@ jobs:
           SMTP_USER= \
           SMTP_PASSWORD= \
           ALERT_EMAIL_TO=ops@example.invalid \
-            docker compose --profile email-test up -d mailpit alertmanager
+            python infra/alertmanager/render-config.py
+          docker compose --profile email-test up -d mailpit alertmanager
           python infra/alertmanager/test-email-e2e.py
           docker compose stop alertmanager mailpit
 
@@ -139,7 +128,7 @@ jobs:
 
       - name: Collect service logs on failure
         if: failure()
-        run: docker compose logs --no-color postgres redis garage clamav
+        run: docker compose logs --no-color alertmanager mailpit postgres redis garage clamav
 
       - name: Stop services
         if: always()
