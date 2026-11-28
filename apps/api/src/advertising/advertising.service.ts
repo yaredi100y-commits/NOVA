@@ -147,4 +147,32 @@ export class AdvertisingService {
       return { campaignId, status: 'PENDING_REVIEW' as const };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
+  async reviewCampaign(actorId: string, campaignId: string, decision: 'APPROVE' | 'REJECT', notes?: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const campaign = await tx.adCampaign.findFirst({
+        where: { id: campaignId, status: 'PENDING_REVIEW' },
+        select: { id: true },
+      });
+      if (!campaign) throw new NotFoundException('Campaign awaiting review not found');
+      const status = decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
+      const changed = await tx.adCampaign.updateMany({
+        where: { id: campaignId, status: 'PENDING_REVIEW' },
+        data: { status },
+      });
+      if (changed.count !== 1) throw new BadRequestException('Campaign review state changed; refresh and retry');
+      await tx.adCreative.updateMany({
+        where: { campaignId, status: 'PENDING_REVIEW' },
+        data: { status: decision === 'APPROVE' ? 'APPROVED' : 'REJECTED' },
+      });
+      await tx.securityAuditEvent.create({
+        data: {
+          actorId, eventType: 'advertising.campaign.reviewed', outcome: 'SUCCESS',
+          reason: 'platform_owner_advertising_review', subjectId: campaignId,
+          metadata: { campaignId, decision, notes: notes?.trim() || null, status },
+        },
+      });
+      return { campaignId, status };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
+
 }
