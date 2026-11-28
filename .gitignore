@@ -4,6 +4,7 @@ coverage/
 .env
 .env.*
 !.env.example
+infra/alertmanager/alertmanager.rendered.yml
 .DS_Store
 *.log
 .next/
