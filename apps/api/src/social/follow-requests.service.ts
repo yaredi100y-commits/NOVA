@@ -13,6 +13,9 @@ export class FollowRequestsService {
       select: { id: true, profile: { select: { isPrivate: true } } },
     });
     if (!recipient?.profile) throw new NotFoundException('Profile not found');
+    if (await this.isBlockedEitherWay(senderId, recipientId)) {
+      throw new ForbiddenException('This follow action is unavailable');
+    }
 
     const existing = await this.prisma.followRequest.findUnique({
       where: { senderId_recipientId: { senderId, recipientId } },
@@ -101,8 +104,73 @@ export class FollowRequestsService {
     });
   }
 
+  async block(blockerId: string, blockedId: string) {
+    if (blockerId === blockedId) throw new ConflictException('You cannot block your own profile');
+    const target = await this.prisma.user.findFirst({
+      where: { id: blockedId, status: 'ACTIVE', deletedAt: null, profile: { isNot: null } },
+      select: { id: true },
+    });
+    if (!target) throw new NotFoundException('Profile not found');
+
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.block.findUnique({
+        where: { blockerId_blockedId: { blockerId, blockedId } },
+      });
+      const record = existing ?? await tx.block.create({ data: { blockerId, blockedId } });
+      await tx.followRequest.updateMany({
+        where: {
+          status: { in: [FollowRequestStatus.PENDING, FollowRequestStatus.ACCEPTED] },
+          OR: [
+            { senderId: blockerId, recipientId: blockedId },
+            { senderId: blockedId, recipientId: blockerId },
+          ],
+        },
+        data: { status: FollowRequestStatus.CANCELED, respondedAt: new Date() },
+      });
+      return { id: record.id, blockedUserId: blockedId, createdAt: record.createdAt };
+    });
+  }
+
+  async unblock(blockerId: string, blockedId: string) {
+    const result = await this.prisma.block.deleteMany({ where: { blockerId, blockedId } });
+    if (result.count !== 1) throw new NotFoundException('Block relationship not found');
+    return { blockedUserId: blockedId, unblocked: true };
+  }
+
+  listBlockedUsers(blockerId: string) {
+    return this.prisma.block.findMany({
+      where: { blockerId },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      select: {
+        id: true,
+        createdAt: true,
+        blocked: {
+          select: {
+            id: true,
+            profile: { select: { displayName: true, username: true, avatarObjectKey: true } },
+          },
+        },
+      },
+    });
+  }
+
+  private async isBlockedEitherWay(firstUserId: string, secondUserId: string) {
+    const block = await this.prisma.block.findFirst({
+      where: {
+        OR: [
+          { blockerId: firstUserId, blockedId: secondUserId },
+          { blockerId: secondUserId, blockedId: firstUserId },
+        ],
+      },
+      select: { id: true },
+    });
+    return Boolean(block);
+  }
+
   async canViewPrivateProfile(viewerId: string | null, ownerId: string) {
     if (viewerId === ownerId) return true;
+    if (viewerId && await this.isBlockedEitherWay(viewerId, ownerId)) return false;
     const owner = await this.prisma.profile.findUnique({ where: { userId: ownerId }, select: { isPrivate: true } });
     if (!owner) return false;
     if (!owner.isPrivate) return true;
