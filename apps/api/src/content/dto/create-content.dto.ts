@@ -38,5 +38,9 @@ export class CreateContentDto {
 
   @IsOptional()
   @IsBoolean()
+  allowComments?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
   publish?: boolean;
 }
