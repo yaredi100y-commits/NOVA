@@ -1,5 +1,5 @@
 import { ContentVisibility } from '@prisma/client';
-import { IsEnum, IsInt, IsOptional, IsString, MaxLength, Min, MinLength } from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, MaxLength, Min, MinLength } from 'class-validator';
 
 export class UpdateContentDto {
   @IsOptional()
