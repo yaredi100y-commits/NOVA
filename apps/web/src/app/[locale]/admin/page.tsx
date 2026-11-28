@@ -14,6 +14,12 @@ type DashboardData = {
 };
 
 type Stats = Record<string, unknown>;
+type AdminUser = {
+  id: string; email: string; status: string; createdAt: string;
+  profile?: { displayName?: string | null; username?: string | null; accountType?: string | null };
+  roles: string[];
+};
+type UserList = { items: AdminUser[]; pagination: { page: number; pageSize: number; total: number; totalPages: number } };
 
 const resources = ['overview', 'users', 'content', 'moderation'] as const;
 type Resource = (typeof resources)[number];
@@ -35,6 +41,12 @@ export default function AdminDashboardPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [active, setActive] = useState<Resource>('overview');
+  const [users, setUsers] = useState<UserList | null>(null);
+  const [userSearch, setUserSearch] = useState('');
+  const [userStatus, setUserStatus] = useState('ALL');
+  const [userPage, setUserPage] = useState(1);
+  const [userBusy, setUserBusy] = useState(false);
+  const [userMessage, setUserMessage] = useState('');
 
   const loadDashboard = useCallback(async () => {
     if (!token.trim()) {
@@ -57,12 +69,62 @@ export default function AdminDashboardPage() {
         return [resource, body] as const;
       }));
       setData(Object.fromEntries(results));
+      setActive('users');
+      await loadUsers(1);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Imeshindikana kupata takwimu.');
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, loadUsers]);
+
+  const loadUsers = useCallback(async (pageNumber = userPage) => {
+    if (!token.trim()) {
+      setError('Weka JWT access token kwanza.');
+      return;
+    }
+    setUserBusy(true);
+    setUserMessage('');
+    try {
+      const params = new URLSearchParams({ page: String(pageNumber), pageSize: '20' });
+      if (userSearch.trim()) params.set('search', userSearch.trim());
+      if (userStatus !== 'ALL') params.set('status', userStatus);
+      const response = await fetch(`/api/admin/users?${params.toString()}`, {
+        headers: { Authorization: `Bearer ${token.trim()}` }, cache: 'no-store',
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(typeof body.message === 'string' ? body.message : `HTTP ${response.status}`);
+      setUsers(body as UserList);
+      setUserPage(pageNumber);
+    } catch (cause) {
+      setUserMessage(cause instanceof Error ? cause.message : 'Imeshindikana kupata watumiaji.');
+    } finally {
+      setUserBusy(false);
+    }
+  }, [token, userPage, userSearch, userStatus]);
+
+  const updateUserStatus = useCallback(async (user: AdminUser) => {
+    const nextStatus = user.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
+    const action = nextStatus === 'SUSPENDED' ? 'kusimamisha' : 'kurejesha';
+    if (!window.confirm(`Una uhakika unataka ${action} akaunti ya ${user.email}?`)) return;
+    setUserBusy(true);
+    setUserMessage('');
+    try {
+      const response = await fetch(`/api/admin/users/${encodeURIComponent(user.id)}/status`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token.trim()}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(typeof body.message === 'string' ? body.message : `HTTP ${response.status}`);
+      setUserMessage(nextStatus === 'SUSPENDED' ? 'Akaunti imesimamishwa na sessions zake zimebatilishwa.' : 'Akaunti imerejeshwa.');
+      await loadUsers(userPage);
+    } catch (cause) {
+      setUserMessage(cause instanceof Error ? cause.message : 'Imeshindikana kubadilisha hali ya akaunti.');
+    } finally {
+      setUserBusy(false);
+    }
+  }, [token, loadUsers, userPage]);
 
   const overview = data.overview as DashboardData | undefined;
   const activeData = data[active];
@@ -97,6 +159,15 @@ export default function AdminDashboardPage() {
         .admin-detail { overflow:auto; }
         .admin-detail pre { white-space:pre-wrap; overflow-wrap:anywhere; color:#c8d4e8; font-size:13px; line-height:1.6; }
         .admin-status { color:#aebbd0; font-size:13px; }
+        .users-toolbar { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+        .users-toolbar input,.users-toolbar select { background:#0a1221; color:#edf2ff; border:1px solid #33435f; border-radius:9px; padding:11px 12px; }
+        .users-toolbar input { flex:1; min-width:190px; }
+        .users-table { width:100%; border-collapse:collapse; min-width:760px; font-size:13px; }
+        .users-table th,.users-table td { padding:12px 10px; border-bottom:1px solid #263650; text-align:left; vertical-align:middle; }
+        .users-table th { color:#9eabc2; font-weight:600; }
+        .user-action { border:1px solid #42516c; border-radius:8px; background:#17243a; color:#dce8fa; padding:8px 10px; cursor:pointer; }
+        .user-action:disabled { opacity:.5; cursor:wait; }
+        .users-paging { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:14px; color:#9eabc2; font-size:13px; }
         @media(max-width:760px) { .nova-admin { padding:18px; } .admin-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .admin-title { font-size:23px; } }
         @media(max-width:420px) { .admin-grid { grid-template-columns:1fr 1fr; gap:9px; } .admin-stat { padding:13px; } .admin-stat strong { font-size:23px; } }
       `}</style>
@@ -147,6 +218,52 @@ export default function AdminDashboardPage() {
           ))}
         </nav>
 
+        {active === 'users' ? (
+          <section className="admin-panel admin-detail">
+            <h2>Usimamizi wa Watumiaji</h2>
+            <div className="users-toolbar">
+              <input aria-label="Tafuta mtumiaji" value={userSearch} onChange={(event) => setUserSearch(event.target.value)} placeholder="Tafuta kwa jina, username au email" />
+              <select aria-label="Chuja kwa hali" value={userStatus} onChange={(event) => setUserStatus(event.target.value)}>
+                <option value="ALL">Hali zote</option>
+                <option value="ACTIVE">ACTIVE</option>
+                <option value="SUSPENDED">SUSPENDED</option>
+              </select>
+              <button className="admin-button" disabled={userBusy || loading} onClick={() => loadUsers(1)}>Tafuta</button>
+            </div>
+            {userMessage && <p className="admin-status" role="status">{userMessage}</p>}
+            <div style={{ overflowX: 'auto' }}>
+              <table className="users-table">
+                <thead><tr><th>Mtumiaji</th><th>Email</th><th>Aina</th><th>Hali</th><th>Majukumu</th><th>Alijiunga</th><th>Kitendo</th></tr></thead>
+                <tbody>
+                  {(users?.items ?? []).map((user) => (
+                    <tr key={user.id}>
+                      <td>{user.profile?.displayName || '—'}<br /><span className="admin-note">@{user.profile?.username || '—'}</span></td>
+                      <td>{user.email}</td>
+                      <td>{user.profile?.accountType || '—'}</td>
+                      <td>{user.status}</td>
+                      <td>{user.roles.join(', ') || '—'}</td>
+                      <td>{new Date(user.createdAt).toLocaleDateString()}</td>
+                      <td>{user.status === 'ACTIVE' || user.status === 'SUSPENDED' ? (
+                        <button className="user-action" disabled={userBusy} onClick={() => updateUserStatus(user)}>
+                          {user.status === 'ACTIVE' ? 'Simamisha' : 'Rejesha'}
+                        </button>
+                      ) : '—'}</td>
+                    </tr>
+                  ))}
+                  {users && users.items.length === 0 && <tr><td colSpan={7}>Hakuna watumiaji waliopatikana.</td></tr>}
+                  {!users && <tr><td colSpan={7}>Bonyeza “Pakia takwimu”, kisha chagua tena Watumiaji ili kupakia orodha.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+            {users?.pagination && <div className="users-paging">
+              <span>Jumla: {number(users.pagination.total)} • Ukurasa {users.pagination.page} / {Math.max(users.pagination.totalPages, 1)}</span>
+              <div style={{ display:'flex', gap:8 }}>
+                <button className="user-action" disabled={userBusy || userPage <= 1} onClick={() => loadUsers(userPage - 1)}>Iliyopita</button>
+                <button className="user-action" disabled={userBusy || userPage >= users.pagination.totalPages} onClick={() => loadUsers(userPage + 1)}>Inayofuata</button>
+              </div>
+            </div>}
+          </section>
+        ) : (
         <section className="admin-panel admin-detail">
           <h2>{labels[active]}</h2>
           {active === 'overview' && overview?.advertising && (
@@ -155,6 +272,7 @@ export default function AdminDashboardPage() {
           <pre>{activeData ? JSON.stringify(activeData, null, 2) : 'Ingiza token na bonyeza “Pakia takwimu” ili kuona taarifa.'}</pre>
           {overview?.generatedAt && <p className="admin-note">Imetengenezwa: {new Date(overview.generatedAt).toLocaleString()}</p>}
         </section>
+        )}
       </div>
     </main>
   );
