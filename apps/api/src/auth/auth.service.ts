@@ -15,6 +15,7 @@ import { VerifyCodeDto } from './dto/verify-code.dto';
 import { RequestResetDto } from './dto/request-reset.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { EmailDeliveryService } from './email-delivery.service';
+import { HttpMetricsService } from '../health/http-metrics.service';
 
 @Injectable()
 export class AuthService {
@@ -23,6 +24,7 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
     private readonly email: EmailDeliveryService,
+    private readonly securityMetrics: HttpMetricsService,
   ) {}
 
   private hashCode(userId: string, purpose: string, code: string): string {
@@ -219,10 +221,17 @@ export class AuthService {
       where: { emailNormalized: email },
       select: { id: true, passwordHash: true, status: true },
     });
-    if (!user?.passwordHash) throw new UnauthorizedException('Invalid email or password');
+    if (!user?.passwordHash) {
+      this.securityMetrics.recordSecurityEvent('auth_login_failure', 'unknown_account');
+      throw new UnauthorizedException('Invalid email or password');
+    }
     const matches = await bcrypt.compare(dto.password, user.passwordHash);
-    if (!matches) throw new UnauthorizedException('Invalid email or password');
+    if (!matches) {
+      this.securityMetrics.recordSecurityEvent('auth_login_failure', 'invalid_password');
+      throw new UnauthorizedException('Invalid email or password');
+    }
     if (user.status !== 'ACTIVE') {
+      this.securityMetrics.recordSecurityEvent('auth_login_failure', 'inactive_account');
       throw new UnauthorizedException('Account is not active. Complete verification or contact support.');
     }
 
