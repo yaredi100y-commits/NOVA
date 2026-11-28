@@ -33,26 +33,36 @@ export class AdvertisingService {
       languages: [...new Set(dto.languages ?? [])],
       targetingPolicy: 'NON_SENSITIVE_CONTEXTUAL_ONLY',
     };
-    return this.prisma.adCampaign.create({
-      data: {
-        advertiserId: userId,
-        name: dto.name.trim(),
-        totalBudgetMinor: BigInt(dto.totalBudgetMinor),
-        dailyBudgetMinor: dto.dailyBudgetMinor === undefined ? null : BigInt(dto.dailyBudgetMinor),
-        startsAt,
-        endsAt,
-        targeting,
-      },
-      select: {
-        id: true, name: true, status: true, currency: true,
-        totalBudgetMinor: true, dailyBudgetMinor: true, startsAt: true, endsAt: true,
-        targeting: true, createdAt: true,
-      },
-    }).then((campaign) => ({
-      ...campaign,
-      totalBudgetMinor: campaign.totalBudgetMinor.toString(),
-      dailyBudgetMinor: campaign.dailyBudgetMinor?.toString() ?? null,
-    }));
+    return this.prisma.$transaction(async (tx) => {
+      const campaign = await tx.adCampaign.create({
+        data: {
+          advertiserId: userId,
+          name: dto.name.trim(),
+          totalBudgetMinor: BigInt(dto.totalBudgetMinor),
+          dailyBudgetMinor: dto.dailyBudgetMinor === undefined ? null : BigInt(dto.dailyBudgetMinor),
+          startsAt,
+          endsAt,
+          targeting,
+        },
+        select: {
+          id: true, name: true, status: true, currency: true,
+          totalBudgetMinor: true, dailyBudgetMinor: true, startsAt: true, endsAt: true,
+          targeting: true, createdAt: true,
+        },
+      });
+      await tx.securityAuditEvent.create({
+        data: {
+          actorId: userId, eventType: 'advertising.campaign.created', outcome: 'SUCCESS',
+          reason: 'advertiser_campaign_management', subjectId: campaign.id,
+          metadata: { campaignId: campaign.id },
+        },
+      });
+      return {
+        ...campaign,
+        totalBudgetMinor: campaign.totalBudgetMinor.toString(),
+        dailyBudgetMinor: campaign.dailyBudgetMinor?.toString() ?? null,
+      };
+    });
   }
 
   async listCampaigns(userId: string) {
@@ -81,20 +91,30 @@ export class AdvertisingService {
       select: { id: true },
     });
     if (!campaign) throw new NotFoundException('Draft campaign not found');
-    return this.prisma.adCreative.create({
-      data: {
-        campaignId,
-        name: dto.name.trim(),
-        placement: dto.placement,
-        headline: dto.headline.trim(),
-        body: dto.body?.trim(),
-        destinationUrl: dto.destinationUrl,
-        mediaObjectKey: dto.mediaObjectKey,
-      },
-      select: {
-        id: true, campaignId: true, name: true, status: true, placement: true,
-        headline: true, body: true, destinationUrl: true, createdAt: true,
-      },
+    return this.prisma.$transaction(async (tx) => {
+      const creative = await tx.adCreative.create({
+        data: {
+          campaignId,
+          name: dto.name.trim(),
+          placement: dto.placement,
+          headline: dto.headline.trim(),
+          body: dto.body?.trim(),
+          destinationUrl: dto.destinationUrl,
+          mediaObjectKey: dto.mediaObjectKey,
+        },
+        select: {
+          id: true, campaignId: true, name: true, status: true, placement: true,
+          headline: true, body: true, destinationUrl: true, createdAt: true,
+        },
+      });
+      await tx.securityAuditEvent.create({
+        data: {
+          actorId: userId, eventType: 'advertising.creative.created', outcome: 'SUCCESS',
+          reason: 'advertiser_campaign_management', subjectId: creative.id,
+          metadata: { campaignId, creativeId: creative.id, placement: creative.placement },
+        },
+      });
+      return creative;
     });
   }
 
@@ -114,6 +134,13 @@ export class AdvertisingService {
         data: { status: 'PENDING_REVIEW' },
       });
       if (changed.count !== 1) throw new BadRequestException('Campaign state changed; refresh and retry');
+      await tx.securityAuditEvent.create({
+        data: {
+          actorId: userId, eventType: 'advertising.campaign.submitted', outcome: 'SUCCESS',
+          reason: 'advertiser_campaign_management', subjectId: campaignId,
+          metadata: { campaignId, status: 'PENDING_REVIEW' },
+        },
+      });
       return { campaignId, status: 'PENDING_REVIEW' as const };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
