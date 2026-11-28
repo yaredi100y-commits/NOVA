@@ -25,15 +25,15 @@ const worker = new Worker(
 );
 
 worker.on('completed', job => {
-  process.stdout.write(JSON.stringify({ event: 'media_job_completed', jobId: job.id }) + '\\n');
+  process.stdout.write(JSON.stringify({ event: 'media_job_completed', jobId: job.id }) + '\n');
 });
 worker.on('failed', (job, error) => {
   process.stderr.write(JSON.stringify({
     event: 'media_job_failed', jobId: job?.id, error: error.message.slice(0, 300),
-  }) + '\\n');
+  }) + '\n');
 });
 worker.on('error', error => {
-  process.stderr.write(JSON.stringify({ event: 'media_worker_error', error: error.message }) + '\\n');
+  process.stderr.write(JSON.stringify({ event: 'media_worker_error', error: error.message }) + '\n');
 });
 
 async function shutdown() {
@@ -44,4 +44,4 @@ async function shutdown() {
 }
 process.once('SIGTERM', shutdown);
 process.once('SIGINT', shutdown);
-process.stdout.write(JSON.stringify({ event: 'media_worker_started', concurrency }) + '\\n');
+process.stdout.write(JSON.stringify({ event: 'media_worker_started', concurrency }) + '\n');
