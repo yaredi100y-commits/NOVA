@@ -16,7 +16,7 @@ Visibility:
 ## Routes
 - `POST /api/v1/content` — create a draft; pass `publish: true` to publish immediately.
 - `GET /api/v1/content/me` — list the current user's non-archived content.
-- `GET /api/v1/content/feed?type=VIDEO&limit=20&cursor=<id>` — privacy-filtered published feed. Supported type filters: POST, ARTICLE, VIDEO, AUDIO. Media-bearing items include short-lived signed `media` URLs; raw storage object keys are omitted.
+- `GET /api/v1/content/feed?type=VIDEO&limit=20&cursor=<id>` — privacy-filtered published feed. Supported type filters: POST, ARTICLE, VIDEO, AUDIO. Media-bearing items include short-lived signed `media` URLs; verified profile avatars are returned as signed `author.profile.avatarUrl` values. Raw content-media and avatar object keys are omitted from these response representations.
 - `GET /api/v1/content/:contentId` — get a published item subject to access rules, or the owner's own draft.
 - `GET /api/v1/content/:contentId/media` — obtain short-lived signed URLs for the verified processed media and optional thumbnail. The route first applies the same content visibility, private-profile, and block checks as the content detail route. Responses use `Cache-Control: private, no-store`.
 - `PATCH /api/v1/content/:contentId` — update the owner's content.
