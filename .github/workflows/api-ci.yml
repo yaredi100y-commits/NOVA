@@ -132,6 +132,9 @@ jobs:
       - name: Validate Prisma schema
         run: npm run db:validate
 
+      - name: Validate privileged bootstrap script syntax
+        run: node --check prisma/bootstrap-platform-owner.cjs
+
       - name: Run API unit tests
         run: npm test -- --runInBand
 
