@@ -161,7 +161,7 @@ export class MediaProcessor {
           width = stream.width; height = stream.height;
           output = join(dir, 'media.mp4'); thumbnail = join(dir, 'thumbnail.jpg');
           await run('ffmpeg', [
-            '-y', '-i', source, '-map_metadata', '-1', '-c:v', 'libx264', '-preset', 'veryfast',
+            '-y', '-i', source, '-map', '0:v:0', '-map', '0:a?', '-sn', '-dn', '-map_metadata', '-1', '-c:v', 'libx264', '-preset', 'veryfast',
             '-crf', '24', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k',
             '-movflags', '+faststart', '-f', 'mp4', output,
           ]);
@@ -174,7 +174,7 @@ export class MediaProcessor {
           if (!info.streams?.some(item => item.codec_type === 'audio')) throw new PermanentMediaError('Audio stream missing');
           output = join(dir, 'media.m4a');
           await run('ffmpeg', [
-            '-y', '-i', source, '-vn', '-map_metadata', '-1',
+            '-y', '-i', source, '-map', '0:a:0', '-vn', '-map_metadata', '-1',
             '-c:a', 'aac', '-b:a', '128k', '-f', 'ipod', output,
           ]);
           outputMime = 'audio/mp4';
