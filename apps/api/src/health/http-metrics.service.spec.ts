@@ -33,7 +33,8 @@ describe('security event metrics', () => {
     expect(output).toContain('nova_security_events_total{event_type="auth_login_failure",reason="invalid_password"} 1');
     expect(output).toContain('nova_security_events_total{event_type="auth_login_failure",reason="unknown_account"} 1');
     expect(output).toContain('nova_security_events_total{event_type="rate_limit_block",reason="ip_bucket"} 1');
-    expect(output).not.toContain('password');
-    expect(output).not.toContain('token');
+    expect(output).not.toContain('user@example.com');
+    expect(output).not.toContain('192.0.2.10');
+    expect(output).not.toContain('secret-value');
   });
 });
