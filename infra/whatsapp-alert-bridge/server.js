@@ -8,6 +8,14 @@ const recipient = process.env.WHATSAPP_RECIPIENT || '';
 const graphVersion = process.env.WHATSAPP_GRAPH_VERSION || 'v27.0';
 const templateName = process.env.WHATSAPP_ALERT_TEMPLATE || 'nova_alert_notification';
 const templateLanguage = process.env.WHATSAPP_TEMPLATE_LANGUAGE || 'en_US';
+const graphApiBaseUrl = process.env.WHATSAPP_GRAPH_API_BASE_URL || 'https://graph.facebook.com';
+const graphApiUrl = new URL(graphApiBaseUrl);
+if (process.env.NODE_ENV !== 'test' && graphApiUrl.protocol !== 'https:') {
+  throw new Error('WHATSAPP_GRAPH_API_BASE_URL must use HTTPS outside tests');
+}
+if (graphApiUrl.username || graphApiUrl.password) {
+  throw new Error('WHATSAPP_GRAPH_API_BASE_URL must not contain credentials');
+}
 
 function respond(res, status, body) {
   res.writeHead(status, { 'content-type': 'application/json' });
@@ -33,7 +41,7 @@ async function sendWhatsApp(payload) {
   }
 
   const bodyText = summarize(payload) || 'NOVA monitoring notification';
-  const response = await fetch(`https://graph.facebook.com/${graphVersion}/${phoneNumberId}/messages`, {
+  const response = await fetch(new URL(`/${graphVersion}/${encodeURIComponent(phoneNumberId)}/messages`, graphApiUrl), {
     method: 'POST',
     headers: {
       authorization: `Bearer ${accessToken}`,
