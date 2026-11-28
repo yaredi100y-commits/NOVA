@@ -40,6 +40,23 @@ export class AdvertisingController {
   ) {
     return this.advertising.submitCampaign(req.user.sub, campaignId);
   }
+
+  @Get('campaigns/:campaignId/report')
+  campaignReport(
+    @Req() req: AuthenticatedRequest,
+    @Param('campaignId', ParseUUIDPipe) campaignId: string,
+  ) {
+    return this.advertising.getCampaignReport(req.user.sub, campaignId);
+  }
+
+  @Get('campaigns/:campaignId/budget-ledger')
+  campaignBudgetLedger(
+    @Req() req: AuthenticatedRequest,
+    @Param('campaignId', ParseUUIDPipe) campaignId: string,
+  ) {
+    return this.advertising.listBudgetTransactions(req.user.sub, campaignId);
+  }
+
   @Post('admin/campaigns/:campaignId/review')
   @UseGuards(RolesGuard)
   @Roles('PLATFORM_OWNER')
