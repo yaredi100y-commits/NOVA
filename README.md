@@ -75,7 +75,7 @@ python infra/alertmanager/render-config.py
 docker compose up -d alertmanager
 ```
 
-The renderer reads exported environment variables first and then fills missing values from `.env`. It creates `infra/alertmanager/alertmanager.rendered.yml` with restrictive file permissions; this generated file is ignored by Git. Re-run the renderer whenever SMTP settings change, then recreate Alertmanager with `docker compose up -d --force-recreate alertmanager`.
+The renderer reads exported environment variables first and then fills missing values from `.env`. It creates `infra/alertmanager/alertmanager.rendered.yml`; this generated file is ignored by Git. Re-run the renderer whenever SMTP settings change, then recreate Alertmanager with `docker compose up -d --force-recreate alertmanager`.
 
 ### Local email testing with Mailpit
 
@@ -88,6 +88,18 @@ The Compose file includes Mailpit under the `email-test` profile. It captures te
 5. Open `http://127.0.0.1:8025` to inspect captured messages.
 6. Send a test alert to Alertmanager's v2 API at `http://127.0.0.1:9093/api/v2/alerts`, then allow the configured `group_wait` period (30 seconds) before checking Mailpit.
 
-For production, replace the local Mailpit settings with credentials and a verified sender from a real SMTP provider. Do not use the example recipient or local Mailpit for production. A successful configuration check or CI run does not prove delivery; verify a real test message in the authorized operations mailbox before enabling production notifications.
+### Production SMTP verification
+
+Production delivery must be tested with a verified sender domain and a mailbox authorized for NOVA operations. A domain administrator should publish the SMTP provider's exact SPF and DKIM DNS records and configure a DMARC policy before production sending. Do not guess DNS values; use the values supplied by the selected provider.
+
+Store SMTP credentials in the deployment secret manager or protected environment variables, never in Git, source code, chat messages, or CI logs. A designated, authorized adult business administrator should own the provider account, sender-domain verification, mailbox, and credentials.
+
+After those prerequisites are completed, run the one-time delivery check from a trusted deployment environment:
+
+```bash
+python infra/alertmanager/test-production-smtp.py
+```
+
+The script uses `SMTP_HOST`, `SMTP_PORT`, `SMTP_REQUIRE_TLS`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASSWORD`, and `ALERT_EMAIL_TO`. With TLS required, it uses STARTTLS and verifies the server certificate. It sends one clearly labelled test email; check the authorized mailbox and its spam/quarantine folder. A server accepting the SMTP message is not by itself proof that it reached the inbox. Confirm receipt before switching Alertmanager from test settings to production settings.
 
 WhatsApp notifications are intentionally deferred until the email alert path is tested and confirmed.
