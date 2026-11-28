@@ -168,7 +168,12 @@ export class MediaStorageService {
 
   async assertReadyContentAsset(ownerId: string, objectKey: string, purpose: MediaPurpose = MediaPurpose.CONTENT) {
     const asset = await this.prisma.mediaAsset.findFirst({
-      where: { ownerId, objectKey, purpose, status: MediaAssetStatus.READY },
+      where: {
+        ownerId,
+        purpose,
+        status: MediaAssetStatus.READY,
+        OR: [{ objectKey }, { processedObjectKey: objectKey }],
+      },
       select: { id: true, processedObjectKey: true },
     });
     if (!asset?.processedObjectKey) {
