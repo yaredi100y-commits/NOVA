@@ -474,6 +474,8 @@ model MediaAsset {
   purpose          MediaPurpose
   status           MediaAssetStatus @default(PENDING)
   objectKey        String           @unique @map("object_key") @db.VarChar(512)
+  processedObjectKey String?        @unique @map("processed_object_key") @db.VarChar(512)
+  processedMimeType String?         @map("processed_mime_type") @db.VarChar(120)
   originalFilename String?          @map("original_filename") @db.VarChar(255)
   mimeType         String           @map("mime_type") @db.VarChar(120)
   sizeBytes        BigInt           @map("size_bytes")
