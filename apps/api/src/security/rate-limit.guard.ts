@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   CanActivate,
   ExecutionContext,
@@ -37,25 +38,42 @@ export class RateLimitGuard implements CanActivate {
       method?: string;
       route?: { path?: string };
       path?: string;
+      body?: { email?: unknown };
     }>();
     // Do not trust X-Forwarded-For unless the deployment explicitly configures
     // a trusted proxy chain in the HTTP adapter.
     const ip = request.ip || request.socket?.remoteAddress || 'unknown';
     const route = request.route?.path ?? request.path ?? 'unknown';
-    const key = `nova:rate-limit:${policy.windowSeconds}:${policy.limit}:${ip}:${request.method ?? 'GET'}:${route}`;
-    const result = await this.rateLimits.consume(
-      key,
+    const scope = `${policy.windowSeconds}:${policy.limit}:${request.method ?? 'GET'}:${route}`;
+    const ipResult = await this.rateLimits.consume(
+      `nova:rate-limit:ip:${scope}:${ip}`,
       policy.limit,
       policy.windowSeconds,
     );
+    if (!ipResult.allowed) this.throwRateLimited(ipResult.retryAfterSeconds);
 
-    if (!result.allowed) {
-      throw new TooManyRequestsException({
-        statusCode: 429,
-        message: 'Too many requests. Please try again later.',
-        retryAfterSeconds: result.retryAfterSeconds,
-      });
+    // Add a second privacy-preserving bucket for email-based auth flows. The
+    // raw email is never written to Redis keys or logs.
+    if (typeof request.body?.email === 'string') {
+      const email = request.body.email.trim().toLowerCase();
+      if (email.length > 0) {
+        const emailHash = createHash('sha256').update(email).digest('hex');
+        const accountResult = await this.rateLimits.consume(
+          `nova:rate-limit:account:${scope}:${emailHash}`,
+          policy.limit,
+          policy.windowSeconds,
+        );
+        if (!accountResult.allowed) this.throwRateLimited(accountResult.retryAfterSeconds);
+      }
     }
     return true;
+  }
+
+  private throwRateLimited(retryAfterSeconds: number): never {
+    throw new TooManyRequestsException({
+      statusCode: 429,
+      message: 'Too many requests. Please try again later.',
+      retryAfterSeconds,
+    });
   }
 }
