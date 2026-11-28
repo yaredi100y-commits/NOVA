@@ -91,21 +91,22 @@ export class ContentService {
         )
       : null;
 
-    let safeAuthor = author;
-    if (author?.profile) {
-      const { avatarObjectKey, ...safeProfile } = author.profile;
-      const avatar = avatarObjectKey
-        ? await this.media.createProfileImageDeliveryUrl(author.id, avatarObjectKey)
-        : null;
-      safeAuthor = {
-        ...author,
-        profile: { ...safeProfile, avatarUrl: avatar?.url ?? null },
-      };
-    }
+    const presentedAuthor = author?.profile
+      ? await (async () => {
+          const { avatarObjectKey, ...safeProfile } = author.profile;
+          const avatar = avatarObjectKey
+            ? await this.media.createProfileImageDeliveryUrl(author.id, avatarObjectKey)
+            : null;
+          return {
+            ...author,
+            profile: { ...safeProfile, avatarUrl: avatar?.url ?? null },
+          };
+        })()
+      : author;
 
     return {
       ...safeItem,
-      ...(author !== undefined ? { author: safeAuthor } : {}),
+      ...(author !== undefined ? { author: presentedAuthor } : {}),
       media,
     };
   }
