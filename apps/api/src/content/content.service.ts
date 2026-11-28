@@ -79,6 +79,9 @@ export class ContentService {
       throw new NotFoundException('Content not found');
     }
     if (item.authorId !== viewerId) {
+      if (item.status !== ContentStatus.PUBLISHED) {
+        throw new NotFoundException('Content not found');
+      }
       await this.assertCanView(viewerId, item);
     }
     return item;
