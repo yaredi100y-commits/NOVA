@@ -1,6 +1,18 @@
-import { Body, Controller, Get, Param, Patch, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Put,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { MediaPurpose } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { UpdateProfileDto } from './dto/update-profile.dto';
+import { SetProfileImageDto } from './dto/set-profile-image.dto';
 import { ProfileService } from './profile.service';
 import { FollowRequestsService } from '../social/follow-requests.service';
 
@@ -9,7 +21,10 @@ type AuthenticatedRequest = { user: { sub: string } };
 @Controller('users/me/profile')
 @UseGuards(JwtAuthGuard)
 export class ProfileController {
-  constructor(private readonly profiles: ProfileService, private readonly followRequests: FollowRequestsService) {}
+  constructor(
+    private readonly profiles: ProfileService,
+    private readonly followRequests: FollowRequestsService,
+  ) {}
 
   @Get()
   getMyProfile(@Req() request: AuthenticatedRequest) {
@@ -22,10 +37,27 @@ export class ProfileController {
   }
 
   @Patch()
-  updateMyProfile(
-    @Req() request: AuthenticatedRequest,
-    @Body() dto: UpdateProfileDto,
-  ) {
+  updateMyProfile(@Req() request: AuthenticatedRequest, @Body() dto: UpdateProfileDto) {
     return this.profiles.updateMyProfile(request.user.sub, dto);
+  }
+
+  @Put('avatar')
+  setAvatar(@Req() request: AuthenticatedRequest, @Body() dto: SetProfileImageDto) {
+    return this.profiles.setProfileImage(request.user.sub, MediaPurpose.AVATAR, dto.assetId);
+  }
+
+  @Delete('avatar')
+  clearAvatar(@Req() request: AuthenticatedRequest) {
+    return this.profiles.clearProfileImage(request.user.sub, MediaPurpose.AVATAR);
+  }
+
+  @Put('cover')
+  setCover(@Req() request: AuthenticatedRequest, @Body() dto: SetProfileImageDto) {
+    return this.profiles.setProfileImage(request.user.sub, MediaPurpose.COVER, dto.assetId);
+  }
+
+  @Delete('cover')
+  clearCover(@Req() request: AuthenticatedRequest) {
+    return this.profiles.clearProfileImage(request.user.sub, MediaPurpose.COVER);
   }
 }
