@@ -259,6 +259,27 @@ export class MediaStorageService {
     }
   }
 
+
+  async createProfileImageDeliveryUrl(ownerId: string, processedObjectKey: string) {
+    const asset = await this.prisma.mediaAsset.findFirst({
+      where: {
+        ownerId,
+        purpose: MediaPurpose.AVATAR,
+        status: MediaAssetStatus.READY,
+        processedObjectKey,
+      },
+      select: { processedObjectKey: true },
+    });
+    if (!asset?.processedObjectKey) {
+      throw new NotFoundException('Profile image not found');
+    }
+    const expiresInSeconds = this.ttl('MEDIA_DOWNLOAD_URL_TTL_SECONDS', 300);
+    return {
+      url: await this.createDeliveryUrl(asset.processedObjectKey, expiresInSeconds),
+      expiresInSeconds,
+    };
+  }
+
   async createContentDeliveryUrls(
     ownerId: string,
     processedMediaKey: string | null,
