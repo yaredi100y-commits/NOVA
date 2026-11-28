@@ -21,7 +21,7 @@ Example upload request:
 }
 ```
 
-The client uploads the raw file bytes with HTTP PUT to the returned `uploadUrl`, including the returned `Content-Type` header, then calls the completion endpoint.
+The client uploads the raw file bytes with HTTP PUT to the returned `uploadUrl`, including every header in `requiredHeaders` (the content type and the two signed ownership metadata headers), then calls the completion endpoint.
 
 ## Current safeguards
 
