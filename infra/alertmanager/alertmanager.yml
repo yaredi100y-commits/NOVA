@@ -1,9 +1,9 @@
 global:
   resolve_timeout: 5m
-  smtp_smarthost: "${SMTP_HOST}:${SMTP_PORT}"
-  smtp_from: "${SMTP_FROM}"
-  smtp_auth_username: "${SMTP_USER}"
-  smtp_auth_password: "${SMTP_PASSWORD}"
+  smtp_smarthost: ${SMTP_SMARTHOST}
+  smtp_from: ${SMTP_FROM}
+  smtp_auth_username: ${SMTP_USER}
+  smtp_auth_password: ${SMTP_PASSWORD}
   smtp_require_tls: ${SMTP_REQUIRE_TLS}
 
 route:
@@ -16,7 +16,7 @@ route:
 receivers:
   - name: nova-email
     email_configs:
-      - to: "${ALERT_EMAIL_TO}"
+      - to: ${ALERT_EMAIL_TO}
         send_resolved: true
         headers:
           subject: '[NOVA {{ .Status | toUpper }}] {{ .CommonLabels.alertname }}'
