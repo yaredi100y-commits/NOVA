@@ -40,3 +40,18 @@ Do not expose these endpoints publicly until the outstanding controls and tests 
 - Add concurrency-focused tests for OTP consumption and session revocation.
 - Configure production SMTP and unique high-entropy JWT_ACCESS_SECRET and OTP_HASH_SECRET values outside source control.
 - Generate Prisma Client, apply the migration, run build/lint/unit/integration tests, and perform security review.
+
+
+## Refresh tokens, logout, and authorization
+- POST /api/v1/auth/refresh rotates the refresh token by atomically replacing its stored hash. Concurrent reuse of the same token is rejected.
+- POST /api/v1/auth/logout revokes the session matching the supplied refresh token.
+- GET /api/v1/auth/me requires a valid Bearer access token.
+- JwtAuthGuard validates signature, issuer, audience, token expiry, and active user status, then loads role codes from the database.
+- Roles decorator and RolesGuard support role-based endpoint restrictions. Apply both JwtAuthGuard and RolesGuard to protected role-specific routes.
+- Privileged roles must only be assigned through trusted administrative workflows.
+
+## Known limitations
+- Refresh-token family/replay detection across a previously rotated token is not yet implemented.
+- Existing access tokens remain valid until their 15-minute expiry after logout; short access-token lifetime limits this window.
+- Rate limiting, transactional email outbox, test coverage, and security review remain outstanding.
+- Run Prisma generation, migrations, build, lint, and tests before deployment.
