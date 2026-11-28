@@ -20,7 +20,10 @@ export class ModerationService {
     let targetUserId: string | null = null;
     if (input.targetType === ModerationTargetType.USER) {
       targetUserId = input.targetUserId ?? input.targetId;
-      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(targetUserId)) {\n        throw new ConflictException('A valid target account UUID is required');\n      }\n      if (targetUserId !== input.targetId) {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(targetUserId)) {
+        throw new ConflictException('A valid target account UUID is required');
+      }
+      if (targetUserId !== input.targetId) {
         throw new ConflictException('For USER reports, targetId must match targetUserId');
       }
       if (targetUserId === reporterId) {
