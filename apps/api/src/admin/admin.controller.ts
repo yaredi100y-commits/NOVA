@@ -1,0 +1,53 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { ChangeUserRoleDto } from './dto/change-user-role.dto';
+import { AdminService } from './admin.service';
+
+type AuthenticatedRequest = { user: { sub: string } };
+
+@Controller('admin')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('PLATFORM_OWNER')
+export class AdminController {
+  constructor(private readonly admin: AdminService) {}
+
+  @Get('roles')
+  listRoles() {
+    return this.admin.listRoles();
+  }
+
+  @Get('users/:userId/roles')
+  getUserRoles(@Param('userId', ParseUUIDPipe) userId: string) {
+    return this.admin.getUserRoles(userId);
+  }
+
+  @Post('users/:userId/roles')
+  assignRole(
+    @Req() req: AuthenticatedRequest,
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Body() body: ChangeUserRoleDto,
+  ) {
+    return this.admin.assignRole(req.user.sub, userId, body.roleCode);
+  }
+
+  @Delete('users/:userId/roles')
+  revokeRole(
+    @Req() req: AuthenticatedRequest,
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Body() body: ChangeUserRoleDto,
+  ) {
+    return this.admin.revokeRole(req.user.sub, userId, body.roleCode);
+  }
+}
