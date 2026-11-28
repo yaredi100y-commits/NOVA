@@ -215,6 +215,10 @@ export class MediaProcessor {
         );
         return { assetId, status: 'REJECTED' };
       }
+      await this.db.query(
+        "UPDATE media_assets SET status = 'UPLOADED', processing_error = 'Temporary processing failure', updated_at = NOW() WHERE id = $1 AND status = 'PROCESSING'",
+        [asset.id],
+      );
       throw error;
     } finally {
       await fs.rm(dir, { recursive: true, force: true });
