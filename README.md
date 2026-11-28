@@ -102,4 +102,4 @@ python infra/alertmanager/test-production-smtp.py
 
 The script uses `SMTP_HOST`, `SMTP_PORT`, `SMTP_REQUIRE_TLS`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASSWORD`, and `ALERT_EMAIL_TO`. With TLS required, it uses STARTTLS and verifies the server certificate. It sends one clearly labelled test email; check the authorized mailbox and its spam/quarantine folder. A server accepting the SMTP message is not by itself proof that it reached the inbox. Confirm receipt before switching Alertmanager from test settings to production settings.
 
-WhatsApp notifications are intentionally deferred until the email alert path is tested and confirmed.
+NOVA notifications use email only. WhatsApp alert delivery is not part of the deployment.
