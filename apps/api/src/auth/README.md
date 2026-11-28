@@ -72,3 +72,26 @@ Do not expose these endpoints publicly until the outstanding controls and tests 
 - It never creates an account, accepts an email/password, exposes an HTTP endpoint, or prints credentials. It is intentionally one-time; subsequent owner changes require a separately reviewed administrative workflow.
 - Example environment setup (do not place values in source control): set `NOVA_BOOTSTRAP_OWNER_USER_ID` to the approved account UUID and `NOVA_BOOTSTRAP_CONFIRM` to the exact confirmation string, then run the command. Do not share database credentials or deployment secrets in chat.
 - CI checks the script syntax only; the privileged operation is not executed in CI and has not been run against production.
+
+
+## Platform Owner role management API
+
+The Admin API is restricted to authenticated users with the live database role
+`PLATFORM_OWNER`. It exposes:
+
+- `GET /admin/roles` — list the canonical role catalog.
+- `GET /admin/users/:userId/roles` — inspect roles for an active account.
+- `POST /admin/users/:userId/roles` — assign one manageable role using
+  `{ "roleCode": "MEMBER|MODERATOR|ADMINISTRATOR" }`.
+- `DELETE /admin/users/:userId/roles` — revoke one manageable role using the
+  same body.
+
+The API deliberately does not assign or revoke `PLATFORM_OWNER`; that role is
+provisioned only by the controlled one-time bootstrap procedure. This makes
+the last Platform Owner impossible to remove through these endpoints. Operators
+cannot change their own roles. Targets must be active, non-deleted accounts.
+Role mutation and its append-only security audit event commit in one
+Serializable transaction. Duplicate assignment and missing revocation return
+conflict/not-found responses. This API is not yet a complete admin dashboard,
+and production deployment still requires migration/application verification
+and security review.
