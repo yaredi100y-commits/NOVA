@@ -131,8 +131,6 @@ jobs:
       - name: Build and start real media worker
         working-directory: apps/worker
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg
           npm install --no-audit --no-fund
           npm run build
           node dist/main.js > /tmp/nova-media-worker.log 2>&1 &
@@ -173,3 +171,11 @@ jobs:
       - name: Show API logs on failure
         if: failure()
         run: cat /tmp/nova-api.log || true
+
+      - name: Show media worker logs on failure
+        if: failure()
+        run: cat /tmp/nova-media-worker.log || true
+
+      - name: Show media infrastructure logs on failure
+        if: failure()
+        run: docker compose logs --no-color garage clamav || true
