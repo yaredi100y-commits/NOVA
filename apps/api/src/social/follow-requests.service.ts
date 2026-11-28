@@ -48,9 +48,13 @@ export class FollowRequestsService {
     if (!request) throw new NotFoundException('Follow request not found');
     if (request.recipientId !== userId) throw new ForbiddenException('You cannot respond to this follow request');
     if (request.status !== FollowRequestStatus.PENDING) throw new ConflictException('This follow request is no longer pending');
-    return this.prisma.followRequest.update({
-      where: { id: requestId },
+    const changed = await this.prisma.followRequest.updateMany({
+      where: { id: requestId, recipientId: userId, status: FollowRequestStatus.PENDING },
       data: { status: accept ? FollowRequestStatus.ACCEPTED : FollowRequestStatus.DECLINED, respondedAt: new Date() },
+    });
+    if (changed.count !== 1) throw new ConflictException('This follow request has already been handled');
+    return this.prisma.followRequest.findUnique({
+      where: { id: requestId },
       select: { id: true, status: true, respondedAt: true },
     });
   }
