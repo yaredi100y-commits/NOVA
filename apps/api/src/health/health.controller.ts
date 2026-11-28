@@ -1,8 +1,31 @@
-import { Controller, Get } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Header,
+  HttpException,
+  HttpStatus,
+  OnModuleDestroy,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { SkipRateLimit } from '../security/rate-limit.decorator';
+import { PrismaService } from '../prisma/prisma.service';
+import Redis from 'ioredis';
 
 @Controller({ path: 'health', version: '1' })
-export class HealthController {
+export class HealthController implements OnModuleDestroy {
+  private readonly redis: Redis;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    config: ConfigService,
+  ) {
+    this.redis = new Redis(config.get<string>('REDIS_URL') ?? 'redis://localhost:6379', {
+      lazyConnect: true,
+      maxRetriesPerRequest: 1,
+      enableOfflineQueue: false,
+    });
+  }
+
   @SkipRateLimit()
   @Get()
   getHealth() {
@@ -11,5 +34,76 @@ export class HealthController {
       service: 'nova-api',
       timestamp: new Date().toISOString(),
     };
+  }
+
+  @SkipRateLimit()
+  @Get('live')
+  getLiveness() {
+    return {
+      status: 'ok',
+      service: 'nova-api',
+      uptime_seconds: Math.floor(process.uptime()),
+    };
+  }
+
+  @SkipRateLimit()
+  @Get('ready')
+  async getReadiness() {
+    const checks: Record<string, 'ok' | 'error'> = {
+      database: 'error',
+      redis: 'error',
+    };
+
+    try {
+      await this.prisma.$queryRaw\`SELECT 1\`;
+      checks.database = 'ok';
+    } catch {
+      // Keep dependency errors out of public health responses.
+    }
+
+    try {
+      await this.redis.ping();
+      checks.redis = 'ok';
+    } catch {
+      // Keep dependency errors out of public health responses.
+    }
+
+    const ready = Object.values(checks).every((status) => status === 'ok');
+    if (!ready) {
+      throw new HttpException(
+        { status: 'not_ready', service: 'nova-api', checks },
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
+    }
+
+    return { status: 'ready', service: 'nova-api', checks };
+  }
+
+  @SkipRateLimit()
+  @Get('metrics')
+  @Header('Content-Type', 'text/plain; version=0.0.4; charset=utf-8')
+  getMetrics(): string {
+    const memory = process.memoryUsage();
+    const labels = 'service="nova-api"';
+    return [
+      '# HELP nova_process_uptime_seconds Process uptime in seconds',
+      '# TYPE nova_process_uptime_seconds gauge',
+      `nova_process_uptime_seconds{${labels}} ${process.uptime()}`,
+      '# HELP nova_process_resident_memory_bytes Resident memory in bytes',
+      '# TYPE nova_process_resident_memory_bytes gauge',
+      `nova_process_resident_memory_bytes{${labels}} ${memory.rss}`,
+      '# HELP nova_process_heap_used_bytes Node.js heap used in bytes',
+      '# TYPE nova_process_heap_used_bytes gauge',
+      `nova_process_heap_used_bytes{${labels}} ${memory.heapUsed}`,
+      '',
+    ].join('\\n');
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    if (this.redis.status === 'wait') {
+      this.redis.disconnect();
+      return;
+    }
+    await this.redis.quit();
   }
 }
