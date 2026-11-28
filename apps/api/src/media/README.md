@@ -48,3 +48,17 @@ The worker requires FFmpeg/FFprobe, ClamAV, Redis, PostgreSQL, and the same priv
 For CloudFront, configure a private S3 origin with Origin Access Control (OAC), block all public bucket access, and require a trusted key group on the media cache behavior. The API signs only after content-level authorization; CloudFront verifies the signature before serving cached objects. Keep the distribution path layout aligned with the processed object keys and permit only GET/HEAD for media. Store the private signing key in the deployment secret manager, rotate keys through the trusted key group, and never put it in source control. Configure cache behavior to cache immutable processed objects while requiring signed URLs for every viewer request.
 
 Remaining production work: queue outbox/reconciliation, quarantine lifecycle and cleanup for abandoned/rejected uploads, storage lifecycle policies, per-user quotas and rate limits, CDN distribution provisioning and verification, observability, and automated integration tests.
+
+## Local integration environment (MinIO)
+
+The repository Compose stack provides a private MinIO bucket for local end-to-end testing. The credentials below are development-only and must never be reused in a shared or deployed environment.
+
+1. From the repository root, copy `.env.example` to `.env` if you need to override the local MinIO credentials or bucket name. The Compose defaults create the private `nova-media` bucket.
+2. Start infrastructure: `docker compose up -d postgres redis minio minio-init clamav`.
+3. Copy `apps/api/.env.example` to `apps/api/.env`. Keep its local MinIO endpoint as `http://localhost:9000`; the API runs on the host while the worker uses the internal Compose endpoint `http://minio:9000`.
+4. Install API dependencies in `apps/api`, then run `npm run db:migrate:deploy` and `npm run db:generate`.
+5. Start the API with `npm run start:dev`.
+6. From the repository root, build and start the worker with `docker compose up -d --build media-worker`.
+7. Use an authenticated API session to create an upload, PUT the bytes to the returned URL with every required header, and call the completion endpoint. Poll `GET /api/v1/media/:assetId` until it reaches `READY` or `REJECTED`. Confirm the download endpoint is unavailable before `READY` and only returns the processed output after `READY`.
+
+MinIO's console is available at `http://localhost:9001` using the local development credentials. Keep ports 9000/9001 and the ClamAV service private to the development machine/network. A successful Compose startup is infrastructure readiness, not proof of the full upload-to-READY flow; record the API response, worker logs, and final asset status when executing the end-to-end test.
