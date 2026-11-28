@@ -6,7 +6,6 @@ import {
 } from '@nestjs/common';
 import {
   ModerationActionType,
-  ModerationReportReason,
   ModerationReportStatus,
   ModerationTargetType,
 } from '@prisma/client';
@@ -21,7 +20,7 @@ export class ModerationService {
     let targetUserId: string | null = null;
     if (input.targetType === ModerationTargetType.USER) {
       targetUserId = input.targetUserId ?? input.targetId;
-      if (targetUserId !== input.targetId) {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(targetUserId)) {\n        throw new ConflictException('A valid target account UUID is required');\n      }\n      if (targetUserId !== input.targetId) {
         throw new ConflictException('For USER reports, targetId must match targetUserId');
       }
       if (targetUserId === reporterId) {
@@ -116,9 +115,19 @@ export class ModerationService {
       }
 
       const fromStatus = report.status;
-      const updated = await tx.moderationReport.update({
-        where: { id: reportId },
+      const changed = await tx.moderationReport.updateMany({
+        where: {
+          id: reportId,
+          status: { in: [ModerationReportStatus.OPEN, ModerationReportStatus.IN_REVIEW] },
+          OR: [{ assignedModeratorId: null }, { assignedModeratorId: moderatorId }],
+        },
         data: { assignedModeratorId: moderatorId, status: ModerationReportStatus.IN_REVIEW },
+      });
+      if (changed.count !== 1) {
+        throw new ConflictException('This report was assigned to another moderator');
+      }
+      const updated = await tx.moderationReport.findUniqueOrThrow({
+        where: { id: reportId },
         select: { id: true, status: true, assignedModeratorId: true },
       });
       await tx.moderationAction.create({
@@ -157,6 +166,7 @@ export class ModerationService {
         where: {
           id: reportId,
           status: { in: [ModerationReportStatus.OPEN, ModerationReportStatus.IN_REVIEW] },
+          OR: [{ assignedModeratorId: null }, { assignedModeratorId: moderatorId }],
         },
         data: { status: toStatus, resolvedAt: new Date() },
       });
