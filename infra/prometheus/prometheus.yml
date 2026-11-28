@@ -11,3 +11,11 @@ scrape_configs:
         type: A
         port: 3000
         refresh_interval: 15s
+
+  - job_name: nova-postgres
+    static_configs:
+      - targets: ['postgres-exporter:9187']
+
+  - job_name: nova-redis
+    static_configs:
+      - targets: ['redis-exporter:9121']
