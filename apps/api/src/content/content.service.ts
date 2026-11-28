@@ -9,6 +9,7 @@ import {
   ContentStatus,
   ContentType,
   ContentVisibility,
+  MediaPurpose,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { FollowRequestsService } from '../social/follow-requests.service';
@@ -21,6 +22,7 @@ export class ContentService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly follows: FollowRequestsService,
+    private readonly media: MediaStorageService,
   ) {}
 
   private validateContent(type: ContentType, data: {
@@ -44,7 +46,9 @@ export class ContentService {
 
   async create(authorId: string, input: CreateContentDto) {
     this.validateContent(input.type, input);
-    if (input.mediaObjectKey) await this.media.assertReadyContentAsset(authorId, input.mediaObjectKey);\n    if (input.thumbnailObjectKey) await this.media.assertReadyContentAsset(authorId, input.thumbnailObjectKey, 'THUMBNAIL' as any);\n    const publish = input.publish === true;
+    if (input.mediaObjectKey) await this.media.assertReadyContentAsset(authorId, input.mediaObjectKey);
+    if (input.thumbnailObjectKey) await this.media.assertReadyContentAsset(authorId, input.thumbnailObjectKey, MediaPurpose.THUMBNAIL);
+    const publish = input.publish === true;
     const publishedAt = publish ? new Date() : null;
     return this.prisma.contentItem.create({
       data: {
@@ -96,6 +100,8 @@ export class ContentService {
     }
     const merged = { ...item, ...input };
     this.validateContent(item.type, merged);
+    if (merged.mediaObjectKey) await this.media.assertReadyContentAsset(authorId, merged.mediaObjectKey);
+    if (merged.thumbnailObjectKey) await this.media.assertReadyContentAsset(authorId, merged.thumbnailObjectKey, MediaPurpose.THUMBNAIL);
     return this.prisma.contentItem.update({
       where: { id: contentId },
       data: {
@@ -114,6 +120,8 @@ export class ContentService {
       throw new NotFoundException('Content not found');
     }
     this.validateContent(item.type, item);
+    if (item.mediaObjectKey) await this.media.assertReadyContentAsset(authorId, item.mediaObjectKey);
+    if (item.thumbnailObjectKey) await this.media.assertReadyContentAsset(authorId, item.thumbnailObjectKey, MediaPurpose.THUMBNAIL);
     if (item.status === ContentStatus.PUBLISHED) {
       throw new ConflictException('Content is already published');
     }
