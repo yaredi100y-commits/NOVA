@@ -53,16 +53,7 @@ export class ContentController {
     @Param('contentId', ParseUUIDPipe) contentId: string,
   ) {
     const item = await this.content.getById(req.user.sub, contentId);
-    if (!item.mediaObjectKey) {
-      return {
-        mediaUrl: null,
-        thumbnailUrl: null,
-        mimeType: null,
-        durationSeconds: null,
-        expiresAt: null,
-      };
-    }
-    return this.content.getMediaDelivery(item);
+    return item.media ?? null;
   }
 
   @Get(':contentId')
