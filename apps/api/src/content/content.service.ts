@@ -128,7 +128,7 @@ export class ContentService {
   }
 
   async feed(viewerId: string, type?: ContentType, cursor?: string, requestedLimit?: string) {
-    const limit = requestedLimit === undefined ? 20 : Number(requestedLimit);
+    if (type && !Object.values(ContentType).includes(type)) {\n      throw new BadRequestException('type must be POST, ARTICLE, VIDEO, or AUDIO');\n    }\n    const limit = requestedLimit === undefined ? 20 : Number(requestedLimit);
     if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
       throw new BadRequestException('limit must be an integer between 1 and 50');
     }
