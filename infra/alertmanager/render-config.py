@@ -64,7 +64,7 @@ def main() -> None:
         raise SystemExit("Unresolved environment placeholder remains in Alertmanager config")
 
     OUTPUT.write_text(rendered, encoding="utf-8")
-    OUTPUT.chmod(0o600)
+    OUTPUT.chmod(0o644)
     print(f"Rendered Alertmanager configuration: {OUTPUT.relative_to(ROOT)}")
 
 
