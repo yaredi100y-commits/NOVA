@@ -34,6 +34,22 @@ export class ModerationService {
         select: { id: true },
       });
       if (!target) throw new NotFoundException('Reported account not found');
+    } else if (input.targetType === ModerationTargetType.COMMENT) {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.targetId)) {
+        throw new ConflictException('A valid comment UUID is required');
+      }
+      if (input.targetUserId) {
+        throw new ConflictException('targetUserId is derived from the reported comment');
+      }
+      const comment = await this.prisma.comment.findFirst({
+        where: { id: input.targetId, status: 'ACTIVE' },
+        select: { id: true, authorId: true },
+      });
+      if (!comment) throw new NotFoundException('Reported comment not found');
+      if (comment.authorId === reporterId) {
+        throw new ConflictException('You cannot report your own comment');
+      }
+      targetUserId = comment.authorId;
     } else if (input.targetUserId) {
       throw new ConflictException('targetUserId is only valid for USER reports');
     }
