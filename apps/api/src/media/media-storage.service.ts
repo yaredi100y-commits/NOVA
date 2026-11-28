@@ -82,7 +82,7 @@ export class MediaStorageService {
     const id = randomUUID();
     const objectKey = `users/${ownerId}/${input.purpose.toLowerCase()}/${id}.${rule.extension}`;
     const expiresAt = new Date(Date.now() + this.ttl('MEDIA_UPLOAD_URL_TTL_SECONDS', 300) * 1000);
-    const filename = input.filename?.replace(/[\\/\\\\\x00-\x1f\x7f]/g, '').trim().slice(0, 255) || null;
+    const filename = input.filename?.replaceAll('/', '').replaceAll('\\\\', '').replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 255) || null;
 
     const asset = await this.prisma.mediaAsset.create({
       data: {
@@ -160,13 +160,15 @@ export class MediaStorageService {
       where: { id: asset.id, ownerId, status: MediaAssetStatus.PENDING },
       data: { status: MediaAssetStatus.UPLOADED, verifiedAt: new Date() },
     });
+    let finalStatus: MediaAssetStatus = MediaAssetStatus.UPLOADED;
     if (updated.count !== 1) {
       const current = await this.prisma.mediaAsset.findUnique({ where: { id: asset.id } });
       if (current?.status !== MediaAssetStatus.UPLOADED && current?.status !== MediaAssetStatus.READY) {
         throw new BadRequestException('Upload state changed; retry the completion request');
       }
+      finalStatus = current.status;
     }
-    return { id: asset.id, status: MediaAssetStatus.UPLOADED, purpose: asset.purpose };
+    return { id: asset.id, status: finalStatus, purpose: asset.purpose };
   }
 
   async assertReadyContentAsset(ownerId: string, objectKey: string, purpose: MediaPurpose = MediaPurpose.CONTENT) {
