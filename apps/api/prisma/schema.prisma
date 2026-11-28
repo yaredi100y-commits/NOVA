@@ -63,6 +63,8 @@ model User {
   verificationCodes VerificationCode[]
   sentFollowRequests FollowRequest[] @relation("FollowRequestSender")
   receivedFollowRequests FollowRequest[] @relation("FollowRequestRecipient")
+  blocksMade Block[] @relation("Blocker")
+  blocksReceived Block[] @relation("Blocked")
 
   @@index([status, createdAt])
   @@map("users")
@@ -86,6 +88,20 @@ model Profile {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("profiles")
+}
+
+model Block {
+  id        String   @id @default(uuid()) @db.Uuid
+  blockerId String   @map("blocker_id") @db.Uuid
+  blockedId String   @map("blocked_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  blocker User @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId, createdAt])
+  @@map("user_blocks")
 }
 
 model Role {
