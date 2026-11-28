@@ -74,12 +74,30 @@ export class ContentService {
     });
   }
 
-  listMine(authorId: string) {
-    return this.prisma.contentItem.findMany({
+
+  private async presentContentItem<T extends {
+    authorId: string;
+    mediaObjectKey: string | null;
+    thumbnailObjectKey: string | null;
+  }>(item: T) {
+    const { mediaObjectKey, thumbnailObjectKey, ...safeItem } = item;
+    const media = mediaObjectKey
+      ? await this.media.createContentDeliveryUrls(
+          item.authorId,
+          mediaObjectKey,
+          thumbnailObjectKey,
+        )
+      : null;
+    return { ...safeItem, media };
+  }
+
+  async listMine(authorId: string) {
+    const items = await this.prisma.contentItem.findMany({
       where: { authorId, status: { not: ContentStatus.ARCHIVED } },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: 50,
     });
+    return Promise.all(items.map((item) => this.presentContentItem(item)));
   }
 
   async getById(viewerId: string, contentId: string) {
@@ -96,20 +114,7 @@ export class ContentService {
       }
       await this.assertCanView(viewerId, item);
     }
-    return item;
-  }
-
-
-  async getMediaDelivery(item: {
-    authorId: string;
-    mediaObjectKey: string | null;
-    thumbnailObjectKey: string | null;
-  }) {
-    return this.media.createContentDeliveryUrls(
-      item.authorId,
-      item.mediaObjectKey,
-      item.thumbnailObjectKey,
-    );
+    return this.presentContentItem(item);
   }
 
   async update(authorId: string, contentId: string, input: UpdateContentDto) {
@@ -200,7 +205,7 @@ export class ContentService {
       if (item.author.status !== 'ACTIVE' || item.author.deletedAt || !item.author.profile) continue;
       try {
         await this.assertCanView(viewerId, item);
-        visible.push(item);
+        visible.push(await this.presentContentItem(item));
       } catch (error) {
         if (!(error instanceof ForbiddenException) && !(error instanceof NotFoundException)) throw error;
       }
