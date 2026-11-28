@@ -173,6 +173,7 @@ model User {
   contentReactions ContentReaction[]
   commentReactions CommentReaction[]
   mediaAssets MediaAsset[]
+  securityAuditEvents SecurityAuditEvent[]
 
   @@index([status, createdAt])
   @@map("users")
