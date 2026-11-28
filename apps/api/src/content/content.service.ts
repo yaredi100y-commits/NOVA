@@ -56,7 +56,7 @@ export class ContentService {
     const processedThumbnailKey = thumbnailAsset?.processedObjectKey ?? mediaAsset?.thumbnailObjectKey ?? null;
     const publish = input.publish === true;
     const publishedAt = publish ? new Date() : null;
-    return this.prisma.contentItem.create({
+    const created = await this.prisma.contentItem.create({
       data: {
         authorId,
         type: input.type,
@@ -72,6 +72,7 @@ export class ContentService {
       },
       include: { author: { select: { id: true, profile: { select: { displayName: true, username: true, avatarObjectKey: true, isPrivate: true } } } } },
     });
+    return this.presentContentItem(created);
   }
 
 
@@ -134,7 +135,7 @@ export class ContentService {
     const processedThumbnailKey = thumbnailAsset !== undefined
       ? (thumbnailAsset?.processedObjectKey ?? null)
       : mediaAsset === undefined ? undefined : mediaAsset?.thumbnailObjectKey ?? null;
-    return this.prisma.contentItem.update({
+    const updated = await this.prisma.contentItem.update({
       where: { id: contentId },
       data: {
         ...input,
@@ -145,6 +146,7 @@ export class ContentService {
         durationSeconds: mediaAsset === undefined ? undefined : mediaAsset?.durationSeconds ?? null,
       },
     });
+    return this.presentContentItem(updated);
   }
 
   async publish(authorId: string, contentId: string) {
@@ -158,10 +160,11 @@ export class ContentService {
     if (item.status === ContentStatus.PUBLISHED) {
       throw new ConflictException('Content is already published');
     }
-    return this.prisma.contentItem.update({
+    const published = await this.prisma.contentItem.update({
       where: { id: contentId },
       data: { status: ContentStatus.PUBLISHED, publishedAt: new Date(), archivedAt: null },
     });
+    return this.presentContentItem(published);
   }
 
   async archive(authorId: string, contentId: string) {
