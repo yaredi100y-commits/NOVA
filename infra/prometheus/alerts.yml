@@ -1,0 +1,69 @@
+groups:
+  - name: nova-critical
+    rules:
+      - alert: NovaApiTargetDown
+        expr: up{job="nova-api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: NOVA API target is down
+          description: Prometheus cannot scrape a NOVA API instance for at least 2 minutes.
+
+      - alert: NovaApiHighServerErrorRate
+        expr: |
+          sum(rate(nova_http_requests_total{status_class="500"}[5m]))
+          /
+          clamp_min(sum(rate(nova_http_requests_total[5m])), 0.001) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: NOVA API 5xx error rate is above 5 percent
+          description: The API server error ratio has remained above 5 percent for 5 minutes.
+
+      - alert: NovaApiHighP95Latency
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(nova_http_request_duration_seconds_bucket[5m]))) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: NOVA API p95 latency exceeds one second
+          description: API p95 request latency has exceeded one second for 5 minutes.
+
+      - alert: NovaPostgresExporterDown
+        expr: up{job="nova-postgres"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: NOVA PostgreSQL exporter is down
+          description: PostgreSQL metrics cannot be scraped.
+
+      - alert: NovaRedisExporterDown
+        expr: up{job="nova-redis"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: NOVA Redis exporter is down
+          description: Redis metrics cannot be scraped.
+
+      - alert: NovaMediaWorkerDown
+        expr: up{job="nova-media-worker"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: NOVA media worker is down
+          description: Prometheus cannot scrape the media worker metrics endpoint.
+
+      - alert: NovaMediaQueueBacklog
+        expr: nova_bullmq_jobs{queue="media-processing",state="waiting"} > 100
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: NOVA media queue backlog is growing
+          description: More than 100 media jobs have remained waiting for 10 minutes.
