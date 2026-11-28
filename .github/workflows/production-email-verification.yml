@@ -1,0 +1,51 @@
+name: NOVA Production Email Verification
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_send:
+        description: "Confirm sending exactly one real SMTP verification email"
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "yes"
+        default: "no"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nova-production-email-verification
+  cancel-in-progress: false
+
+jobs:
+  verify-production-email:
+    if: ${{ inputs.confirm_send == 'yes' }}
+    runs-on: ubuntu-latest
+    environment: production-email
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate verification script
+        run: python -m py_compile infra/alertmanager/test-production-smtp.py
+
+      - name: Send one production SMTP verification email
+        env:
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_FROM: ${{ secrets.SMTP_FROM }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SMTP_REQUIRE_TLS: ${{ secrets.SMTP_REQUIRE_TLS }}
+          ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
+        run: python infra/alertmanager/test-production-smtp.py
+
+  confirmation-required:
+    if: ${{ inputs.confirm_send != 'yes' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Explain that no email was sent
+        run: echo "No production email was sent. Re-run manually and select confirm_send=yes after the authorized administrator approves."
