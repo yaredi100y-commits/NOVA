@@ -35,9 +35,10 @@ export class FollowRequestsService {
     });
   }
 
-  inbox(userId: string) {
+  async inbox(userId: string) {
+    const blockedIds = await this.getBlockedUserIds(userId);
     return this.prisma.followRequest.findMany({
-      where: { recipientId: userId, status: FollowRequestStatus.PENDING },
+      where: { recipientId: userId, senderId: { notIn: blockedIds }, status: FollowRequestStatus.PENDING },
       orderBy: { createdAt: 'desc' }, take: 50,
       select: {
         id: true, status: true, createdAt: true,
@@ -86,8 +87,9 @@ export class FollowRequestsService {
     if (!(await this.canViewPrivateProfile(viewerId, ownerId))) {
       throw new ForbiddenException('Approval is required to view this private profile');
     }
+    const blockedIds = await this.getBlockedUserIds(viewerId);
     return this.prisma.followRequest.findMany({
-      where: { recipientId: ownerId, status: FollowRequestStatus.ACCEPTED },
+      where: { recipientId: ownerId, senderId: { notIn: blockedIds }, status: FollowRequestStatus.ACCEPTED },
       orderBy: { respondedAt: 'desc' }, take: 50,
       select: { sender: { select: { id: true, profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } }, respondedAt: true },
     });
@@ -97,8 +99,9 @@ export class FollowRequestsService {
     if (!(await this.canViewPrivateProfile(viewerId, ownerId))) {
       throw new ForbiddenException('Approval is required to view this private profile');
     }
+    const blockedIds = await this.getBlockedUserIds(viewerId);
     return this.prisma.followRequest.findMany({
-      where: { senderId: ownerId, status: FollowRequestStatus.ACCEPTED },
+      where: { senderId: ownerId, recipientId: { notIn: blockedIds }, status: FollowRequestStatus.ACCEPTED },
       orderBy: { respondedAt: 'desc' }, take: 50,
       select: { recipient: { select: { id: true, profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } }, respondedAt: true },
     });
@@ -153,6 +156,14 @@ export class FollowRequestsService {
         },
       },
     });
+  }
+
+  private async getBlockedUserIds(userId: string): Promise<string[]> {
+    const [made, received] = await Promise.all([
+      this.prisma.block.findMany({ where: { blockerId: userId }, select: { blockedId: true } }),
+      this.prisma.block.findMany({ where: { blockedId: userId }, select: { blockerId: true } }),
+    ]);
+    return [...new Set([...made.map((item) => item.blockedId), ...received.map((item) => item.blockerId)])];
   }
 
   private async isBlockedEitherWay(firstUserId: string, secondUserId: string) {
