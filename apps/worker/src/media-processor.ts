@@ -11,9 +11,11 @@ import { spawn } from 'node:child_process';
 import { scanWithClamAv } from './clamav-scanner.js';
 
 type Asset = {
+  [column: string]: any;
   id: string; owner_id: string; purpose: string; status: string;
   object_key: string; mime_type: string; size_bytes: string; expires_at: Date;
 };
+type StatusRow = { [column: string]: any; status: string };
 type Probe = {
   format?: { duration?: string };
   streams?: Array<{ codec_type?: string; width?: number; height?: number }>;
@@ -99,7 +101,7 @@ export class MediaProcessor {
       [assetId],
     );
     if (!claimed.rows[0]) {
-      const current = await this.db.query<{status: string}>('SELECT status FROM media_assets WHERE id = $1', [assetId]);
+      const current = await this.db.query<StatusRow>('SELECT status FROM media_assets WHERE id = $1', [assetId]);
       if (current.rows[0]?.status === 'READY') return { assetId, status: 'READY' };
       throw new Error('Media processing claim was not acquired');
     }
@@ -124,19 +126,24 @@ export class MediaProcessor {
 
       if (asset.mime_type.startsWith('image/')) {
         const limit = Number(process.env.MEDIA_MAX_DIMENSION ?? 8192);
-        const meta = await sharp(source, { failOn: 'error', limitInputPixels: 80000000 }).rotate().metadata();
-        if (!meta.width || !meta.height || meta.width > limit || meta.height > limit) {
-          throw new PermanentMediaError('Image dimensions exceed limits');
+        try {
+          const meta = await sharp(source, { failOn: 'error', limitInputPixels: 80000000 }).rotate().metadata();
+          if (!meta.width || !meta.height || meta.width > limit || meta.height > limit) {
+            throw new PermanentMediaError('Image dimensions exceed limits');
+          }
+          width = meta.width; height = meta.height;
+          output = join(dir, 'media.webp'); thumbnail = join(dir, 'thumbnail.webp');
+          await sharp(source, { failOn: 'error', limitInputPixels: 80000000 }).rotate()
+            .resize({ width: 2560, height: 2560, fit: 'inside', withoutEnlargement: true })
+            .webp({ quality: 82 }).toFile(output);
+          await sharp(source, { failOn: 'error', limitInputPixels: 80000000 }).rotate()
+            .resize({ width: 640, height: 640, fit: 'inside', withoutEnlargement: true })
+            .webp({ quality: 78 }).toFile(thumbnail);
+          outputMime = 'image/webp';
+        } catch (error) {
+          if (error instanceof PermanentMediaError) throw error;
+          throw new PermanentMediaError('Image could not be decoded safely');
         }
-        width = meta.width; height = meta.height;
-        output = join(dir, 'media.webp'); thumbnail = join(dir, 'thumbnail.webp');
-        await sharp(source, { failOn: 'error', limitInputPixels: 80000000 }).rotate()
-          .resize({ width: 2560, height: 2560, fit: 'inside', withoutEnlargement: true })
-          .webp({ quality: 82 }).toFile(output);
-        await sharp(source, { failOn: 'error', limitInputPixels: 80000000 }).rotate()
-          .resize({ width: 640, height: 640, fit: 'inside', withoutEnlargement: true })
-          .webp({ quality: 78 }).toFile(thumbnail);
-        outputMime = 'image/webp';
       } else {
         const info = await probe(source);
         const seconds = Number(info.format?.duration ?? 0);
