@@ -36,6 +36,43 @@ enum NotificationType {
   SYSTEM
 }
 
+enum ModerationTargetType {
+  USER
+  POST
+  VIDEO
+  COMMENT
+  AUDIO
+  ARTICLE
+}
+
+enum ModerationReportReason {
+  SPAM
+  HARASSMENT
+  HATE_OR_DISCRIMINATION
+  IMPERSONATION
+  SCAM_OR_FRAUD
+  COPYRIGHT
+  VIOLENCE_OR_THREATS
+  SEXUAL_CONTENT
+  CHILD_SAFETY
+  MISINFORMATION
+  OTHER
+}
+
+enum ModerationReportStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+enum ModerationActionType {
+  ASSIGNED
+  REVIEW_STARTED
+  RESOLVED
+  DISMISSED
+}
+
 enum VerificationPurpose {
   EMAIL_VERIFICATION
   PASSWORD_RESET
@@ -74,6 +111,10 @@ model User {
   blocksReceived Block[] @relation("Blocked")
   notificationsReceived Notification[] @relation("NotificationRecipient")
   notificationsActed Notification[] @relation("NotificationActor")
+  moderationReportsFiled ModerationReport[] @relation("ReportReporter")
+  moderationReportsAgainst ModerationReport[] @relation("ReportTargetUser")
+  moderationAssignments ModerationReport[] @relation("ReportAssignee")
+  moderationActions ModerationAction[] @relation("ModerationActionActor")
 
   @@index([status, createdAt])
   @@map("users")
@@ -235,4 +276,49 @@ model FollowRequest {
   @@index([recipientId, status, createdAt])
   @@index([senderId, status, createdAt])
   @@map("follow_requests")
+}
+
+
+model ModerationReport {
+  id                  String                  @id @default(uuid()) @db.Uuid
+  reporterId          String                  @map("reporter_id") @db.Uuid
+  targetType          ModerationTargetType    @map("target_type")
+  targetId            String                  @map("target_id") @db.VarChar(128)
+  targetUserId        String?                 @map("target_user_id") @db.Uuid
+  reason              ModerationReportReason
+  description         String?                 @db.VarChar(1000)
+  status              ModerationReportStatus  @default(OPEN)
+  assignedModeratorId String?                 @map("assigned_moderator_id") @db.Uuid
+  createdAt           DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  resolvedAt          DateTime?               @map("resolved_at") @db.Timestamptz(6)
+
+  reporter User @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  targetUser User? @relation("ReportTargetUser", fields: [targetUserId], references: [id], onDelete: SetNull)
+  assignedModerator User? @relation("ReportAssignee", fields: [assignedModeratorId], references: [id], onDelete: SetNull)
+  actions ModerationAction[]
+
+  @@index([status, createdAt])
+  @@index([reporterId, createdAt])
+  @@index([targetType, targetId])
+  @@index([assignedModeratorId, status, createdAt])
+  @@map("moderation_reports")
+}
+
+model ModerationAction {
+  id         String                   @id @default(uuid()) @db.Uuid
+  reportId   String                   @map("report_id") @db.Uuid
+  actorId    String                   @map("actor_id") @db.Uuid
+  action     ModerationActionType
+  notes      String?                  @db.VarChar(1000)
+  fromStatus ModerationReportStatus?  @map("from_status")
+  toStatus   ModerationReportStatus?  @map("to_status")
+  createdAt  DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  report ModerationReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  actor User @relation("ModerationActionActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([reportId, createdAt])
+  @@index([actorId, createdAt])
+  @@map("moderation_actions")
 }
