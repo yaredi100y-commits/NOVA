@@ -37,3 +37,15 @@ This repository is the starting point for the NOVA engineering project. Product 
 ## Security
 
 Never commit passwords, API keys, access tokens, signing keys, or production secrets. Use environment variables and a managed secrets store. Report security issues privately to the project maintainers.
+
+## Local observability
+
+The API exposes:
+- `GET /api/v1/health` — basic process health.
+- `GET /api/v1/health/live` — liveness probe.
+- `GET /api/v1/health/ready` — readiness probe; returns HTTP 503 unless PostgreSQL and Redis respond.
+- `GET /api/v1/health/metrics` — Prometheus text metrics for process uptime and Node.js memory.
+
+Prometheus scrapes every API replica through Docker DNS service discovery. With the local Compose stack running, the Prometheus UI is bound to `http://127.0.0.1:9090` and is intentionally not exposed on public interfaces. Metrics currently cover process-level health; request, latency, queue, database, and infrastructure exporters are subsequent observability work.
+
+The Compose API healthcheck uses the readiness endpoint. Do not treat a green container healthcheck as proof of production capacity; capacity claims require representative staging load tests.
