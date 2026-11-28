@@ -83,6 +83,36 @@ export class MediaProcessor {
   }
 
   async process(assetId: string) {
+    // A session-level advisory lock prevents duplicate workers from processing
+    // the same asset concurrently. PostgreSQL releases it automatically if the
+    // worker process or its database connection dies, allowing BullMQ retries.
+    const lockClient = await this.db.connect();
+    let acquired = false;
+    try {
+      const lock = await lockClient.query<{ locked: boolean }>(
+        'SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS locked',
+        [assetId],
+      );
+      acquired = lock.rows[0]?.locked === true;
+      if (!acquired) {
+        throw new Error('Media asset is already being processed by another worker');
+      }
+      return await this.processWithLock(assetId);
+    } finally {
+      try {
+        if (acquired) {
+          await lockClient.query(
+            'SELECT pg_advisory_unlock(hashtextextended($1, 0))',
+            [assetId],
+          );
+        }
+      } finally {
+        lockClient.release();
+      }
+    }
+  }
+
+  private async processWithLock(assetId: string) {
     const found = await this.db.query<Asset>(
       'SELECT id, owner_id, purpose, status, object_key, mime_type, size_bytes::text, expires_at FROM media_assets WHERE id = $1',
       [assetId],
