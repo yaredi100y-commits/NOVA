@@ -110,6 +110,21 @@ enum ModerationActionType {
   DISMISSED
 }
 
+enum MediaPurpose {
+  AVATAR
+  COVER
+  CONTENT
+  THUMBNAIL
+}
+
+enum MediaAssetStatus {
+  PENDING
+  UPLOADED
+  READY
+  REJECTED
+  DELETED
+}
+
 enum VerificationPurpose {
   EMAIL_VERIFICATION
   PASSWORD_RESET
@@ -156,6 +171,7 @@ model User {
   comments Comment[]
   contentReactions ContentReaction[]
   commentReactions CommentReaction[]
+  mediaAssets MediaAsset[]
 
   @@index([status, createdAt])
   @@map("users")
@@ -448,4 +464,26 @@ model CommentReaction {
   @@index([commentId, type])
   @@index([userId, createdAt])
   @@map("comment_reactions")
+}
+
+
+model MediaAsset {
+  id               String           @id @default(uuid()) @db.Uuid
+  ownerId          String           @map("owner_id") @db.Uuid
+  purpose          MediaPurpose
+  status           MediaAssetStatus @default(PENDING)
+  objectKey        String           @unique @map("object_key") @db.VarChar(512)
+  originalFilename String?          @map("original_filename") @db.VarChar(255)
+  mimeType         String           @map("mime_type") @db.VarChar(120)
+  sizeBytes        BigInt           @map("size_bytes")
+  expiresAt        DateTime         @map("expires_at") @db.Timestamptz(6)
+  verifiedAt       DateTime?        @map("verified_at") @db.Timestamptz(6)
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, status, createdAt])
+  @@index([status, expiresAt])
+  @@map("media_assets")
 }
