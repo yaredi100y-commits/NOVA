@@ -1,0 +1,12 @@
+{
+  "@@locale": "fr",
+  "appName": "NOVA",
+  "home": "Accueil",
+  "watch": "Regarder",
+  "discover": "Découvrir",
+  "listen": "Écouter",
+  "profile": "Profil",
+  "settings": "Paramètres",
+  "language": "Langue",
+  "welcome": "Bienvenue sur NOVA"
+}
