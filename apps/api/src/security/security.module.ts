@@ -15,6 +15,6 @@ import { HealthModule } from '../health/health.module';
       useClass: RateLimitGuard,
     },
   ],
-  exports: [RateLimitService, SecurityAuditService],
+  exports: [RateLimitService, SecurityAuditService, HealthModule],
 })
 export class SecurityModule {}
