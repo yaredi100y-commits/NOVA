@@ -123,7 +123,7 @@ export class ModerationService {
     return this.prisma.$transaction(async (tx) => {
       const report = await tx.moderationReport.findUnique({ where: { id: reportId } });
       if (!report) throw new NotFoundException('Report not found');
-      if ([ModerationReportStatus.RESOLVED, ModerationReportStatus.DISMISSED].includes(report.status)) {
+      if (report.status === ModerationReportStatus.RESOLVED || report.status === ModerationReportStatus.DISMISSED) {
         throw new ConflictException('This report is already closed');
       }
       if (report.assignedModeratorId && report.assignedModeratorId !== moderatorId) {
@@ -171,7 +171,7 @@ export class ModerationService {
     return this.prisma.$transaction(async (tx) => {
       const report = await tx.moderationReport.findUnique({ where: { id: reportId } });
       if (!report) throw new NotFoundException('Report not found');
-      if (![ModerationReportStatus.OPEN, ModerationReportStatus.IN_REVIEW].includes(report.status)) {
+      if (report.status !== ModerationReportStatus.OPEN && report.status !== ModerationReportStatus.IN_REVIEW) {
         throw new ConflictException('This report has already been decided');
       }
       if (report.assignedModeratorId && report.assignedModeratorId !== moderatorId) {
