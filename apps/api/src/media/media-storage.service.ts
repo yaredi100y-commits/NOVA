@@ -9,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { MediaAssetStatus, MediaPurpose } from '@prisma/client';
 import {
   HeadObjectCommand,
+  type HeadObjectCommandOutput,
   GetObjectCommand,
   PutObjectCommand,
   S3Client,
@@ -76,6 +77,8 @@ export class MediaStorageService {
       throw new BadRequestException(`File exceeds the ${Math.floor(rule.maxBytes / (1024 * 1024))} MB limit`);
     }
 
+    const bucket = this.bucket();
+    const s3 = this.s3();
     const id = randomUUID();
     const objectKey = `users/${ownerId}/${input.purpose.toLowerCase()}/${id}.${rule.extension}`;
     const expiresAt = new Date(Date.now() + this.ttl('MEDIA_UPLOAD_URL_TTL_SECONDS', 300) * 1000);
@@ -97,12 +100,12 @@ export class MediaStorageService {
     });
 
     const command = new PutObjectCommand({
-      Bucket: this.bucket(),
+      Bucket: bucket,
       Key: objectKey,
       ContentType: mimeType,
       Metadata: { 'owner-id': ownerId, 'asset-id': id },
     });
-    const uploadUrl = await getSignedUrl(this.s3(), command, {
+    const uploadUrl = await getSignedUrl(s3, command, {
       expiresIn: this.ttl('MEDIA_UPLOAD_URL_TTL_SECONDS', 300),
     });
 
@@ -129,7 +132,7 @@ export class MediaStorageService {
       throw new BadRequestException('Upload session expired; create a new upload');
     }
 
-    let head;
+    let head: HeadObjectCommandOutput;
     try {
       head = await this.s3().send(new HeadObjectCommand({
         Bucket: this.bucket(),
@@ -164,6 +167,16 @@ export class MediaStorageService {
       }
     }
     return { id: asset.id, status: MediaAssetStatus.UPLOADED, purpose: asset.purpose };
+  }
+
+  async assertReadyContentAsset(ownerId: string, objectKey: string, purpose: MediaPurpose = MediaPurpose.CONTENT) {
+    const asset = await this.prisma.mediaAsset.findFirst({
+      where: { ownerId, objectKey, purpose, status: MediaAssetStatus.READY },
+      select: { id: true },
+    });
+    if (!asset) {
+      throw new BadRequestException('Media must be uploaded, security-checked, and processed before it can be attached');
+    }
   }
 
   async createDownloadUrl(ownerId: string, assetId: string) {
