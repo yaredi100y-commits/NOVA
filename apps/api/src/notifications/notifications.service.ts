@@ -117,10 +117,12 @@ export class NotificationsService {
       data: { readAt: new Date() },
     });
     if (result.count === 1) {
-      return this.prisma.notification.findFirst({
+      const updated = await this.prisma.notification.findFirst({
         where: { id: notificationId, recipientId: userId },
         select: { id: true, readAt: true },
       });
+      if (updated) this.publish(userId, { type: 'notification_read', data: updated });
+      return updated;
     }
     const existing = await this.prisma.notification.findFirst({
       where: { id: notificationId, recipientId: userId },
