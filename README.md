@@ -62,18 +62,26 @@ Prometheus alert rules cover API scrape failures, sustained 5xx error rate, high
 
 The Compose API healthcheck uses the readiness endpoint. A green container healthcheck, exporter status, or CI build is not proof of production capacity. NOVA's one-million-concurrent-user target still requires representative staging load tests, capacity planning, and production-grade highly available infrastructure.
 
-## Alert notifications (email and WhatsApp)
+## Email alert notifications
 
-Prometheus evaluates the NOVA alert rules and Alertmanager routes firing/resolved alerts to both email and the internal WhatsApp delivery bridge. Alertmanager's local UI is bound to `http://127.0.0.1:9093`.
+Prometheus evaluates the NOVA alert rules and Alertmanager sends firing and resolved alerts to the configured operations email address. Alertmanager's local UI is bound to `http://127.0.0.1:9093`.
 
-Configure these values in the deployment environment (never commit real values):
-- `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASSWORD`, `ALERT_EMAIL_TO` for email delivery.
-- `ALERTMANAGER_WEBHOOK_TOKEN` as a long random shared token protecting the internal bridge.
-- `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, and `WHATSAPP_RECIPIENT` for Meta WhatsApp Cloud API.
-- `WHATSAPP_ALERT_TEMPLATE` and `WHATSAPP_TEMPLATE_LANGUAGE` must match an approved WhatsApp message template. The template must contain one body text parameter for the alert summary.
+Configure these values in the deployment environment or secret manager (never commit real values):
+- `SMTP_HOST`, `SMTP_PORT`, and `SMTP_REQUIRE_TLS` for the SMTP server.
+- `SMTP_FROM` for a sender address verified with the SMTP provider.
+- `SMTP_USER` and `SMTP_PASSWORD` for SMTP authentication when required by the provider.
+- `ALERT_EMAIL_TO` for the authorized NOVA operations mailbox.
 
-The WhatsApp bridge is not published to the host; only containers on the private Compose network can reach it. WhatsApp delivery requires a valid Meta Business setup, an approved template, and a recipient allowed by the WhatsApp account. The bridge reports `accepted_by_meta` only after Meta returns a valid `wamid.*` message ID; this confirms API acceptance, not final delivery to the recipient. Final delivery/read status requires a separately configured Meta webhook subscription and must not be inferred from the send response. Email/WhatsApp delivery is not considered production-verified until real credentials are configured and an authorized operations recipient confirms a test alert. Local default values are placeholders and will not deliver messages.\n\nFor the configured template, create and obtain approval for a Utility template named `nova_alert_notification` (or set `WHATSAPP_ALERT_TEMPLATE` to the approved name), language `en_US` (or set `WHATSAPP_TEMPLATE_LANGUAGE`), with exactly one body text placeholder such as: `NOVA operations alert: {{1}}`. The bridge passes the summarized alert as that body parameter. Keep the template concise enough to satisfy Meta's template rules.\n\nThe infrastructure CI runs isolated bridge tests, including authentication, payload-size limits, missing-credential failure, and a mock Meta Graph API request/response. These tests do not contact Meta and do not prove production delivery. To run them locally with Node.js 22 or later: `node --test infra/whatsapp-alert-bridge/server.test.js`.
+### Local email testing with Mailpit
 
-### Meta WhatsApp Cloud API
+The Compose file includes Mailpit under the `email-test` profile. It captures test messages locally and does not deliver them to real mailboxes.
 
-NOVA's WhatsApp alert bridge targets Meta Graph API v27.0. Production activation requires the NOVA business administrator to complete Meta's business and phone-number setup, configure a production messaging credential in the deployment secret manager, and obtain approval for the utility alert template configured by `WHATSAPP_ALERT_TEMPLATE`. Keep all credentials out of GitHub and chat. The alert bridge is for operational notifications to an authorized operations recipient, not bulk messaging.
+1. Copy `.env.example` to `.env`.
+2. Keep the local test settings: `SMTP_HOST=mailpit`, `SMTP_PORT=1025`, `SMTP_REQUIRE_TLS=false`, and `SMTP_FROM=alerts@nova.local`.
+3. Start the local mail catcher and Alertmanager: `docker compose --profile email-test up -d mailpit alertmanager`.
+4. Open `http://127.0.0.1:8025` to inspect captured messages.
+5. Send a test alert to Alertmanager's v2 API at `http://127.0.0.1:9093/api/v2/alerts`, then allow the configured `group_wait` period (30 seconds) before checking Mailpit.
+
+For production, replace the local Mailpit settings with credentials and a verified sender from a real SMTP provider. Do not use the example recipient or local Mailpit for production. A successful configuration check or CI run does not prove delivery; verify a real test message in the authorized operations mailbox before enabling production notifications.
+
+WhatsApp notifications are intentionally deferred until the email alert path is tested and confirmed.
