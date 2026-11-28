@@ -32,8 +32,8 @@ jobs:
       S3_BUCKET: nova-media
       S3_REGION: garage
       S3_ENDPOINT: http://127.0.0.1:3900
-      S3_ACCESS_KEY_ID: ci-storage-access-key
-      S3_SECRET_ACCESS_KEY: ci-storage-secret-key-for-tests-only
+      S3_ACCESS_KEY_ID: GK00000000000000000000000000000000
+      S3_SECRET_ACCESS_KEY: nova-ci-garage-secret-key-0123456789abcdef0123456789abcdef
       S3_FORCE_PATH_STYLE: "true"
       MEDIA_UPLOAD_URL_TTL_SECONDS: 60
       MEDIA_DOWNLOAD_URL_TTL_SECONDS: 300
