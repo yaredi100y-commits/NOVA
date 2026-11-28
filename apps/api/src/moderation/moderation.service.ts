@@ -149,13 +149,25 @@ export class ModerationService {
         where: { id: reportId },
         select: { id: true, status: true, assignedModeratorId: true },
       });
+      const action = report.assignedModeratorId ? ModerationActionType.REVIEW_STARTED : ModerationActionType.ASSIGNED;
       await tx.moderationAction.create({
         data: {
           reportId,
           actorId: moderatorId,
-          action: report.assignedModeratorId ? ModerationActionType.REVIEW_STARTED : ModerationActionType.ASSIGNED,
+          action,
           fromStatus,
           toStatus: ModerationReportStatus.IN_REVIEW,
+        },
+      });
+      await tx.securityAuditEvent.create({
+        data: {
+          actorId: moderatorId,
+          eventType: action === ModerationActionType.ASSIGNED
+            ? 'moderation.report.assigned'
+            : 'moderation.report.review_started',
+          outcome: 'SUCCESS',
+          subjectId: reportId,
+          metadata: { targetType: report.targetType, fromStatus, toStatus: ModerationReportStatus.IN_REVIEW },
         },
       });
       return updated;
@@ -199,6 +211,17 @@ export class ModerationService {
           notes: notes?.trim() || null,
           fromStatus: report.status,
           toStatus,
+        },
+      });
+      await tx.securityAuditEvent.create({
+        data: {
+          actorId: moderatorId,
+          eventType: decision === 'RESOLVED'
+            ? 'moderation.report.resolved'
+            : 'moderation.report.dismissed',
+          outcome: 'SUCCESS',
+          subjectId: reportId,
+          metadata: { targetType: report.targetType, fromStatus: report.status, toStatus },
         },
       });
       return { id: reportId, status: toStatus, resolvedAt: new Date() };
