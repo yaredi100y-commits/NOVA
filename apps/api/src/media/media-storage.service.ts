@@ -161,7 +161,7 @@ export class MediaStorageService {
     );
   }
 
-  async assertReadyContentAsset(ownerId: string, objectKey: string, purpose: MediaPurpose = MediaPurpose.CONTENT) {
+  async getReadyContentAsset(ownerId: string, objectKey: string, purpose: MediaPurpose = MediaPurpose.CONTENT) {
     const asset = await this.prisma.mediaAsset.findFirst({
       where: {
         ownerId,
@@ -169,11 +169,23 @@ export class MediaStorageService {
         status: MediaAssetStatus.READY,
         OR: [{ objectKey }, { processedObjectKey: objectKey }],
       },
-      select: { id: true, processedObjectKey: true },
+      select: {
+        id: true,
+        processedObjectKey: true,
+        thumbnailObjectKey: true,
+        durationSeconds: true,
+        width: true,
+        height: true,
+      },
     });
     if (!asset?.processedObjectKey) {
       throw new BadRequestException('Media must be uploaded, security-checked, and processed before it can be attached');
     }
+    return asset;
+  }
+
+  async assertReadyContentAsset(ownerId: string, objectKey: string, purpose: MediaPurpose = MediaPurpose.CONTENT) {
+    const asset = await this.getReadyContentAsset(ownerId, objectKey, purpose);
     return asset.processedObjectKey;
   }
 
