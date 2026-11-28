@@ -75,8 +75,6 @@ jobs:
         run: flutter build ios --no-codesign
 
       - name: Commit generated native projects
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -86,4 +84,14 @@ jobs:
             exit 0
           fi
           git commit -m "build(mobile): add WINNA Android and iOS native projects"
-          git push origin HEAD:main
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git rebase origin/main
+            if git push origin HEAD:main; then
+              echo "Native platform projects committed to main."
+              exit 0
+            fi
+            echo "Push attempt ${attempt} failed; retrying after refreshing main."
+          done
+          echo "Unable to push native platform projects after 5 attempts."
+          exit 1
