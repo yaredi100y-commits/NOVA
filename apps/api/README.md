@@ -11,15 +11,30 @@ docker compose up -d --build
 docker compose ps
 ```
 
-The API container applies checked-in Prisma migrations before starting the HTTP server. Docker Compose waits for PostgreSQL, Redis, and Garage health checks before starting the API; the media worker waits for the API health check and ClamAV.
+Compose runs database migrations once in the `api-migrate` one-shot service, then starts stateless API replicas. Nginx is the only public HTTP ingress and discovers API replica addresses through Docker DNS.
 
-API base URL: `http://localhost:3000/api/v1`
+Start one API replica:
+
+```bash
+docker compose up -d --build
+```
+
+Start three API replicas behind Nginx:
+
+```bash
+docker compose up -d --build --scale api=3
+docker compose ps
+```
+
+API base URL through the load balancer: `http://localhost:8080/api/v1` (override the host port with `NOVA_HTTP_PORT`).
 
 Health check:
 
 ```bash
-curl http://localhost:3000/api/v1/health
+curl http://localhost:8080/api/v1/health
 ```
+
+The API service is intentionally not published directly to the host. Nginx forwards the client IP and protocol. The API trusts exactly `TRUST_PROXY_HOPS=1` by default in Compose; keep this value aligned with the actual trusted proxy chain and never expose the API container directly to untrusted networks.
 
 The health endpoint confirms that the HTTP process is responding. It is not a substitute for dependency/readiness checks or end-to-end tests.
 
@@ -47,7 +62,7 @@ Prisma uses a bounded connection pool configured through the `DATABASE_URL` quer
 
 The API uses a Redis-backed, atomic fixed-window rate limiter shared by all API instances. The default policy is 2,000 requests per IP, HTTP method, and route per minute. Authentication requests that include an email are additionally limited by a SHA-256-derived account key; raw email addresses are not stored in Redis keys. Authentication endpoints have stricter route policies: login 10/15 minutes, email verification 10/15 minutes, resend-verification and password-forgot 5/hour, password-reset 5/15 minutes, and refresh/logout 60/minute. Registration permits up to 1,200 requests per IP per minute to accommodate controlled high-volume onboarding while retaining the global ceiling. Exceeded requests receive HTTP 429 and a retry interval. If Redis is unavailable, protected API requests fail closed with HTTP 503 rather than silently bypassing the limiter. The health endpoint is excluded.
 
-The limiter uses the connection's remote IP. Do not enable proxy-derived client IPs until the production load balancer/proxy chain is explicitly trusted and configured; otherwise clients could spoof forwarding headers. High-volume public registration should additionally use email verification, bot/challenge controls at the edge, monitoring, and queue-backed email delivery.
+The limiter uses Express's resolved client IP. In the Compose topology, Nginx is the only ingress and the API trusts one proxy hop; the API is not host-published. In other environments, set `TRUST_PROXY_HOPS` only to the exact trusted proxy-chain length and prevent direct untrusted access to the API. High-volume public registration should additionally use email verification, bot/challenge controls at the edge, monitoring, and queue-backed email delivery.
 
 ## Configuration and security
 
@@ -59,8 +74,9 @@ Never expose PostgreSQL, Redis, ClamAV, or the private object store publicly. Do
 
 ```bash
 docker compose logs -f api
+docker compose logs -f nginx
 docker compose logs -f media-worker
-docker compose restart api
+docker compose up -d --scale api=3
 docker compose down
 ```
 
