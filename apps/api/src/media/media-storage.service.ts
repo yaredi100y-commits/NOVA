@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { getSignedUrl as getCloudFrontSignedUrl } from '@aws-sdk/cloudfront-signer';
 import { MediaAssetStatus, MediaPurpose } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { InjectQueue } from '@nestjs/bullmq';
@@ -220,6 +221,44 @@ export class MediaStorageService {
   }
 
 
+
+  private async createDeliveryUrl(key: string, expiresInSeconds: number): Promise<string> {
+    const distributionUrl = this.config.get<string>('CDN_BASE_URL')?.trim();
+    const keyPairId = this.config.get<string>('CDN_KEY_PAIR_ID')?.trim();
+    const configuredPrivateKey = this.config.get<string>('CDN_PRIVATE_KEY');
+    const hasAnyCdnSetting = Boolean(distributionUrl || keyPairId || configuredPrivateKey);
+    if (!hasAnyCdnSetting) {
+      return this.storage.createDownloadUrl({
+        bucket: this.bucket(),
+        key,
+        expiresIn: expiresInSeconds,
+      });
+    }
+    if (!distributionUrl || !keyPairId || !configuredPrivateKey) {
+      throw new InternalServerErrorException('CDN signing is partially configured');
+    }
+
+    let base: URL;
+    try {
+      base = new URL(distributionUrl);
+    } catch {
+      throw new InternalServerErrorException('CDN base URL is invalid');
+    }
+    if (base.protocol !== 'https:' || base.username || base.password || base.search || base.hash) {
+      throw new InternalServerErrorException('CDN base URL must be HTTPS without credentials, query, or fragment');
+    }
+
+    const privateKey = configuredPrivateKey.replace(/\\n/g, '\n');
+    const encodedKey = key.split('/').map((part) => encodeURIComponent(part)).join('/');
+    const url = `${base.origin}${base.pathname.replace(/\/$/, '')}/${encodedKey}`;
+    const dateLessThan = new Date(Date.now() + expiresInSeconds * 1000).toISOString();
+    try {
+      return getCloudFrontSignedUrl({ url, keyPairId, privateKey, dateLessThan });
+    } catch {
+      throw new InternalServerErrorException('CDN URL signing failed');
+    }
+  }
+
   async createContentDeliveryUrls(
     ownerId: string,
     processedMediaKey: string | null,
@@ -249,11 +288,7 @@ export class MediaStorageService {
 
     const expiresInSeconds = this.ttl('MEDIA_DOWNLOAD_URL_TTL_SECONDS', 300);
     const expiresAt = new Date(Date.now() + expiresInSeconds * 1000);
-    const mediaUrl = await this.storage.createDownloadUrl({
-      bucket: this.bucket(),
-      key: asset.processedObjectKey,
-      expiresIn: expiresInSeconds,
-    });
+    const mediaUrl = await this.createDeliveryUrl(asset.processedObjectKey, expiresInSeconds);
 
     let thumbnailUrl: string | null = null;
     if (thumbnailKey) {
@@ -273,11 +308,7 @@ export class MediaStorageService {
       if (!verifiedThumbnailKey) {
         throw new NotFoundException('Processed thumbnail not found');
       }
-      thumbnailUrl = await this.storage.createDownloadUrl({
-        bucket: this.bucket(),
-        key: verifiedThumbnailKey,
-        expiresIn: expiresInSeconds,
-      });
+      thumbnailUrl = await this.createDeliveryUrl(verifiedThumbnailKey, expiresInSeconds);
     }
 
     return {
