@@ -1,4 +1,4 @@
-# NOVA Mobile
+# WINNA Mobile
 
 Flutter application scaffold for Android and iOS. English is the initial default locale; Swahili, French, Arabic, and Spanish are also configured.
 
@@ -18,7 +18,7 @@ The mobile app includes the official `google_mobile_ads` Flutter plugin and a co
 The default build leaves Google Ads disabled. Only enable it after an authorized business administrator has created the publisher apps, configured privacy messages, and added the platform-specific AdMob App IDs to the native project:
 
 ```sh
-flutter run --dart-define=NOVA_GOOGLE_ADS_ENABLED=true
+flutter run --dart-define=WINNA_GOOGLE_ADS_ENABLED=true
 ```
 
 The Android `com.google.android.gms.ads.APPLICATION_ID` manifest entry and iOS `GADApplicationIdentifier` Info.plist entry are required before SDK initialization. The native `android/` and `ios/` project directories are not present in this repository scaffold yet, so these identifiers have not been configured. Do not enable the flag in a release build until those platform files and the CMP configuration are complete.
@@ -27,7 +27,7 @@ No live Ad Unit IDs are hardcoded. Use Google's official test ad units and regis
 
 ## CI
 
-The `NOVA Mobile CI` workflow runs Flutter dependency installation, static analysis, and tests for changes under `apps/mobile/`.
+The `WINNA Mobile CI` workflow runs Flutter dependency installation, static analysis, and tests for changes under `apps/mobile/`.
 
 ## Official references
 
