@@ -12,7 +12,7 @@ export type SecurityAuditInput = {
   outcome: 'SUCCESS' | 'DENIED' | 'FAILURE';
   reason?: string;
   subjectId?: string;
-  metadata?: Record<string, string | number | boolean | null>;
+  metadata?: Record<string, string | number | boolean>;
 };
 
 @Injectable()
