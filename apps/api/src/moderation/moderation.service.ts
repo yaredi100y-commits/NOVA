@@ -1,0 +1,178 @@
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  ModerationActionType,
+  ModerationReportReason,
+  ModerationReportStatus,
+  ModerationTargetType,
+} from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { CreateReportDto } from './dto/create-report.dto';
+
+@Injectable()
+export class ModerationService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async createReport(reporterId: string, input: CreateReportDto) {
+    let targetUserId: string | null = null;
+    if (input.targetType === ModerationTargetType.USER) {
+      targetUserId = input.targetUserId ?? input.targetId;
+      if (targetUserId !== input.targetId) {
+        throw new ConflictException('For USER reports, targetId must match targetUserId');
+      }
+      if (targetUserId === reporterId) {
+        throw new ConflictException('You cannot report your own account');
+      }
+      const target = await this.prisma.user.findFirst({
+        where: { id: targetUserId, status: 'ACTIVE', deletedAt: null },
+        select: { id: true },
+      });
+      if (!target) throw new NotFoundException('Reported account not found');
+    } else if (input.targetUserId) {
+      throw new ConflictException('targetUserId is only valid for USER reports');
+    }
+
+    return this.prisma.moderationReport.create({
+      data: {
+        reporterId,
+        targetType: input.targetType,
+        targetId: input.targetId,
+        targetUserId,
+        reason: input.reason,
+        description: input.description?.trim() || null,
+      },
+      select: {
+        id: true,
+        targetType: true,
+        targetId: true,
+        reason: true,
+        description: true,
+        status: true,
+        createdAt: true,
+      },
+    });
+  }
+
+  listMyReports(reporterId: string) {
+    return this.prisma.moderationReport.findMany({
+      where: { reporterId },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      select: {
+        id: true,
+        targetType: true,
+        targetId: true,
+        reason: true,
+        description: true,
+        status: true,
+        createdAt: true,
+        updatedAt: true,
+        resolvedAt: true,
+      },
+    });
+  }
+
+  listQueue() {
+    return this.prisma.moderationReport.findMany({
+      where: { status: { in: [ModerationReportStatus.OPEN, ModerationReportStatus.IN_REVIEW] } },
+      orderBy: [{ status: 'asc' }, { createdAt: 'asc' }],
+      take: 50,
+      select: {
+        id: true,
+        targetType: true,
+        targetId: true,
+        targetUserId: true,
+        reason: true,
+        description: true,
+        status: true,
+        assignedModeratorId: true,
+        createdAt: true,
+        reporter: { select: { id: true, profile: { select: { displayName: true, username: true } } } },
+        actions: {
+          orderBy: { createdAt: 'desc' },
+          take: 10,
+          select: { id: true, action: true, notes: true, fromStatus: true, toStatus: true, createdAt: true, actorId: true },
+        },
+      },
+    });
+  }
+
+  async assignToSelf(moderatorId: string, reportId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const report = await tx.moderationReport.findUnique({ where: { id: reportId } });
+      if (!report) throw new NotFoundException('Report not found');
+      if ([ModerationReportStatus.RESOLVED, ModerationReportStatus.DISMISSED].includes(report.status)) {
+        throw new ConflictException('This report is already closed');
+      }
+      if (report.assignedModeratorId && report.assignedModeratorId !== moderatorId) {
+        throw new ConflictException('This report is assigned to another moderator');
+      }
+      if (report.assignedModeratorId === moderatorId && report.status === ModerationReportStatus.IN_REVIEW) {
+        return { id: report.id, status: report.status, assignedModeratorId: moderatorId };
+      }
+
+      const fromStatus = report.status;
+      const updated = await tx.moderationReport.update({
+        where: { id: reportId },
+        data: { assignedModeratorId: moderatorId, status: ModerationReportStatus.IN_REVIEW },
+        select: { id: true, status: true, assignedModeratorId: true },
+      });
+      await tx.moderationAction.create({
+        data: {
+          reportId,
+          actorId: moderatorId,
+          action: report.assignedModeratorId ? ModerationActionType.REVIEW_STARTED : ModerationActionType.ASSIGNED,
+          fromStatus,
+          toStatus: ModerationReportStatus.IN_REVIEW,
+        },
+      });
+      return updated;
+    });
+  }
+
+  async decide(
+    moderatorId: string,
+    reportId: string,
+    decision: 'RESOLVED' | 'DISMISSED',
+    notes?: string,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const report = await tx.moderationReport.findUnique({ where: { id: reportId } });
+      if (!report) throw new NotFoundException('Report not found');
+      if (![ModerationReportStatus.OPEN, ModerationReportStatus.IN_REVIEW].includes(report.status)) {
+        throw new ConflictException('This report has already been decided');
+      }
+      if (report.assignedModeratorId && report.assignedModeratorId !== moderatorId) {
+        throw new ForbiddenException('This report is assigned to another moderator');
+      }
+
+      const toStatus = decision === 'RESOLVED'
+        ? ModerationReportStatus.RESOLVED
+        : ModerationReportStatus.DISMISSED;
+      const changed = await tx.moderationReport.updateMany({
+        where: {
+          id: reportId,
+          status: { in: [ModerationReportStatus.OPEN, ModerationReportStatus.IN_REVIEW] },
+        },
+        data: { status: toStatus, resolvedAt: new Date() },
+      });
+      if (changed.count !== 1) throw new ConflictException('This report has already been decided');
+
+      await tx.moderationAction.create({
+        data: {
+          reportId,
+          actorId: moderatorId,
+          action: decision === 'RESOLVED' ? ModerationActionType.RESOLVED : ModerationActionType.DISMISSED,
+          notes: notes?.trim() || null,
+          fromStatus: report.status,
+          toStatus,
+        },
+      });
+      return { id: reportId, status: toStatus, resolvedAt: new Date() };
+    });
+  }
+}
