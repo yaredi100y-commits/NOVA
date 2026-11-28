@@ -100,7 +100,6 @@ export class AdvertisingService {
           headline: dto.headline.trim(),
           body: dto.body?.trim(),
           destinationUrl: dto.destinationUrl,
-          mediaObjectKey: dto.mediaObjectKey,
         },
         select: {
           id: true, campaignId: true, name: true, status: true, placement: true,
@@ -134,6 +133,10 @@ export class AdvertisingService {
         data: { status: 'PENDING_REVIEW' },
       });
       if (changed.count !== 1) throw new BadRequestException('Campaign state changed; refresh and retry');
+      await tx.adCreative.updateMany({
+        where: { campaignId, status: 'DRAFT' },
+        data: { status: 'PENDING_REVIEW' },
+      });
       await tx.securityAuditEvent.create({
         data: {
           actorId: userId, eventType: 'advertising.campaign.submitted', outcome: 'SUCCESS',
