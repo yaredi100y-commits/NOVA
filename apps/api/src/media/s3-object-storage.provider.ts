@@ -44,7 +44,18 @@ export class S3ObjectStorageProvider implements ObjectStorageProvider {
       ContentType: input.contentType,
       Metadata: input.metadata,
     });
-    return getSignedUrl(this.s3(), command, { expiresIn: input.expiresIn });
+    return getSignedUrl(this.s3(), command, {
+      expiresIn: input.expiresIn,
+      signableHeaders: new Set([
+        'content-type',
+        'x-amz-meta-owner-id',
+        'x-amz-meta-asset-id',
+      ]),
+      unhoistableHeaders: new Set([
+        'x-amz-meta-owner-id',
+        'x-amz-meta-asset-id',
+      ]),
+    });
   }
 
   async headObject(input: { bucket: string; key: string }) {
