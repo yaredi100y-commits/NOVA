@@ -163,13 +163,22 @@ export class AuthService {
   async resetPassword(dto: ResetPasswordDto) {
     const user = await this.consumeCode(dto.email, 'PASSWORD_RESET', dto.code);
     const passwordHash = await bcrypt.hash(dto.newPassword, 12);
-    await this.prisma.$transaction([
-      this.prisma.user.update({ where: { id: user.id }, data: { passwordHash } }),
-      this.prisma.session.updateMany({
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: user.id }, data: { passwordHash } });
+      const revoked = await tx.session.updateMany({
         where: { userId: user.id, revokedAt: null },
         data: { revokedAt: new Date() },
-      }),
-    ]);
+      });
+      await tx.securityAuditEvent.create({
+        data: {
+          actorId: user.id,
+          eventType: 'account.password.reset',
+          outcome: 'SUCCESS',
+          subjectId: user.id,
+          metadata: { revokedSessions: revoked.count },
+        },
+      });
+    });
     return { message: 'Password updated. Please sign in again.' };
   }
 
@@ -210,10 +219,29 @@ export class AuthService {
       throw new UnauthorizedException('Invalid refresh token');
     }
     const tokenHash = createHash('sha256').update(refreshToken).digest('hex');
-    await this.prisma.session.updateMany({
+    const session = await this.prisma.session.findFirst({
       where: { tokenHash, revokedAt: null },
-      data: { revokedAt: new Date() },
+      select: { id: true, userId: true },
     });
+    if (session) {
+      await this.prisma.$transaction(async (tx) => {
+        const revoked = await tx.session.updateMany({
+          where: { id: session.id, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+        if (revoked.count === 1) {
+          await tx.securityAuditEvent.create({
+            data: {
+              actorId: session.userId,
+              eventType: 'account.session.revoked',
+              outcome: 'SUCCESS',
+              subjectId: session.id,
+              metadata: { source: 'logout' },
+            },
+          });
+        }
+      });
+    }
     return { message: 'Session revoked.' };
   }
 
