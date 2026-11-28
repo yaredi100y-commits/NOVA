@@ -1,6 +1,6 @@
 # NOVA Media Storage
 
-This module provides private, owner-scoped uploads through an `ObjectStorageProvider` interface. The current adapter uses the S3 API and supports AWS S3, Cloudflare R2, or MinIO; another provider can be added without changing media lifecycle rules.
+This module provides private, owner-scoped uploads through an `ObjectStorageProvider` interface. The current adapter uses the S3 API and supports AWS S3, Cloudflare R2, or Garage; another provider can be added without changing media lifecycle rules.
 
 ## API
 
@@ -37,7 +37,7 @@ The client uploads the raw file bytes with HTTP PUT to the returned `uploadUrl`,
 
 ## Required configuration
 
-Set `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY`. Set `S3_ENDPOINT` for S3-compatible services such as R2 or MinIO. For optional CloudFront delivery, configure `CDN_BASE_URL`, `CDN_KEY_PAIR_ID`, and `CDN_PRIVATE_KEY` in the API runtime secret manager. Set all three or leave all three blank; partial configuration fails closed. In environment files, represent private-key line breaks as `\\n`. Configure bucket CORS to allow PUT/GET from the approved NOVA web/mobile origins and allow the Content-Type, x-amz-meta-owner-id, and x-amz-meta-asset-id request headers. Keep the bucket private and restrict credentials to the required bucket operations.
+Set `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY`. Set `S3_ENDPOINT` for S3-compatible services such as R2 or Garage. For optional CloudFront delivery, configure `CDN_BASE_URL`, `CDN_KEY_PAIR_ID`, and `CDN_PRIVATE_KEY` in the API runtime secret manager. Set all three or leave all three blank; partial configuration fails closed. In environment files, represent private-key line breaks as `\\n`. Configure bucket CORS to allow PUT/GET from the approved NOVA web/mobile origins and allow the Content-Type, x-amz-meta-owner-id, and x-amz-meta-asset-id request headers. Keep the bucket private and restrict credentials to the required bucket operations.
 
 ## Processing boundary
 
@@ -49,16 +49,16 @@ For CloudFront, configure a private S3 origin with Origin Access Control (OAC), 
 
 Remaining production work: queue outbox/reconciliation, quarantine lifecycle and cleanup for abandoned/rejected uploads, storage lifecycle policies, per-user quotas and rate limits, CDN distribution provisioning and verification, observability, and automated integration tests.
 
-## Local integration environment (MinIO)
+## Local integration environment (Garage)
 
-The repository Compose stack provides a private MinIO bucket for local end-to-end testing. The credentials below are development-only and must never be reused in a shared or deployed environment.
+The repository Compose stack runs Garage as a private, S3-compatible local object store. The single-node Garage configuration is for development and CI smoke tests only; it has no storage redundancy. The credentials below are development-only and must never be reused in a shared or deployed environment.
 
-1. From the repository root, copy `.env.example` to `.env` if you need to override the local MinIO credentials or bucket name. The Compose defaults create the private `nova-media` bucket.
-2. Start infrastructure: `docker compose up -d postgres redis minio minio-init clamav`.
-3. Copy `apps/api/.env.example` to `apps/api/.env`. Keep its local MinIO endpoint as `http://localhost:9000`; the API runs on the host while the worker uses the internal Compose endpoint `http://minio:9000`.
+1. From the repository root, copy `.env.example` to `.env` only if you need to override the local Garage settings. Compose defaults create the private `nova-media` bucket and its access key.
+2. Start infrastructure: `docker compose up -d postgres redis garage clamav`.
+3. Copy `apps/api/.env.example` to `apps/api/.env`. Keep the S3 endpoint as `http://localhost:3900`, region as `garage`, and use the same development access key and secret as the Compose Garage defaults. The API runs on the host; the worker uses `http://garage:3900` inside Compose.
 4. Install API dependencies in `apps/api`, then run `npm run db:migrate:deploy` and `npm run db:generate`.
 5. Start the API with `npm run start:dev`.
 6. From the repository root, build and start the worker with `docker compose up -d --build media-worker`.
 7. Use an authenticated API session to create an upload, PUT the bytes to the returned URL with every required header, and call the completion endpoint. Poll `GET /api/v1/media/:assetId` until it reaches `READY` or `REJECTED`. Confirm the download endpoint is unavailable before `READY` and only returns the processed output after `READY`.
 
-MinIO's console is available at `http://localhost:9001` using the local development credentials. Keep ports 9000/9001 and the ClamAV service private to the development machine/network. A successful Compose startup is infrastructure readiness, not proof of the full upload-to-READY flow; record the API response, worker logs, and final asset status when executing the end-to-end test.
+Garage S3 API is available at `http://localhost:3900`. The single-node setup is not production-ready: production storage must use a suitably replicated deployment, secure credentials, private networking and TLS at the edge. A successful Compose startup is infrastructure readiness, not proof of the full upload-to-READY flow; record the API response, worker logs, and final asset status when executing the end-to-end test.
