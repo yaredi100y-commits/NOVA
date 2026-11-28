@@ -160,3 +160,21 @@ groups:
         annotations:
           summary: NOVA monitoring target cannot be scraped
           description: Prometheus cannot collect metrics from a NOVA service. Check the target and network connectivity.
+
+      - alert: NovaAuthenticationFailuresElevated
+        expr: sum(increase(nova_security_events_total{event_type="auth_login_failure"}[5m])) >= 20
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: NOVA authentication failures are elevated
+          description: At least 20 login failures were observed in a rolling 5-minute window. Review authentication telemetry and rate-limit activity; this may include legitimate user mistakes.
+
+      - alert: NovaRateLimitBlocksElevated
+        expr: sum(increase(nova_security_events_total{event_type="rate_limit_block"}[5m])) >= 30
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: NOVA rate-limit blocks are elevated
+          description: At least 30 requests were blocked by rate limiting in a rolling 5-minute window. Review source distribution and service health; do not assume every block is malicious.
