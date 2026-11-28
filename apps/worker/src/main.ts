@@ -1,9 +1,9 @@
-import IORedis from 'ioredis';
+import { Redis } from 'ioredis';
 import { Worker, Job } from 'bullmq';
 import { Pool } from 'pg';
 import { MediaProcessor } from './media-processor.js';
 
-const connection = new IORedis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379', {
+const connection = new Redis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379', {
   maxRetriesPerRequest: null,
 });
 const database = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
