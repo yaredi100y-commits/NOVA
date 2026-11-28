@@ -1,4 +1,4 @@
-import { ExecutionContext, TooManyRequestsException } from '@nestjs/common';
+import { ExecutionContext, HttpException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { RateLimitGuard } from './rate-limit.guard';
 import { RATE_LIMIT_METADATA, SKIP_RATE_LIMIT_METADATA } from './rate-limit.constants';
@@ -57,9 +57,7 @@ describe('RateLimitGuard', () => {
       retryAfterSeconds: 42,
     });
 
-    await expect(guard.canActivate(context({ ip: '192.0.2.10' }))).rejects.toBeInstanceOf(
-      TooManyRequestsException,
-    );
+    await expect(guard.canActivate(context({ ip: '192.0.2.10' }))).rejects.toMatchObject({ status: 429 });
   });
 
   it('skips rate limiting for explicitly exempt health checks', async () => {
