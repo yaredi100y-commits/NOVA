@@ -21,7 +21,7 @@ The default build leaves Google Ads disabled. Only enable it after an authorized
 flutter run --dart-define=NOVA_GOOGLE_ADS_ENABLED=true
 ```
 
-The Android `com.google.android.gms.ads.APPLICATION_ID` manifest entry and iOS `GADApplicationIdentifier` Info.plist entry are required before SDK initialization. The native `android/` and `ios/` project directories are not present in this repository scaffold yet, so these identifiers have not been configured. Do not enable the flag in a release build until those platform files and the CMP configuration are complete.
+The Android `com.google.android.gms.ads.APPLICATION_ID` manifest entry and iOS `GADApplicationIdentifier` Info.plist entry are required before SDK initialization. The publishing identifiers selected for both platforms are `com.winnagroup.winna` (Android applicationId and iOS bundle identifier). The native project workflow generates both platform folders and applies the `WINNA` display name. Verify the generated Gradle and Xcode settings in CI before using this identifier in store submissions. Do not enable the flag in a release build until those platform files and the CMP configuration are complete.
 
 No live Ad Unit IDs are hardcoded. Use Google's official test ad units and registered test devices when the banner/ad placement layer is added. Never click live ads during development.
 
