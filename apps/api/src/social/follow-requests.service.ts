@@ -13,7 +13,7 @@ export class FollowRequestsService {
       select: { id: true, profile: { select: { isPrivate: true } } },
     });
     if (!recipient?.profile) throw new NotFoundException('Profile not found');
-    if (!recipient.profile.isPrivate) throw new ConflictException('This profile is public; public follow is not implemented yet');
+
     const existing = await this.prisma.followRequest.findUnique({
       where: { senderId_recipientId: { senderId, recipientId } },
     });
@@ -22,12 +22,12 @@ export class FollowRequestsService {
     if (existing) {
       return this.prisma.followRequest.update({
         where: { id: existing.id },
-        data: { status: FollowRequestStatus.PENDING, respondedAt: null },
+        data: { status: recipient.profile.isPrivate ? FollowRequestStatus.PENDING : FollowRequestStatus.ACCEPTED, respondedAt: recipient.profile.isPrivate ? null : new Date() },
         select: { id: true, status: true, createdAt: true },
       });
     }
     return this.prisma.followRequest.create({
-      data: { senderId, recipientId },
+      data: { senderId, recipientId, status: recipient.profile.isPrivate ? FollowRequestStatus.PENDING : FollowRequestStatus.ACCEPTED, respondedAt: recipient.profile.isPrivate ? undefined : new Date() },
       select: { id: true, status: true, createdAt: true },
     });
   }
@@ -52,6 +52,48 @@ export class FollowRequestsService {
       where: { id: requestId },
       data: { status: accept ? FollowRequestStatus.ACCEPTED : FollowRequestStatus.DECLINED, respondedAt: new Date() },
       select: { id: true, status: true, respondedAt: true },
+    });
+  }
+
+
+  async follow(followerId: string, targetId: string) {
+    return this.create(followerId, targetId);
+  }
+
+  async unfollow(followerId: string, targetId: string) {
+    if (followerId === targetId) throw new ConflictException('You cannot unfollow your own profile');
+    const relation = await this.prisma.followRequest.findUnique({
+      where: { senderId_recipientId: { senderId: followerId, recipientId: targetId } },
+    });
+    if (!relation || relation.status !== FollowRequestStatus.ACCEPTED) {
+      throw new NotFoundException('Follow relationship not found');
+    }
+    return this.prisma.followRequest.update({
+      where: { id: relation.id },
+      data: { status: FollowRequestStatus.CANCELED, respondedAt: new Date() },
+      select: { id: true, status: true, respondedAt: true },
+    });
+  }
+
+  async listFollowers(viewerId: string, ownerId: string) {
+    if (!(await this.canViewPrivateProfile(viewerId, ownerId))) {
+      throw new ForbiddenException('Approval is required to view this private profile');
+    }
+    return this.prisma.followRequest.findMany({
+      where: { recipientId: ownerId, status: FollowRequestStatus.ACCEPTED },
+      orderBy: { respondedAt: 'desc' }, take: 50,
+      select: { sender: { select: { id: true, profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } }, respondedAt: true },
+    });
+  }
+
+  async listFollowing(viewerId: string, ownerId: string) {
+    if (!(await this.canViewPrivateProfile(viewerId, ownerId))) {
+      throw new ForbiddenException('Approval is required to view this private profile');
+    }
+    return this.prisma.followRequest.findMany({
+      where: { senderId: ownerId, status: FollowRequestStatus.ACCEPTED },
+      orderBy: { respondedAt: 'desc' }, take: 50,
+      select: { recipient: { select: { id: true, profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } }, respondedAt: true },
     });
   }
 
