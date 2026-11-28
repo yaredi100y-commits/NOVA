@@ -55,6 +55,7 @@ export class ContentService {
         mediaObjectKey: input.mediaObjectKey?.trim() || null,
         thumbnailObjectKey: input.thumbnailObjectKey?.trim() || null,
         durationSeconds: input.durationSeconds,
+        allowComments: input.allowComments ?? true,
         status: publish ? ContentStatus.PUBLISHED : ContentStatus.DRAFT,
         publishedAt,
       },
@@ -173,7 +174,7 @@ export class ContentService {
     };
   }
 
-  private async assertCanView(viewerId: string, item: {
+  async assertCanView(viewerId: string, item: {
     authorId: string;
     visibility: ContentVisibility;
   }) {
