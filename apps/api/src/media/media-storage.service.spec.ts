@@ -7,6 +7,7 @@ describe('MediaStorageService profile media access', () => {
     mediaAsset: {
       findFirst: jest.fn(),
       findUnique: jest.fn(),
+      updateMany: jest.fn(),
     },
   };
   const config = {
@@ -14,8 +15,9 @@ describe('MediaStorageService profile media access', () => {
   };
   const storage = {
     createDownloadUrl: jest.fn().mockResolvedValue('https://private.example/signed-output'),
+    headObject: jest.fn(),
   };
-  const queue = { add: jest.fn() };
+  const queue = { add: jest.fn().mockResolvedValue({ id: 'asset-1' }) };
 
   let service: MediaStorageService;
 
@@ -105,5 +107,95 @@ describe('MediaStorageService profile media access', () => {
     ).rejects.toBeInstanceOf(ForbiddenException);
 
     expect(storage.createDownloadUrl).not.toHaveBeenCalled();
+  });
+});
+
+describe('MediaStorageService processing queue integration contract', () => {
+  const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
+  const prisma = {
+    mediaAsset: {
+      findUnique: jest.fn(),
+      updateMany: jest.fn(),
+    },
+  };
+  const config = {
+    get: jest.fn((key: string) => (key === 'S3_BUCKET' ? 'nova-private-test' : undefined)),
+  };
+  const storage = {
+    headObject: jest.fn(),
+  };
+  const queue = { add: jest.fn().mockResolvedValue({ id: 'asset-1' }) };
+
+  let service: MediaStorageService;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    service = new MediaStorageService(
+      prisma as never,
+      config as never,
+      storage as never,
+      queue as never,
+    );
+  });
+
+  it('enqueues the worker job only after validating the uploaded object', async () => {
+    prisma.mediaAsset.findUnique.mockResolvedValue({
+      id: 'asset-1',
+      ownerId: 'user-1',
+      purpose: MediaPurpose.CONTENT,
+      status: MediaAssetStatus.PENDING,
+      objectKey: 'users/user-1/content/asset-1.mp4',
+      mimeType: 'video/mp4',
+      sizeBytes: BigInt(1024),
+      expiresAt,
+    });
+    storage.headObject.mockResolvedValue({
+      contentLength: 1024,
+      contentType: 'video/mp4',
+      metadata: { 'owner-id': 'user-1', 'asset-id': 'asset-1' },
+    });
+    prisma.mediaAsset.updateMany.mockResolvedValue({ count: 1 });
+
+    await expect(service.completeUpload('user-1', 'asset-1')).resolves.toEqual({
+      id: 'asset-1',
+      status: MediaAssetStatus.UPLOADED,
+      purpose: MediaPurpose.CONTENT,
+    });
+
+    expect(queue.add).toHaveBeenCalledWith(
+      'process-media',
+      { assetId: 'asset-1' },
+      expect.objectContaining({
+        jobId: 'asset-1',
+        delay: expect.any(Number),
+        attempts: 8,
+        backoff: { type: 'exponential', delay: 15000 },
+      }),
+    );
+    expect(queue.add.mock.calls[0][2].delay).toBeGreaterThan(0);
+  });
+
+  it('does not enqueue an asset whose uploaded object metadata fails verification', async () => {
+    prisma.mediaAsset.findUnique.mockResolvedValue({
+      id: 'asset-1',
+      ownerId: 'user-1',
+      purpose: MediaPurpose.CONTENT,
+      status: MediaAssetStatus.PENDING,
+      objectKey: 'users/user-1/content/asset-1.mp4',
+      mimeType: 'video/mp4',
+      sizeBytes: BigInt(1024),
+      expiresAt,
+    });
+    storage.headObject.mockResolvedValue({
+      contentLength: 1024,
+      contentType: 'video/mp4',
+      metadata: { 'owner-id': 'another-user', 'asset-id': 'asset-1' },
+    });
+
+    await expect(
+      service.completeUpload('user-1', 'asset-1'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(queue.add).not.toHaveBeenCalled();
   });
 });
