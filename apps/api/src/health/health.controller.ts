@@ -55,17 +55,17 @@ export class HealthController implements OnModuleDestroy {
     };
 
     try {
-      await this.prisma.$queryRaw\`SELECT 1\`;
+      await this.prisma.$queryRawUnsafe('SELECT 1');
       checks.database = 'ok';
     } catch {
-      // Keep dependency errors out of public health responses.
+      // Do not expose internal dependency errors in the public response.
     }
 
     try {
       await this.redis.ping();
       checks.redis = 'ok';
     } catch {
-      // Keep dependency errors out of public health responses.
+      // Do not expose internal dependency errors in the public response.
     }
 
     const ready = Object.values(checks).every((status) => status === 'ok');
@@ -96,7 +96,7 @@ export class HealthController implements OnModuleDestroy {
       '# TYPE nova_process_heap_used_bytes gauge',
       `nova_process_heap_used_bytes{${labels}} ${memory.heapUsed}`,
       '',
-    ].join('\\n');
+    ].join(String.fromCharCode(10));
   }
 
   async onModuleDestroy(): Promise<void> {
