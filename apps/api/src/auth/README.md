@@ -63,3 +63,12 @@ Do not expose these endpoints publicly until the outstanding controls and tests 
 - `PLATFORM_OWNER` is the highest-trust role. It must only be provisioned through a controlled, operator-approved bootstrap procedure after verifying the intended account out-of-band; never through public registration or a public self-service endpoint.
 - Role assignment/revocation endpoints are intentionally not exposed yet. They require a separate authorization design, transactionally recorded audit events, anti-escalation rules, protection for the last platform owner, and integration tests.
 - `JwtAuthGuard` reloads role codes from PostgreSQL for each authenticated request, so role changes take effect on the next request without trusting role claims supplied by the client.
+
+
+### Controlled first Platform Owner bootstrap
+- Script: `npm run db:bootstrap-platform-owner` (run from `apps/api` only by an authorized deployment/database operator).
+- It requires `NOVA_BOOTSTRAP_OWNER_USER_ID` for an existing account and the explicit confirmation value `NOVA_BOOTSTRAP_CONFIRM=GRANT_PLATFORM_OWNER`.
+- The target must be ACTIVE, not deleted, and have a verified email. The script serializes attempts with a PostgreSQL advisory transaction lock, refuses if any Platform Owner already exists, and writes the role assignment plus a durable audit event in one transaction.
+- It never creates an account, accepts an email/password, exposes an HTTP endpoint, or prints credentials. It is intentionally one-time; subsequent owner changes require a separately reviewed administrative workflow.
+- Example environment setup (do not place values in source control): set `NOVA_BOOTSTRAP_OWNER_USER_ID` to the approved account UUID and `NOVA_BOOTSTRAP_CONFIRM` to the exact confirmation string, then run the command. Do not share database credentials or deployment secrets in chat.
+- CI checks the script syntax only; the privileged operation is not executed in CI and has not been run against production.
