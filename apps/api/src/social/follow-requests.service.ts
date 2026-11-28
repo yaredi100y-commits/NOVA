@@ -1,10 +1,14 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { FollowRequestStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class FollowRequestsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   async create(senderId: string, recipientId: string) {
     if (senderId === recipientId) throw new ConflictException('You cannot follow your own profile');
@@ -22,17 +26,35 @@ export class FollowRequestsService {
     });
     if (existing?.status === FollowRequestStatus.PENDING) throw new ConflictException('A follow request is already pending');
     if (existing?.status === FollowRequestStatus.ACCEPTED) throw new ConflictException('You already follow this profile');
-    if (existing) {
-      return this.prisma.followRequest.update({
-        where: { id: existing.id },
-        data: { status: recipient.profile.isPrivate ? FollowRequestStatus.PENDING : FollowRequestStatus.ACCEPTED, respondedAt: recipient.profile.isPrivate ? null : new Date() },
-        select: { id: true, status: true, createdAt: true },
-      });
-    }
-    return this.prisma.followRequest.create({
-      data: { senderId, recipientId, status: recipient.profile.isPrivate ? FollowRequestStatus.PENDING : FollowRequestStatus.ACCEPTED, respondedAt: recipient.profile.isPrivate ? undefined : new Date() },
-      select: { id: true, status: true, createdAt: true },
+    const result = existing
+      ? await this.prisma.followRequest.update({
+          where: { id: existing.id },
+          data: {
+            status: recipient.profile.isPrivate ? FollowRequestStatus.PENDING : FollowRequestStatus.ACCEPTED,
+            respondedAt: recipient.profile.isPrivate ? null : new Date(),
+          },
+          select: { id: true, status: true, createdAt: true },
+        })
+      : await this.prisma.followRequest.create({
+          data: {
+            senderId,
+            recipientId,
+            status: recipient.profile.isPrivate ? FollowRequestStatus.PENDING : FollowRequestStatus.ACCEPTED,
+            respondedAt: recipient.profile.isPrivate ? undefined : new Date(),
+          },
+          select: { id: true, status: true, createdAt: true },
+        });
+
+    await this.notifications.create({
+      recipientId,
+      actorId: senderId,
+      type: recipient.profile.isPrivate ? 'FOLLOW_REQUEST' : 'FOLLOWED',
+      title: recipient.profile.isPrivate ? 'New follow request' : 'New follower',
+      body: recipient.profile.isPrivate ? 'Someone requested to follow you.' : 'Someone started following you.',
+      resourceType: 'follow_request',
+      resourceId: result.id,
     });
+    return result;
   }
 
   async inbox(userId: string) {
@@ -57,10 +79,24 @@ export class FollowRequestsService {
       data: { status: accept ? FollowRequestStatus.ACCEPTED : FollowRequestStatus.DECLINED, respondedAt: new Date() },
     });
     if (changed.count !== 1) throw new ConflictException('This follow request has already been handled');
-    return this.prisma.followRequest.findUnique({
+    const result = await this.prisma.followRequest.findUnique({
       where: { id: requestId },
-      select: { id: true, status: true, respondedAt: true },
+      select: { id: true, senderId: true, status: true, respondedAt: true },
     });
+    if (accept && result) {
+      await this.notifications.create({
+        recipientId: result.senderId,
+        actorId: userId,
+        type: 'FOLLOW_REQUEST_ACCEPTED',
+        title: 'Follow request accepted',
+        body: 'Your follow request was accepted.',
+        resourceType: 'follow_request',
+        resourceId: result.id,
+      });
+    }
+    if (!result) throw new NotFoundException('Follow request not found');
+    const { senderId: _senderId, ...response } = result;
+    return response;
   }
 
 
