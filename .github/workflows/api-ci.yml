@@ -21,7 +21,7 @@ jobs:
     env:
       NODE_ENV: test
       PORT: 3000
-      DATABASE_URL: postgresql://nova:ci_only_password@localhost:5432/nova
+      DATABASE_URL: postgresql://nova:ci_only_password@localhost:5432/nova?schema=public&connection_limit=10&pool_timeout=10&connect_timeout=10
       REDIS_URL: redis://127.0.0.1:6379
       JWT_ACCESS_SECRET: nova-ci-jwt-secret-at-least-32-bytes-long-2026
       OTP_HASH_SECRET: nova-ci-otp-secret-at-least-32-bytes-long-2026
