@@ -169,11 +169,12 @@ export class MediaStorageService {
   async assertReadyContentAsset(ownerId: string, objectKey: string, purpose: MediaPurpose = MediaPurpose.CONTENT) {
     const asset = await this.prisma.mediaAsset.findFirst({
       where: { ownerId, objectKey, purpose, status: MediaAssetStatus.READY },
-      select: { id: true },
+      select: { id: true, processedObjectKey: true },
     });
-    if (!asset) {
+    if (!asset?.processedObjectKey) {
       throw new BadRequestException('Media must be uploaded, security-checked, and processed before it can be attached');
     }
+    return asset.processedObjectKey;
   }
 
   async createDownloadUrl(ownerId: string, assetId: string) {
@@ -185,7 +186,7 @@ export class MediaStorageService {
     const expiresInSeconds = this.ttl('MEDIA_DOWNLOAD_URL_TTL_SECONDS', 300);
     const url = await this.storage.createDownloadUrl({
       bucket: this.bucket(),
-      key: asset.objectKey,
+      key: asset.processedObjectKey ?? asset.objectKey,
       expiresIn: expiresInSeconds,
     });
     return { url, expiresInSeconds };
