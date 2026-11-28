@@ -219,6 +219,76 @@ export class MediaStorageService {
     return { ...asset, sizeBytes: asset.sizeBytes.toString() };
   }
 
+
+  async createContentDeliveryUrls(
+    ownerId: string,
+    processedMediaKey: string | null,
+    thumbnailKey: string | null,
+  ) {
+    if (!processedMediaKey) {
+      throw new NotFoundException('Processed media not found');
+    }
+
+    const asset = await this.prisma.mediaAsset.findFirst({
+      where: {
+        ownerId,
+        purpose: MediaPurpose.CONTENT,
+        status: MediaAssetStatus.READY,
+        processedObjectKey: processedMediaKey,
+      },
+      select: {
+        processedObjectKey: true,
+        processedMimeType: true,
+        durationSeconds: true,
+        thumbnailObjectKey: true,
+      },
+    });
+    if (!asset?.processedObjectKey) {
+      throw new NotFoundException('Processed media not found');
+    }
+
+    const expiresInSeconds = this.ttl('MEDIA_DOWNLOAD_URL_TTL_SECONDS', 300);
+    const expiresAt = new Date(Date.now() + expiresInSeconds * 1000);
+    const mediaUrl = await this.storage.createDownloadUrl({
+      bucket: this.bucket(),
+      key: asset.processedObjectKey,
+      expiresIn: expiresInSeconds,
+    });
+
+    let thumbnailUrl: string | null = null;
+    if (thumbnailKey) {
+      const isGeneratedThumbnail = asset.thumbnailObjectKey === thumbnailKey;
+      const separateThumbnail = isGeneratedThumbnail ? null : await this.prisma.mediaAsset.findFirst({
+        where: {
+          ownerId,
+          purpose: MediaPurpose.THUMBNAIL,
+          status: MediaAssetStatus.READY,
+          processedObjectKey: thumbnailKey,
+        },
+        select: { processedObjectKey: true },
+      });
+      const verifiedThumbnailKey = isGeneratedThumbnail
+        ? asset.thumbnailObjectKey
+        : separateThumbnail?.processedObjectKey;
+      if (!verifiedThumbnailKey) {
+        throw new NotFoundException('Processed thumbnail not found');
+      }
+      thumbnailUrl = await this.storage.createDownloadUrl({
+        bucket: this.bucket(),
+        key: verifiedThumbnailKey,
+        expiresIn: expiresInSeconds,
+      });
+    }
+
+    return {
+      mediaUrl,
+      thumbnailUrl,
+      mimeType: asset.processedMimeType,
+      durationSeconds: asset.durationSeconds,
+      expiresAt: expiresAt.toISOString(),
+    };
+  }
+
   async createDownloadUrl(ownerId: string, assetId: string) {
     const asset = await this.prisma.mediaAsset.findUnique({ where: { id: assetId } });
     if (!asset || asset.ownerId !== ownerId) throw new NotFoundException('Media asset not found');
