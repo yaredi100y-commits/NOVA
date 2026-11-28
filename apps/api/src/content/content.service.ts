@@ -46,12 +46,14 @@ export class ContentService {
 
   async create(authorId: string, input: CreateContentDto) {
     this.validateContent(input.type, input);
-    const processedMediaKey = input.mediaObjectKey
-      ? await this.media.assertReadyContentAsset(authorId, input.mediaObjectKey)
+    const mediaAsset = input.mediaObjectKey
+      ? await this.media.getReadyContentAsset(authorId, input.mediaObjectKey)
       : null;
-    const processedThumbnailKey = input.thumbnailObjectKey
-      ? await this.media.assertReadyContentAsset(authorId, input.thumbnailObjectKey, MediaPurpose.THUMBNAIL)
+    const thumbnailAsset = input.thumbnailObjectKey
+      ? await this.media.getReadyContentAsset(authorId, input.thumbnailObjectKey, MediaPurpose.THUMBNAIL)
       : null;
+    const processedMediaKey = mediaAsset?.processedObjectKey ?? null;
+    const processedThumbnailKey = thumbnailAsset?.processedObjectKey ?? mediaAsset?.thumbnailObjectKey ?? null;
     const publish = input.publish === true;
     const publishedAt = publish ? new Date() : null;
     return this.prisma.contentItem.create({
@@ -63,7 +65,7 @@ export class ContentService {
         body: input.body?.trim() || null,
         mediaObjectKey: processedMediaKey,
         thumbnailObjectKey: processedThumbnailKey,
-        durationSeconds: input.durationSeconds,
+        durationSeconds: mediaAsset?.durationSeconds ?? input.durationSeconds,
         allowComments: input.allowComments ?? true,
         status: publish ? ContentStatus.PUBLISHED : ContentStatus.DRAFT,
         publishedAt,
@@ -104,12 +106,16 @@ export class ContentService {
     }
     const merged = { ...item, ...input };
     this.validateContent(item.type, merged);
-    const processedMediaKey = input.mediaObjectKey !== undefined
-      ? (input.mediaObjectKey ? await this.media.assertReadyContentAsset(authorId, input.mediaObjectKey) : null)
+    const mediaAsset = input.mediaObjectKey !== undefined
+      ? (input.mediaObjectKey ? await this.media.getReadyContentAsset(authorId, input.mediaObjectKey) : null)
       : undefined;
-    const processedThumbnailKey = input.thumbnailObjectKey !== undefined
-      ? (input.thumbnailObjectKey ? await this.media.assertReadyContentAsset(authorId, input.thumbnailObjectKey, MediaPurpose.THUMBNAIL) : null)
+    const thumbnailAsset = input.thumbnailObjectKey !== undefined
+      ? (input.thumbnailObjectKey ? await this.media.getReadyContentAsset(authorId, input.thumbnailObjectKey, MediaPurpose.THUMBNAIL) : null)
       : undefined;
+    const processedMediaKey = mediaAsset === undefined ? undefined : mediaAsset?.processedObjectKey ?? null;
+    const processedThumbnailKey = thumbnailAsset !== undefined
+      ? (thumbnailAsset?.processedObjectKey ?? null)
+      : mediaAsset?.thumbnailObjectKey;
     return this.prisma.contentItem.update({
       where: { id: contentId },
       data: {
@@ -118,6 +124,7 @@ export class ContentService {
         body: input.body === undefined ? undefined : input.body.trim() || null,
         mediaObjectKey: processedMediaKey,
         thumbnailObjectKey: processedThumbnailKey,
+        durationSeconds: mediaAsset?.durationSeconds ?? undefined,
       },
     });
   }
