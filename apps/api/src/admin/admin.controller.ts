@@ -23,6 +23,26 @@ type AuthenticatedRequest = { user: { sub: string } };
 export class AdminController {
   constructor(private readonly admin: AdminService) {}
 
+  @Get('dashboard/overview')
+  dashboardOverview() {
+    return this.admin.getDashboardOverview();
+  }
+
+  @Get('dashboard/users')
+  userStatistics() {
+    return this.admin.getUserStatistics();
+  }
+
+  @Get('dashboard/content')
+  contentStatistics() {
+    return this.admin.getContentStatistics();
+  }
+
+  @Get('dashboard/moderation')
+  moderationStatistics() {
+    return this.admin.getModerationStatistics();
+  }
+
   @Get('roles')
   listRoles() {
     return this.admin.listRoles();
