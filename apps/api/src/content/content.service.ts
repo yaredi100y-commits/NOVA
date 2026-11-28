@@ -115,7 +115,7 @@ export class ContentService {
     const processedMediaKey = mediaAsset === undefined ? undefined : mediaAsset?.processedObjectKey ?? null;
     const processedThumbnailKey = thumbnailAsset !== undefined
       ? (thumbnailAsset?.processedObjectKey ?? null)
-      : mediaAsset?.thumbnailObjectKey;
+      : mediaAsset === undefined ? undefined : mediaAsset?.thumbnailObjectKey ?? null;
     return this.prisma.contentItem.update({
       where: { id: contentId },
       data: {
@@ -124,7 +124,7 @@ export class ContentService {
         body: input.body === undefined ? undefined : input.body.trim() || null,
         mediaObjectKey: processedMediaKey,
         thumbnailObjectKey: processedThumbnailKey,
-        durationSeconds: mediaAsset?.durationSeconds ?? undefined,
+        durationSeconds: mediaAsset === undefined ? undefined : mediaAsset?.durationSeconds ?? null,
       },
     });
   }
@@ -136,7 +136,7 @@ export class ContentService {
     }
     this.validateContent(item.type, item);
     if (item.mediaObjectKey) await this.media.assertReadyContentAsset(authorId, item.mediaObjectKey);
-    if (item.thumbnailObjectKey) await this.media.assertReadyContentAsset(authorId, item.thumbnailObjectKey, MediaPurpose.THUMBNAIL);
+    if (item.thumbnailObjectKey) await this.media.assertReadyThumbnailAsset(authorId, item.thumbnailObjectKey);
     if (item.status === ContentStatus.PUBLISHED) {
       throw new ConflictException('Content is already published');
     }
