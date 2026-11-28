@@ -3,7 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": {"build": "tsc -p tsconfig.json", "start": "node dist/main.js", "dev": "tsx watch src/main.ts"},
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "tsx --test test/*.test.ts",
+    "start": "node dist/main.js",
+    "dev": "tsx watch src/main.ts"
+  },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.922.0",
     "bullmq": "^5.67.2",
@@ -12,5 +17,10 @@
     "pg": "^8.16.3",
     "sharp": "^0.33.5"
   },
-  "devDependencies": {"@types/node": "^22.10.0", "@types/pg": "^8.15.5", "tsx": "^4.19.2", "typescript": "^5.7.2"}
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/pg": "^8.15.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
 }
