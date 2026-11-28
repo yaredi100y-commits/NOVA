@@ -5,6 +5,8 @@ on:
   push:
     paths:
       - "apps/api/**"
+      - "infra/nginx/**"
+      - "docker-compose.yml"
       - ".github/workflows/api-ci.yml"
   pull_request:
     paths:
