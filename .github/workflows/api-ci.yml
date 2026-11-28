@@ -17,6 +17,7 @@ permissions:
 jobs:
   validate-and-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     env:
       NODE_ENV: test
       PORT: 3000
@@ -34,6 +35,12 @@ jobs:
       S3_ACCESS_KEY_ID: ci-storage-access-key
       S3_SECRET_ACCESS_KEY: ci-storage-secret-key-for-tests-only
       S3_FORCE_PATH_STYLE: "true"
+      MEDIA_UPLOAD_URL_TTL_SECONDS: 60
+      MEDIA_DOWNLOAD_URL_TTL_SECONDS: 300
+      CLAMAV_HOST: 127.0.0.1
+      CLAMAV_PORT: 3310
+      CLAMAV_TIMEOUT_MS: 600000
+      MEDIA_WORKER_CONCURRENCY: 1
     services:
       postgres:
         image: postgres:17-alpine
@@ -69,6 +76,38 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Start Garage and ClamAV for media E2E
+        run: |
+          export GARAGE_DEFAULT_ACCESS_KEY=GK00000000000000000000000000000000
+          export GARAGE_DEFAULT_SECRET_KEY=nova-ci-garage-secret-key-0123456789abcdef0123456789abcdef
+          export GARAGE_DEFAULT_BUCKET=nova-media
+          export S3_BUCKET=nova-media
+          docker compose up -d garage clamav
+
+          for attempt in $(seq 1 60); do
+            if docker compose exec -T garage /garage status >/dev/null 2>&1; then
+              docker compose exec -T garage /garage bucket info nova-media
+              break
+            fi
+            if [ "$attempt" -eq 60 ]; then
+              docker compose logs garage
+              exit 1
+            fi
+            sleep 2
+          done
+
+          for attempt in $(seq 1 120); do
+            if docker compose exec -T clamav clamdscan --ping=1 >/dev/null 2>&1; then
+              echo "ClamAV is ready"
+              exit 0
+            fi
+            if [ "$attempt" -eq 120 ]; then
+              docker compose logs clamav
+              exit 1
+            fi
+            sleep 5
+          done
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -88,6 +127,25 @@ jobs:
 
       - name: Build API
         run: npm run build
+
+      - name: Build and start real media worker
+        working-directory: apps/worker
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          npm install --no-audit --no-fund
+          npm run build
+          node dist/main.js > /tmp/nova-media-worker.log 2>&1 &
+          echo $! > /tmp/nova-media-worker.pid
+          for attempt in $(seq 1 30); do
+            if grep -q 'media_worker_started' /tmp/nova-media-worker.log; then
+              echo "NOVA media worker is ready"
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/nova-media-worker.log
+          exit 1
 
       - name: Apply database migrations
         run: npm run db:migrate:deploy
