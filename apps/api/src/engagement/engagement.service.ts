@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -44,8 +43,22 @@ export class EngagementService {
       throw new BadRequestException('limit must be an integer between 1 and 50');
     }
     await this.content.getById(viewerId, contentId);
+    const [blockedByMe, blockingMe] = await Promise.all([
+      this.prisma.block.findMany({ where: { blockerId: viewerId }, select: { blockedId: true } }),
+      this.prisma.block.findMany({ where: { blockedId: viewerId }, select: { blockerId: true } }),
+    ]);
+    const blockedIds = [...new Set([
+      ...blockedByMe.map((block) => block.blockedId),
+      ...blockingMe.map((block) => block.blockerId),
+    ])];
     const roots = await this.prisma.comment.findMany({
-      where: { contentId, parentId: null, status: CommentStatus.ACTIVE },
+      where: {
+        contentId,
+        parentId: null,
+        status: CommentStatus.ACTIVE,
+        authorId: { notIn: blockedIds },
+        author: { is: { status: 'ACTIVE', deletedAt: null } },
+      },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       take: limit + 1,
@@ -54,7 +67,11 @@ export class EngagementService {
         _count: { select: { reactions: true, replies: true } },
         reactions: { where: { userId: viewerId }, select: { type: true } },
         replies: {
-          where: { status: CommentStatus.ACTIVE },
+          where: {
+            status: CommentStatus.ACTIVE,
+            authorId: { notIn: blockedIds },
+            author: { is: { status: 'ACTIVE', deletedAt: null } },
+          },
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
           take: 10,
           include: {
@@ -181,7 +198,7 @@ export class EngagementService {
         select: { type: true },
       }),
     ]);
-    const reactions = Object.fromEntries(
+    const reactions: Record<string, number> = Object.fromEntries(
       Object.values(ReactionType).map((type) => [
         type,
         reactionGroups.find((group) => group.type === type)?._count._all ?? 0,
