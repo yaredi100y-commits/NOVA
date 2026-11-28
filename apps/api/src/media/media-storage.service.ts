@@ -189,6 +189,23 @@ export class MediaStorageService {
     return asset.processedObjectKey;
   }
 
+  async assertReadyThumbnailAsset(ownerId: string, objectKey: string) {
+    const asset = await this.prisma.mediaAsset.findFirst({
+      where: {
+        ownerId,
+        status: MediaAssetStatus.READY,
+        OR: [
+          { purpose: MediaPurpose.THUMBNAIL, OR: [{ objectKey }, { processedObjectKey: objectKey }] },
+          { purpose: MediaPurpose.CONTENT, thumbnailObjectKey: objectKey },
+        ],
+      },
+      select: { id: true },
+    });
+    if (!asset) {
+      throw new BadRequestException('Thumbnail must belong to a processed media asset');
+    }
+  }
+
   async getStatus(ownerId: string, assetId: string) {
     const asset = await this.prisma.mediaAsset.findFirst({
       where: { id: assetId, ownerId },
