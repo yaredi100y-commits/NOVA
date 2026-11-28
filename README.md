@@ -44,10 +44,20 @@ The API exposes:
 - `GET /api/v1/health` — basic process health.
 - `GET /api/v1/health/live` — liveness probe.
 - `GET /api/v1/health/ready` — readiness probe; returns HTTP 503 unless PostgreSQL and Redis respond.
-- `GET /api/v1/health/metrics` — Prometheus text metrics for process uptime and Node.js memory.
+- `GET /api/v1/health/metrics` — Prometheus metrics for process uptime/memory, HTTP request counts and latency histograms, and BullMQ queue state.
 
-Prometheus scrapes every API replica through Docker DNS service discovery. With the local Compose stack running, the Prometheus UI is bound to `http://127.0.0.1:9090` and is intentionally not exposed on public interfaces. Metrics currently cover process-level health; request, latency, queue, database, and infrastructure exporters are subsequent observability work.
+HTTP metrics use bounded route templates and status classes to avoid creating a time series for every user ID or individual status code. The API excludes its own metrics scrape endpoint from request counters.
 
-The Compose API healthcheck uses the readiness endpoint. Do not treat a green container healthcheck as proof of production capacity; capacity claims require representative staging load tests.
+Prometheus scrapes:
+- All API replicas using Docker DNS service discovery.
+- PostgreSQL through `postgres-exporter`.
+- Redis through `redis-exporter`.
+- The media worker through its internal `/metrics` endpoint on port 9464.
 
-Grafana is provisioned with the NOVA API Overview dashboard and Prometheus datasource. The local Grafana UI is bound to `http://127.0.0.1:3002`; configure `GRAFANA_ADMIN_USER` and a strong `GRAFANA_ADMIN_PASSWORD` in the deployment environment before use. The dashboard currently visualizes API process uptime and memory. PostgreSQL, Redis, BullMQ, request-rate, and latency panels will be added as their exporters/instrumentation are deployed.
+The media worker reports process health, memory, configured concurrency, completed/failed jobs, and media queue depth. BullMQ queue state is exposed for media processing and transactional email.
+
+Grafana is provisioned with the NOVA API Overview dashboard and Prometheus datasource. The local Grafana UI is bound to `http://127.0.0.1:3002`; configure `GRAFANA_ADMIN_USER` and a strong `GRAFANA_ADMIN_PASSWORD` before use. Prometheus is bound to `http://127.0.0.1:9090`; these administration interfaces are intentionally not exposed on public interfaces.
+
+Prometheus alert rules cover API scrape failures, sustained 5xx error rate, high p95 latency, PostgreSQL/Redis exporter failures, media worker failure, and a growing media queue backlog. The rules are evaluated by Prometheus; notification delivery still requires a separately configured Alertmanager receiver.
+
+The Compose API healthcheck uses the readiness endpoint. A green container healthcheck, exporter status, or CI build is not proof of production capacity. NOVA's one-million-concurrent-user target still requires representative staging load tests, capacity planning, and production-grade highly available infrastructure.
