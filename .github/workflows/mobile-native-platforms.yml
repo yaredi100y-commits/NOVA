@@ -30,7 +30,31 @@ jobs:
       - name: Generate native platform projects
         working-directory: apps/mobile
         run: |
-          flutter create --platforms=android,ios --org com.novagroup --project-name winna .
+          flutter create --platforms=android,ios --org com.winnagroup --project-name winna .
+
+      - name: Set WINNA display name
+        working-directory: apps/mobile
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          strings = Path('android/app/src/main/res/values/strings.xml')
+          if strings.exists():
+              tree = ET.parse(strings)
+              root = tree.getroot()
+              app_name = root.find("string[@name='app_name']")
+              if app_name is not None:
+                  app_name.text = 'WINNA'
+              tree.write(strings, encoding='utf-8', xml_declaration=True)
+          plist = Path('ios/Runner/Info.plist')
+          if plist.exists():
+              import plistlib
+              with plist.open('rb') as source:
+                  data = plistlib.load(source)
+              data['CFBundleDisplayName'] = 'WINNA'
+              with plist.open('wb') as target:
+                  plistlib.dump(data, target)
+          PY
 
       - name: Install dependencies
         working-directory: apps/mobile
