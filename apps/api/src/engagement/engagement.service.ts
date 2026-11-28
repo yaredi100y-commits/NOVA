@@ -1,0 +1,198 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { CommentStatus, ReactionType } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { ContentService } from '../content/content.service';
+import { CreateCommentDto } from './dto/create-comment.dto';
+
+@Injectable()
+export class EngagementService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly content: ContentService,
+  ) {}
+
+  private validateCursor(cursor?: string) {
+    if (cursor && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(cursor)) {
+      throw new BadRequestException('cursor must be a valid UUID');
+    }
+  }
+
+  private async assertInteractionAllowed(actorId: string, ownerId: string) {
+    if (actorId === ownerId) return;
+    const block = await this.prisma.block.findFirst({
+      where: {
+        OR: [
+          { blockerId: actorId, blockedId: ownerId },
+          { blockerId: ownerId, blockedId: actorId },
+        ],
+      },
+      select: { id: true },
+    });
+    if (block) throw new ForbiddenException('This interaction is unavailable');
+  }
+
+  async listComments(viewerId: string, contentId: string, cursor?: string, requestedLimit?: string) {
+    this.validateCursor(cursor);
+    const limit = requestedLimit === undefined ? 20 : Number(requestedLimit);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
+      throw new BadRequestException('limit must be an integer between 1 and 50');
+    }
+    await this.content.getById(viewerId, contentId);
+    const roots = await this.prisma.comment.findMany({
+      where: { contentId, parentId: null, status: CommentStatus.ACTIVE },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      take: limit + 1,
+      include: {
+        author: { select: { id: true, profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } },
+        _count: { select: { reactions: true, replies: true } },
+        reactions: { where: { userId: viewerId }, select: { type: true } },
+        replies: {
+          where: { status: CommentStatus.ACTIVE },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          take: 10,
+          include: {
+            author: { select: { id: true, profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } },
+            _count: { select: { reactions: true } },
+            reactions: { where: { userId: viewerId }, select: { type: true } },
+          },
+        },
+      },
+    });
+    const hasMore = roots.length > limit;
+    const items = roots.slice(0, limit);
+    return {
+      items,
+      nextCursor: hasMore ? items[items.length - 1]?.id ?? null : null,
+    };
+  }
+
+  async createComment(authorId: string, contentId: string, input: CreateCommentDto) {
+    const item = await this.content.getById(authorId, contentId);
+    if (!item.allowComments) throw new ForbiddenException('Comments are disabled for this content');
+    await this.assertInteractionAllowed(authorId, item.authorId);
+    return this.prisma.comment.create({
+      data: { contentId, authorId, body: input.body.trim() },
+      include: {
+        author: { select: { id: true, profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } },
+      },
+    });
+  }
+
+  async reply(authorId: string, parentId: string, input: CreateCommentDto) {
+    const parent = await this.prisma.comment.findFirst({
+      where: { id: parentId, status: CommentStatus.ACTIVE, parentId: null },
+      include: { content: true },
+    });
+    if (!parent) throw new NotFoundException('Comment not found');
+    const item = await this.content.getById(authorId, parent.contentId);
+    if (!item.allowComments) throw new ForbiddenException('Comments are disabled for this content');
+    await this.assertInteractionAllowed(authorId, item.authorId);
+    await this.assertInteractionAllowed(authorId, parent.authorId);
+    return this.prisma.comment.create({
+      data: { contentId: parent.contentId, parentId, authorId, body: input.body.trim() },
+      include: {
+        author: { select: { id: true, profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } },
+      },
+    });
+  }
+
+  async updateComment(authorId: string, commentId: string, input: CreateCommentDto) {
+    const changed = await this.prisma.comment.updateMany({
+      where: { id: commentId, authorId, status: CommentStatus.ACTIVE },
+      data: { body: input.body.trim() },
+    });
+    if (changed.count !== 1) throw new NotFoundException('Comment not found');
+    return this.prisma.comment.findUnique({ where: { id: commentId } });
+  }
+
+  async deleteComment(authorId: string, commentId: string) {
+    const changed = await this.prisma.comment.updateMany({
+      where: { id: commentId, authorId, status: CommentStatus.ACTIVE },
+      data: { status: CommentStatus.DELETED, body: '[deleted]', deletedAt: new Date() },
+    });
+    if (changed.count !== 1) throw new NotFoundException('Comment not found');
+    return { id: commentId, status: CommentStatus.DELETED };
+  }
+
+  async setContentReaction(userId: string, contentId: string, type: ReactionType) {
+    const item = await this.content.getById(userId, contentId);
+    await this.assertInteractionAllowed(userId, item.authorId);
+    return this.prisma.contentReaction.upsert({
+      where: { contentId_userId: { contentId, userId } },
+      create: { contentId, userId, type },
+      update: { type },
+      select: { contentId: true, type: true, createdAt: true, updatedAt: true },
+    });
+  }
+
+  async removeContentReaction(userId: string, contentId: string) {
+    const item = await this.content.getById(userId, contentId);
+    await this.assertInteractionAllowed(userId, item.authorId);
+    await this.prisma.contentReaction.deleteMany({ where: { contentId, userId } });
+    return { contentId, reacted: false };
+  }
+
+  async setCommentReaction(userId: string, commentId: string, type: ReactionType) {
+    const comment = await this.prisma.comment.findFirst({
+      where: { id: commentId, status: CommentStatus.ACTIVE },
+    });
+    if (!comment) throw new NotFoundException('Comment not found');
+    const item = await this.content.getById(userId, comment.contentId);
+    await this.assertInteractionAllowed(userId, item.authorId);
+    await this.assertInteractionAllowed(userId, comment.authorId);
+    return this.prisma.commentReaction.upsert({
+      where: { commentId_userId: { commentId, userId } },
+      create: { commentId, userId, type },
+      update: { type },
+      select: { commentId: true, type: true, createdAt: true, updatedAt: true },
+    });
+  }
+
+  async removeCommentReaction(userId: string, commentId: string) {
+    const comment = await this.prisma.comment.findFirst({
+      where: { id: commentId, status: CommentStatus.ACTIVE },
+    });
+    if (!comment) throw new NotFoundException('Comment not found');
+    const item = await this.content.getById(userId, comment.contentId);
+    await this.assertInteractionAllowed(userId, item.authorId);
+    await this.assertInteractionAllowed(userId, comment.authorId);
+    await this.prisma.commentReaction.deleteMany({ where: { commentId, userId } });
+    return { commentId, reacted: false };
+  }
+
+  async getEngagement(viewerId: string, contentId: string) {
+    await this.content.getById(viewerId, contentId);
+    const [reactionGroups, commentCount, ownReaction] = await Promise.all([
+      this.prisma.contentReaction.groupBy({
+        by: ['type'],
+        where: { contentId },
+        _count: { _all: true },
+      }),
+      this.prisma.comment.count({ where: { contentId, status: CommentStatus.ACTIVE } }),
+      this.prisma.contentReaction.findUnique({
+        where: { contentId_userId: { contentId, userId: viewerId } },
+        select: { type: true },
+      }),
+    ]);
+    const reactions = Object.fromEntries(
+      Object.values(ReactionType).map((type) => [
+        type,
+        reactionGroups.find((group) => group.type === type)?._count._all ?? 0,
+      ]),
+    );
+    return {
+      contentId,
+      comments: commentCount,
+      reactions,
+      totalReactions: Object.values(reactions).reduce((sum, count) => sum + count, 0),
+      myReaction: ownReaction?.type ?? null,
+    };
+  }
+}
