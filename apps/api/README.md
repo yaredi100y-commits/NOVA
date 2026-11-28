@@ -52,6 +52,18 @@ The health endpoint confirms that the HTTP process is responding. It is not a su
 - `GET /media/:assetId` (Bearer access token required)
 - `GET /media/:assetId/download` (Bearer access token required)
 
+- `POST /advertising/campaigns` (active ADVERTISER account; creates a TZS draft campaign)
+- `GET /advertising/campaigns` (lists the authenticated advertiser's campaigns)
+- `POST /advertising/campaigns/:campaignId/creatives` (adds a draft creative to an owned draft campaign)
+- `POST /advertising/campaigns/:campaignId/submit` (submits a campaign with at least one creative for review)
+
+### Advertising Engine foundation
+
+Campaign creation currently supports a fixed TZS currency and bounded, non-sensitive targeting inputs (country codes and language codes). It deliberately does not accept sensitive personal attributes or infer sensitive traits. Campaigns and creatives begin in DRAFT; submission moves a campaign to PENDING_REVIEW. Campaign/creative creation and submission are recorded in the security audit log.
+
+The database includes campaign, creative, delivery-event, and append-only-style budget transaction records. Amounts are stored in integer minor units (BigInt) and serialized as decimal strings by the campaign API to avoid JavaScript precision loss. The ledger schema is not yet connected to a payment provider or a production spend-settlement worker. No real funds are collected and no campaign is eligible for live delivery merely because it has been submitted. Review/approval workflows, payment reconciliation, budget reservation, delivery selection, consent enforcement at the serving edge, frequency caps, fraud controls, and end-to-end delivery tests remain required before launch.
+
+
 All routes are versioned under `/api/v1`. Request DTOs are validated globally; unknown fields are rejected.
 
 ## API request protection
