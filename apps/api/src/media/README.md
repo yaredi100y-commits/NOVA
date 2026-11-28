@@ -37,7 +37,7 @@ The client uploads the raw file bytes with HTTP PUT to the returned `uploadUrl`,
 
 ## Required configuration
 
-Set `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY`. Set `S3_ENDPOINT` for S3-compatible services such as R2 or MinIO. Configure bucket CORS to allow PUT/GET from the approved NOVA web/mobile origins and allow the Content-Type, x-amz-meta-owner-id, and x-amz-meta-asset-id request headers. Keep the bucket private and restrict credentials to the required bucket operations.
+Set `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY`. Set `S3_ENDPOINT` for S3-compatible services such as R2 or MinIO. For optional CloudFront delivery, configure `CDN_BASE_URL`, `CDN_KEY_PAIR_ID`, and `CDN_PRIVATE_KEY` in the API runtime secret manager. Set all three or leave all three blank; partial configuration fails closed. In environment files, represent private-key line breaks as `\\n`. Configure bucket CORS to allow PUT/GET from the approved NOVA web/mobile origins and allow the Content-Type, x-amz-meta-owner-id, and x-amz-meta-asset-id request headers. Keep the bucket private and restrict credentials to the required bucket operations.
 
 ## Processing boundary
 
