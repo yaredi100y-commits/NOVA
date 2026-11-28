@@ -55,3 +55,11 @@ Do not expose these endpoints publicly until the outstanding controls and tests 
 - Existing access tokens remain valid until their 15-minute expiry after logout; short access-token lifetime limits this window.
 - Rate limiting, transactional email outbox, test coverage, and security review remain outstanding.
 - Run Prisma generation, migrations, build, lint, and tests before deployment.
+
+
+## System role catalog and privileged access
+- Migration `20261128210000_seed_system_roles` inserts the canonical `MEMBER`, `MODERATOR`, `ADMINISTRATOR`, and `PLATFORM_OWNER` role definitions idempotently.
+- This migration creates role definitions only. It does not assign any role to any account and does not create a privileged user.
+- `PLATFORM_OWNER` is the highest-trust role. It must only be provisioned through a controlled, operator-approved bootstrap procedure after verifying the intended account out-of-band; never through public registration or a public self-service endpoint.
+- Role assignment/revocation endpoints are intentionally not exposed yet. They require a separate authorization design, transactionally recorded audit events, anti-escalation rules, protection for the last platform owner, and integration tests.
+- `JwtAuthGuard` reloads role codes from PostgreSQL for each authenticated request, so role changes take effect on the next request without trusting role claims supplied by the client.
