@@ -18,6 +18,7 @@ Visibility:
 - `GET /api/v1/content/me` — list the current user's non-archived content.
 - `GET /api/v1/content/feed?type=VIDEO&limit=20&cursor=<id>` — privacy-filtered published feed. Supported type filters: POST, ARTICLE, VIDEO, AUDIO.
 - `GET /api/v1/content/:contentId` — get a published item subject to access rules, or the owner's own draft.
+- `GET /api/v1/content/:contentId/media` — obtain short-lived signed URLs for the verified processed media and optional thumbnail. The route first applies the same content visibility, private-profile, and block checks as the content detail route. Responses use `Cache-Control: private, no-store`.
 - `PATCH /api/v1/content/:contentId` — update the owner's content.
 - `POST /api/v1/content/:contentId/publish` — publish a draft.
 - `DELETE /api/v1/content/:contentId` — archive the owner's content (soft delete).
@@ -25,6 +26,6 @@ Visibility:
 The feed uses cursor pagination and a maximum page size of 50. Because privacy and block rules are applied after candidate retrieval, a page can contain fewer visible items than the requested limit.
 
 ## Storage and current limitations
-Video/audio fields contain storage object keys only; public URLs are rejected. A secure upload/signing API, storage existence checks, transcoding, thumbnails, CDN delivery, comments, reactions, search indexing, scheduling, analytics, and content moderation enforcement are not included yet. Content report target IDs can now refer to these content item IDs, but a report does not automatically hide or remove an item.
+Video/audio fields contain storage object keys only; public URLs are rejected. The media delivery endpoint signs only READY processed outputs owned by the content author; original uploads and raw storage keys are not returned. Signed URLs default to a 300-second lifetime, configurable with `MEDIA_DOWNLOAD_URL_TTL_SECONDS` (60–900 seconds). A CDN integration, adaptive streaming/HLS, cache invalidation, comments/reactions at scale, search indexing, scheduling, analytics, and automatic moderation enforcement remain future work. Content report target IDs can now refer to these content item IDs, but a report does not automatically hide or remove an item.
 
 The current feed endpoint requires authentication. Anonymous public content access can be added with a deliberate public API and the same privacy/block checks.
