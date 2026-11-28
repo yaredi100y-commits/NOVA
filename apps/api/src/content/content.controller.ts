@@ -31,11 +31,13 @@ export class ContentController {
   }
 
   @Get('me')
+  @Header('Cache-Control', 'private, no-store')
   listMine(@Req() req: AuthenticatedRequest) {
     return this.content.listMine(req.user.sub);
   }
 
   @Get('feed')
+  @Header('Cache-Control', 'private, no-store')
   feed(
     @Req() req: AuthenticatedRequest,
     @Query('type') type?: ContentType,
@@ -57,6 +59,7 @@ export class ContentController {
   }
 
   @Get(':contentId')
+  @Header('Cache-Control', 'private, no-store')
   getById(
     @Req() req: AuthenticatedRequest,
     @Param('contentId', ParseUUIDPipe) contentId: string,
