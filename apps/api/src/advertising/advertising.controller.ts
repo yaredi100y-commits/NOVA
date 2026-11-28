@@ -1,7 +1,10 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Req, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { CreateCampaignDto } from './dto/create-campaign.dto';
 import { CreateCreativeDto } from './dto/create-creative.dto';
+import { ReviewCampaignDto } from './dto/review-campaign.dto';
 import { AdvertisingService } from './advertising.service';
 
 type AuthenticatedRequest = { user: { sub: string } };
@@ -37,4 +40,15 @@ export class AdvertisingController {
   ) {
     return this.advertising.submitCampaign(req.user.sub, campaignId);
   }
+  @Post('admin/campaigns/:campaignId/review')
+  @UseGuards(RolesGuard)
+  @Roles('PLATFORM_OWNER')
+  reviewCampaign(
+    @Req() req: AuthenticatedRequest,
+    @Param('campaignId', ParseUUIDPipe) campaignId: string,
+    @Body() dto: ReviewCampaignDto,
+  ) {
+    return this.advertising.reviewCampaign(req.user.sub, campaignId, dto.decision, dto.notes);
+  }
+
 }
