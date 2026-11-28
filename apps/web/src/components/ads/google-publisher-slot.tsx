@@ -73,6 +73,7 @@ export function GooglePublisherSlot({
       document.head.appendChild(script);
     }
 
+    let cleanupSlot: (() => void) | undefined;
     window.googletag.cmd.push(() => {
       if (!active || !window.googletag) return;
 
@@ -97,7 +98,6 @@ export function GooglePublisherSlot({
       };
     });
 
-    let cleanupSlot: (() => void) | undefined;
     return () => {
       active = false;
       cleanupSlot?.();
