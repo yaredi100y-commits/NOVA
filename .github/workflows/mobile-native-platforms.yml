@@ -84,6 +84,11 @@ jobs:
             exit 0
           fi
           git commit -m "build(mobile): add WINNA Android and iOS native projects"
+          # Flutter/Xcode may leave workspace changes after validation.
+          # Keep the committed native project snapshot and clear only
+          # remaining uncommitted/untracked workspace changes before rebasing.
+          git reset --hard HEAD
+          git clean -fd
           for attempt in 1 2 3 4 5; do
             git fetch origin main
             git rebase origin/main
