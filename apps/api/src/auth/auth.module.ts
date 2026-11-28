@@ -3,7 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { BullModule } from '@nestjs/bullmq';
 import { AuthController } from './auth.controller';
-import { HealthModule } from '../health/health.module';
+import { SecurityModule } from '../security/security.module';
 import { AuthService } from './auth.service';
 import { EmailDeliveryService } from './email-delivery.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
@@ -12,7 +12,7 @@ import { RolesGuard } from './guards/roles.guard';
 @Module({
   imports: [
     ConfigModule,
-    HealthModule,
+    SecurityModule,
     JwtModule.register({}),
     BullModule.registerQueue({ name: 'transactional-email' }),
   ],
