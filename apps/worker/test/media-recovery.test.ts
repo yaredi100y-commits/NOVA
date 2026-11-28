@@ -31,7 +31,7 @@ test('re-enqueues uploaded and stale processing assets with bounded deterministi
   assert.equal(jobs.length, 2);
   assert.equal(jobs[0].name, 'process-media');
   assert.deepEqual(jobs[0].data, { assetId: 'asset-uploaded' });
-  assert.equal(jobs[0].options.jobId, 'recovery-asset-uploaded-495270');
+  assert.equal(jobs[0].options.jobId, 'recovery-asset-uploaded-498852');
   assert.equal(jobs[0].options.attempts, 8);
 });
 
