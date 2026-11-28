@@ -66,11 +66,16 @@ The Compose API healthcheck uses the readiness endpoint. A green container healt
 
 Prometheus evaluates the NOVA alert rules and Alertmanager sends firing and resolved alerts to the configured operations email address. Alertmanager's local UI is bound to `http://127.0.0.1:9093`.
 
-Configure these values in the deployment environment or secret manager (never commit real values):
-- `SMTP_HOST`, `SMTP_PORT`, and `SMTP_REQUIRE_TLS` for the SMTP server.
-- `SMTP_FROM` for a sender address verified with the SMTP provider.
-- `SMTP_USER` and `SMTP_PASSWORD` for SMTP authentication when required by the provider.
-- `ALERT_EMAIL_TO` for the authorized NOVA operations mailbox.
+Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_REQUIRE_TLS`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASSWORD`, and `ALERT_EMAIL_TO` in the deployment environment or `.env` file. Use a verified sender and an authorized NOVA operations mailbox. Never commit real credentials.
+
+Alertmanager does not expand these environment placeholders itself. Render its configuration before starting the service:
+
+```bash
+python infra/alertmanager/render-config.py
+docker compose up -d alertmanager
+```
+
+The renderer reads exported environment variables first and then fills missing values from `.env`. It creates `infra/alertmanager/alertmanager.rendered.yml` with restrictive file permissions; this generated file is ignored by Git. Re-run the renderer whenever SMTP settings change, then recreate Alertmanager with `docker compose up -d --force-recreate alertmanager`.
 
 ### Local email testing with Mailpit
 
@@ -78,9 +83,10 @@ The Compose file includes Mailpit under the `email-test` profile. It captures te
 
 1. Copy `.env.example` to `.env`.
 2. Keep the local test settings: `SMTP_HOST=mailpit`, `SMTP_PORT=1025`, `SMTP_REQUIRE_TLS=false`, and `SMTP_FROM=alerts@nova.local`.
-3. Start the local mail catcher and Alertmanager: `docker compose --profile email-test up -d mailpit alertmanager`.
-4. Open `http://127.0.0.1:8025` to inspect captured messages.
-5. Send a test alert to Alertmanager's v2 API at `http://127.0.0.1:9093/api/v2/alerts`, then allow the configured `group_wait` period (30 seconds) before checking Mailpit.
+3. Run `python infra/alertmanager/render-config.py`.
+4. Start the local mail catcher and Alertmanager: `docker compose --profile email-test up -d mailpit alertmanager`.
+5. Open `http://127.0.0.1:8025` to inspect captured messages.
+6. Send a test alert to Alertmanager's v2 API at `http://127.0.0.1:9093/api/v2/alerts`, then allow the configured `group_wait` period (30 seconds) before checking Mailpit.
 
 For production, replace the local Mailpit settings with credentials and a verified sender from a real SMTP provider. Do not use the example recipient or local Mailpit for production. A successful configuration check or CI run does not prove delivery; verify a real test message in the authorized operations mailbox before enabling production notifications.
 
