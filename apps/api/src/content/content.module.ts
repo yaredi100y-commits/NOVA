@@ -8,5 +8,6 @@ import { ContentService } from './content.service';
   imports: [AuthModule, FollowRequestsModule],
   controllers: [ContentController],
   providers: [ContentService],
+  exports: [ContentService],
 })
 export class ContentModule {}
