@@ -32,6 +32,89 @@ export class AdminService {
     return user;
   }
 
+  async getDashboardOverview() {
+    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const [
+      totalUsers,
+      activeUsers,
+      newUsers30d,
+      totalContent,
+      publishedContent,
+      openReports,
+      inReviewReports,
+      unresolvedMedia,
+      auditEvents30d,
+    ] = await Promise.all([
+      this.prisma.user.count({ where: { deletedAt: null } }),
+      this.prisma.user.count({ where: { status: 'ACTIVE', deletedAt: null } }),
+      this.prisma.user.count({ where: { createdAt: { gte: since }, deletedAt: null } }),
+      this.prisma.contentItem.count(),
+      this.prisma.contentItem.count({ where: { status: 'PUBLISHED' } }),
+      this.prisma.moderationReport.count({ where: { status: 'OPEN' } }),
+      this.prisma.moderationReport.count({ where: { status: 'IN_REVIEW' } }),
+      this.prisma.mediaAsset.count({ where: { status: { in: ['PENDING', 'UPLOADED', 'PROCESSING'] } } }),
+      this.prisma.securityAuditEvent.count({ where: { createdAt: { gte: since } } }),
+    ]);
+
+    return {
+      generatedAt: new Date().toISOString(),
+      window: '30d',
+      users: { total: totalUsers, active: activeUsers, newLast30Days: newUsers30d },
+      content: { total: totalContent, published: publishedContent },
+      moderation: { openReports, inReviewReports },
+      media: { awaitingProcessing: unresolvedMedia },
+      security: { auditEventsLast30Days: auditEvents30d },
+      advertising: { status: 'NOT_IMPLEMENTED', message: 'Advertising campaign and delivery models are not yet available in the API schema.' },
+    };
+  }
+
+  async getUserStatistics() {
+    const [total, byStatus, newLast30Days] = await Promise.all([
+      this.prisma.user.count({ where: { deletedAt: null } }),
+      this.prisma.user.groupBy({
+        by: ['status'],
+        where: { deletedAt: null },
+        _count: { _all: true },
+      }),
+      this.prisma.user.count({
+        where: { deletedAt: null, createdAt: { gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } },
+      }),
+    ]);
+    return {
+      total,
+      newLast30Days,
+      byStatus: byStatus.map((entry) => ({ status: entry.status, count: entry._count._all })),
+    };
+  }
+
+  async getContentStatistics() {
+    const [total, byStatus, byType] = await Promise.all([
+      this.prisma.contentItem.count(),
+      this.prisma.contentItem.groupBy({ by: ['status'], _count: { _all: true } }),
+      this.prisma.contentItem.groupBy({ by: ['type'], _count: { _all: true } }),
+    ]);
+    return {
+      total,
+      byStatus: byStatus.map((entry) => ({ status: entry.status, count: entry._count._all })),
+      byType: byType.map((entry) => ({ type: entry.type, count: entry._count._all })),
+    };
+  }
+
+  async getModerationStatistics() {
+    const [total, byStatus, recent] = await Promise.all([
+      this.prisma.moderationReport.count(),
+      this.prisma.moderationReport.groupBy({ by: ['status'], _count: { _all: true } }),
+      this.prisma.moderationReport.count({
+        where: { createdAt: { gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } },
+      }),
+    ]);
+    return {
+      total,
+      createdLast30Days: recent,
+      byStatus: byStatus.map((entry) => ({ status: entry.status, count: entry._count._all })),
+    };
+  }
+
   async assignRole(actorId: string, userId: string, roleCode: ManageableRoleCode) {
     this.assertNotSelf(actorId, userId);
     return this.prisma.$transaction(async (tx) => {
