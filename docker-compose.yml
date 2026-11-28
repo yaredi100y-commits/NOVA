@@ -44,23 +44,17 @@ services:
       - "9001:9001"
     volumes:
       - nova_minio_data:/data
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-
   minio-init:
     image: minio/mc:latest
     container_name: nova-minio-init
     depends_on:
       minio:
-        condition: service_healthy
+        condition: service_started
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
-        mc alias set nova http://minio:9000 "$${MINIO_ROOT_USER:-nova-local-access}" "$${MINIO_ROOT_PASSWORD:-nova-local-secret-change-me}"
-        mc mb --ignore-existing nova/"$${S3_BUCKET:-nova-media}"
+        until mc alias set nova http://minio:9000 "${MINIO_ROOT_USER:-nova-local-access}" "${MINIO_ROOT_PASSWORD:-nova-local-secret-change-me}"; do sleep 2; done
+        mc mb --ignore-existing nova/"${S3_BUCKET:-nova-media}"
         mc anonymous set none nova/"$${S3_BUCKET:-nova-media}"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-nova-local-access}
