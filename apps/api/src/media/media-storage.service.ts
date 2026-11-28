@@ -9,6 +9,8 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { MediaAssetStatus, MediaPurpose } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateMediaUploadDto } from './dto/create-media-upload.dto';
 import { OBJECT_STORAGE_PROVIDER, ObjectStorageProvider } from './object-storage.provider';
@@ -31,6 +33,7 @@ export class MediaStorageService {
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
     @Inject(OBJECT_STORAGE_PROVIDER) private readonly storage: ObjectStorageProvider,
+    @InjectQueue('media-processing') private readonly processingQueue: Queue,
   ) {}
 
   private bucket(): string {
@@ -98,7 +101,8 @@ export class MediaStorageService {
   async completeUpload(ownerId: string, assetId: string) {
     const asset = await this.prisma.mediaAsset.findUnique({ where: { id: assetId } });
     if (!asset || asset.ownerId !== ownerId) throw new NotFoundException('Media upload not found');
-    if (asset.status === MediaAssetStatus.UPLOADED || asset.status === MediaAssetStatus.READY) {
+    if (asset.status === MediaAssetStatus.UPLOADED || asset.status === MediaAssetStatus.PROCESSING || asset.status === MediaAssetStatus.READY) {
+      if (asset.status !== MediaAssetStatus.READY) await this.enqueueProcessing(asset.id, asset.expiresAt);
       return { id: asset.id, status: asset.status, purpose: asset.purpose };
     }
     if (asset.status !== MediaAssetStatus.PENDING) {
@@ -142,7 +146,24 @@ export class MediaStorageService {
       }
       finalStatus = current.status;
     }
+    if (finalStatus !== MediaAssetStatus.READY) await this.enqueueProcessing(asset.id, asset.expiresAt);
     return { id: asset.id, status: finalStatus, purpose: asset.purpose };
+  }
+
+  private async enqueueProcessing(assetId: string, expiresAt: Date) {
+    const delay = Math.max(0, expiresAt.getTime() - Date.now());
+    await this.processingQueue.add(
+      'process-media',
+      { assetId },
+      {
+        jobId: assetId,
+        delay,
+        attempts: 3,
+        backoff: { type: 'exponential', delay: 5000 },
+        removeOnComplete: 1000,
+        removeOnFail: 5000,
+      },
+    );
   }
 
   async assertReadyContentAsset(ownerId: string, objectKey: string, purpose: MediaPurpose = MediaPurpose.CONTENT) {
