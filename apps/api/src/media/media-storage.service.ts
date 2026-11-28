@@ -361,11 +361,10 @@ export class MediaStorageService {
       throw new ForbiddenException('Media is not available until security and processing checks are complete');
     }
     const expiresInSeconds = this.ttl('MEDIA_DOWNLOAD_URL_TTL_SECONDS', 300);
-    const url = await this.storage.createDownloadUrl({
-      bucket: this.bucket(),
-      key: asset.processedObjectKey ?? asset.objectKey,
-      expiresIn: expiresInSeconds,
-    });
+    if (!asset.processedObjectKey) {
+      throw new ForbiddenException('Original uploads are never available for download');
+    }
+    const url = await this.createDeliveryUrl(asset.processedObjectKey, expiresInSeconds);
     return { url, expiresInSeconds };
   }
 }
