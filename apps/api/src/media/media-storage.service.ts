@@ -1,23 +1,17 @@
 import {
   BadRequestException,
   ForbiddenException,
+  Inject,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MediaAssetStatus, MediaPurpose } from '@prisma/client';
-import {
-  HeadObjectCommand,
-  type HeadObjectCommandOutput,
-  GetObjectCommand,
-  PutObjectCommand,
-  S3Client,
-} from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateMediaUploadDto } from './dto/create-media-upload.dto';
+import { OBJECT_STORAGE_PROVIDER, ObjectStorageProvider } from './object-storage.provider';
 
 const MIME_RULES: Record<string, { purpose: MediaPurpose[]; maxBytes: number; extension: string }> = {
   'image/jpeg': { purpose: [MediaPurpose.AVATAR, MediaPurpose.COVER, MediaPurpose.CONTENT, MediaPurpose.THUMBNAIL], maxBytes: 10 * 1024 * 1024, extension: 'jpg' },
@@ -33,33 +27,16 @@ const MIME_RULES: Record<string, { purpose: MediaPurpose[]; maxBytes: number; ex
 
 @Injectable()
 export class MediaStorageService {
-  private client?: S3Client;
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
+    @Inject(OBJECT_STORAGE_PROVIDER) private readonly storage: ObjectStorageProvider,
   ) {}
 
   private bucket(): string {
     const bucket = this.config.get<string>('S3_BUCKET');
     if (!bucket) throw new InternalServerErrorException('Media storage is not configured');
     return bucket;
-  }
-
-  private s3(): S3Client {
-    if (this.client) return this.client;
-    const accessKeyId = this.config.get<string>('S3_ACCESS_KEY_ID');
-    const secretAccessKey = this.config.get<string>('S3_SECRET_ACCESS_KEY');
-    if (!accessKeyId || !secretAccessKey) {
-      throw new InternalServerErrorException('Media storage credentials are not configured');
-    }
-    this.client = new S3Client({
-      region: this.config.get<string>('S3_REGION') ?? 'auto',
-      endpoint: this.config.get<string>('S3_ENDPOINT') || undefined,
-      forcePathStyle: this.config.get<string>('S3_FORCE_PATH_STYLE', 'true') === 'true',
-      credentials: { accessKeyId, secretAccessKey },
-    });
-    return this.client;
   }
 
   private ttl(name: string, fallback: number): number {
@@ -77,12 +54,18 @@ export class MediaStorageService {
       throw new BadRequestException(`File exceeds the ${Math.floor(rule.maxBytes / (1024 * 1024))} MB limit`);
     }
 
-    const bucket = this.bucket();
-    const s3 = this.s3();
     const id = randomUUID();
     const objectKey = `users/${ownerId}/${input.purpose.toLowerCase()}/${id}.${rule.extension}`;
     const expiresAt = new Date(Date.now() + this.ttl('MEDIA_UPLOAD_URL_TTL_SECONDS', 300) * 1000);
     const filename = input.filename?.replaceAll('/', '').replaceAll(String.fromCharCode(92), '').replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 255) || null;
+
+    const uploadUrl = await this.storage.createUploadUrl({
+      bucket: this.bucket(),
+      key: objectKey,
+      contentType: mimeType,
+      metadata: { 'owner-id': ownerId, 'asset-id': id },
+      expiresIn: this.ttl('MEDIA_UPLOAD_URL_TTL_SECONDS', 300),
+    });
 
     const asset = await this.prisma.mediaAsset.create({
       data: {
@@ -97,16 +80,6 @@ export class MediaStorageService {
         expiresAt,
       },
       select: { id: true, purpose: true, status: true, mimeType: true, sizeBytes: true, expiresAt: true },
-    });
-
-    const command = new PutObjectCommand({
-      Bucket: bucket,
-      Key: objectKey,
-      ContentType: mimeType,
-      Metadata: { 'owner-id': ownerId, 'asset-id': id },
-    });
-    const uploadUrl = await getSignedUrl(s3, command, {
-      expiresIn: this.ttl('MEDIA_UPLOAD_URL_TTL_SECONDS', 300),
     });
 
     return {
@@ -136,21 +109,18 @@ export class MediaStorageService {
       throw new BadRequestException('Upload session expired; create a new upload');
     }
 
-    let head: HeadObjectCommandOutput;
+    let head: { contentLength?: number; contentType?: string; metadata?: Record<string, string> };
     try {
-      head = await this.s3().send(new HeadObjectCommand({
-        Bucket: this.bucket(),
-        Key: asset.objectKey,
-      }));
+      head = await this.storage.headObject({ bucket: this.bucket(), key: asset.objectKey });
     } catch {
       throw new BadRequestException('Uploaded object was not found in storage');
     }
 
     const valid =
-      head.ContentLength === Number(asset.sizeBytes) &&
-      head.ContentType?.toLowerCase() === asset.mimeType &&
-      head.Metadata?.['owner-id'] === ownerId &&
-      head.Metadata?.['asset-id'] === asset.id;
+      head.contentLength === Number(asset.sizeBytes) &&
+      head.contentType?.toLowerCase() === asset.mimeType &&
+      head.metadata?.['owner-id'] === ownerId &&
+      head.metadata?.['asset-id'] === asset.id;
 
     if (!valid) {
       await this.prisma.mediaAsset.update({
@@ -191,10 +161,12 @@ export class MediaStorageService {
     if (asset.status !== MediaAssetStatus.READY) {
       throw new ForbiddenException('Media is not available until security and processing checks are complete');
     }
-    const command = new GetObjectCommand({ Bucket: this.bucket(), Key: asset.objectKey });
-    const url = await getSignedUrl(this.s3(), command, {
-      expiresIn: this.ttl('MEDIA_DOWNLOAD_URL_TTL_SECONDS', 300),
+    const expiresInSeconds = this.ttl('MEDIA_DOWNLOAD_URL_TTL_SECONDS', 300);
+    const url = await this.storage.createDownloadUrl({
+      bucket: this.bucket(),
+      key: asset.objectKey,
+      expiresIn: expiresInSeconds,
     });
-    return { url, expiresInSeconds: this.ttl('MEDIA_DOWNLOAD_URL_TTL_SECONDS', 300) };
+    return { url, expiresInSeconds };
   }
 }
