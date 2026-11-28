@@ -271,7 +271,7 @@ services:
     expose:
       - "1025"
     healthcheck:
-      test: ["/mailpit", "readyz"]
+      test: ["CMD", "/mailpit", "readyz"]
       interval: 5s
       timeout: 3s
       retries: 12
