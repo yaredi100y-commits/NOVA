@@ -29,11 +29,6 @@ export class FollowRequestsController {
     return this.requests.listFollowing(req.user.sub, userId);
   }
 
-  @Post(':userId/follow-requests')
-  create(@Req() req: AuthenticatedRequest, @Param('userId', ParseUUIDPipe) userId: string) {
-    return this.requests.create(req.user.sub, userId);
-  }
-
   @Get('me/follow-requests')
   inbox(@Req() req: AuthenticatedRequest) {
     return this.requests.inbox(req.user.sub);
