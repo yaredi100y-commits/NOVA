@@ -33,7 +33,9 @@
     "bcrypt": "^6.0.0",
     "nodemailer": "^6.10.1",
     "@aws-sdk/client-s3": "^3.922.0",
-    "@aws-sdk/s3-request-presigner": "^3.922.0"
+    "@aws-sdk/s3-request-presigner": "^3.922.0",
+    "@nestjs/bullmq": "^11.0.2",
+    "bullmq": "^5.67.2"
   },
   "devDependencies": {
     "@nestjs/cli": "^11.0.0",
