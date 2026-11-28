@@ -99,6 +99,19 @@ export class ContentService {
     return item;
   }
 
+
+  async getMediaDelivery(item: {
+    authorId: string;
+    mediaObjectKey: string | null;
+    thumbnailObjectKey: string | null;
+  }) {
+    return this.media.createContentDeliveryUrls(
+      item.authorId,
+      item.mediaObjectKey,
+      item.thumbnailObjectKey,
+    );
+  }
+
   async update(authorId: string, contentId: string, input: UpdateContentDto) {
     const item = await this.prisma.contentItem.findUnique({ where: { id: contentId } });
     if (!item || item.authorId !== authorId || item.status === ContentStatus.ARCHIVED) {
