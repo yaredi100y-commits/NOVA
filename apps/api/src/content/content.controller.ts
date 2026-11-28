@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -42,6 +43,26 @@ export class ContentController {
     @Query('limit') limit?: string,
   ) {
     return this.content.feed(req.user.sub, type, cursor, limit);
+  }
+
+
+  @Get(':contentId/media')
+  @Header('Cache-Control', 'private, no-store')
+  async getMedia(
+    @Req() req: AuthenticatedRequest,
+    @Param('contentId', ParseUUIDPipe) contentId: string,
+  ) {
+    const item = await this.content.getById(req.user.sub, contentId);
+    if (!item.mediaObjectKey) {
+      return {
+        mediaUrl: null,
+        thumbnailUrl: null,
+        mimeType: null,
+        durationSeconds: null,
+        expiresAt: null,
+      };
+    }
+    return this.content.getMediaDelivery(item);
   }
 
   @Get(':contentId')
