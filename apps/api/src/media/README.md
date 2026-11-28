@@ -1,6 +1,6 @@
 # NOVA Media Storage
 
-This module provides private, owner-scoped uploads through an S3-compatible object store (AWS S3, Cloudflare R2, or MinIO).
+This module provides private, owner-scoped uploads through an `ObjectStorageProvider` interface. The current adapter uses the S3 API and supports AWS S3, Cloudflare R2, or MinIO; another provider can be added without changing media lifecycle rules.
 
 ## API
 
@@ -36,7 +36,7 @@ The client uploads the raw file bytes with HTTP PUT to the returned `uploadUrl`,
 
 ## Required configuration
 
-Set `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY`. Set `S3_ENDPOINT` for S3-compatible services such as R2 or MinIO. Configure bucket CORS to allow PUT from the approved NOVA web/mobile origins and allow the Content-Type request header. Keep the bucket private and restrict credentials to the required bucket operations.
+Set `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY`. Set `S3_ENDPOINT` for S3-compatible services such as R2 or MinIO. Configure bucket CORS to allow PUT/GET from the approved NOVA web/mobile origins and allow the Content-Type, x-amz-meta-owner-id, and x-amz-meta-asset-id request headers. Keep the bucket private and restrict credentials to the required bucket operations.
 
 ## Important processing boundary
 
