@@ -161,7 +161,7 @@ async function main() {
   assert.equal(mediaDownload.response.status, 200, JSON.stringify(mediaDownload.data));
   const processedResponse = await fetch(mediaDownload.data.url);
   assert.ok(processedResponse.ok, 'processed media download URL must resolve');
-  assert.match(processedResponse.headers.get('content-type') || '', /image\\/webp/i);
+  assert.match(processedResponse.headers.get('content-type') || '', /image\/webp/i);
   console.log('PASS: authenticated download returns only the processed WebP object');
 
   const invalidLogin = await jsonRequest(`${API}/auth/login`, {
