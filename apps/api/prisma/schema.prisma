@@ -36,6 +36,25 @@ enum NotificationType {
   SYSTEM
 }
 
+enum ContentType {
+  POST
+  ARTICLE
+  VIDEO
+  AUDIO
+}
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ContentVisibility {
+  PUBLIC
+  FOLLOWERS
+  PRIVATE
+}
+
 enum ModerationTargetType {
   USER
   POST
@@ -114,7 +133,7 @@ model User {
   moderationReportsFiled ModerationReport[] @relation("ReportReporter")
   moderationReportsAgainst ModerationReport[] @relation("ReportTargetUser")
   moderationAssignments ModerationReport[] @relation("ReportAssignee")
-  moderationActions ModerationAction[] @relation("ModerationActionActor")
+  moderationActions ModerationAction[] @relation("ModerationActionActor")\n  contentItems ContentItem[]
 
   @@index([status, createdAt])
   @@map("users")
@@ -321,4 +340,29 @@ model ModerationAction {
   @@index([reportId, createdAt])
   @@index([actorId, createdAt])
   @@map("moderation_actions")
+}
+
+
+model ContentItem {
+  id                 String            @id @default(uuid()) @db.Uuid
+  authorId           String            @map("author_id") @db.Uuid
+  type               ContentType
+  status             ContentStatus     @default(DRAFT)
+  visibility         ContentVisibility @default(PUBLIC)
+  title              String?           @db.VarChar(200)
+  body               String?           @db.Text
+  mediaObjectKey     String?           @map("media_object_key") @db.VarChar(512)
+  thumbnailObjectKey String?           @map("thumbnail_object_key") @db.VarChar(512)
+  durationSeconds    Int?              @map("duration_seconds")
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  publishedAt        DateTime?         @map("published_at") @db.Timestamptz(6)
+  archivedAt         DateTime?         @map("archived_at") @db.Timestamptz(6)
+
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([authorId, status, createdAt])
+  @@index([status, visibility, publishedAt, id])
+  @@index([type, status, publishedAt])
+  @@map("content_items")
 }
