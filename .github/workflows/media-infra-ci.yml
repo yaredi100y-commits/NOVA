@@ -7,7 +7,6 @@ on:
       - "docker-compose.yml"
       - "infra/prometheus/**"
       - "infra/alertmanager/**"
-      - "infra/whatsapp-alert-bridge/**"
       - "infra/grafana/**"
       - ".github/workflows/media-infra-ci.yml"
   pull_request:
@@ -50,8 +49,6 @@ jobs:
             --entrypoint /bin/amtool \
             prom/alertmanager:v0.28.1 check-config /etc/alertmanager/alertmanager.yml
           python -m py_compile infra/alertmanager/render-config.py infra/alertmanager/test-email-e2e.py infra/alertmanager/test-production-smtp.py
-          node --check infra/whatsapp-alert-bridge/server.js
-          node --test infra/whatsapp-alert-bridge/server.test.js
           docker compose config --quiet
 
       - name: Verify Alertmanager email delivery through Mailpit
