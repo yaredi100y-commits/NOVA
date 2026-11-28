@@ -61,3 +61,15 @@ Grafana is provisioned with the NOVA API Overview dashboard and Prometheus datas
 Prometheus alert rules cover API scrape failures, sustained 5xx error rate, high p95 latency, PostgreSQL/Redis exporter failures, media worker failure, and a growing media queue backlog. The rules are evaluated by Prometheus; notification delivery still requires a separately configured Alertmanager receiver.
 
 The Compose API healthcheck uses the readiness endpoint. A green container healthcheck, exporter status, or CI build is not proof of production capacity. NOVA's one-million-concurrent-user target still requires representative staging load tests, capacity planning, and production-grade highly available infrastructure.
+
+## Alert notifications (email and WhatsApp)
+
+Prometheus evaluates the NOVA alert rules and Alertmanager routes firing/resolved alerts to both email and the internal WhatsApp delivery bridge. Alertmanager's local UI is bound to `http://127.0.0.1:9093`.
+
+Configure these values in the deployment environment (never commit real values):
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASSWORD`, `ALERT_EMAIL_TO` for email delivery.
+- `ALERTMANAGER_WEBHOOK_TOKEN` as a long random shared token protecting the internal bridge.
+- `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, and `WHATSAPP_RECIPIENT` for Meta WhatsApp Cloud API.
+- `WHATSAPP_ALERT_TEMPLATE` and `WHATSAPP_TEMPLATE_LANGUAGE` must match an approved WhatsApp message template. The template must contain one body text parameter for the alert summary.
+
+The WhatsApp bridge is not published to the host; only containers on the private Compose network can reach it. WhatsApp delivery requires a valid Meta Business setup, an approved template, and a recipient allowed by the WhatsApp account. Email/WhatsApp delivery is not considered verified until real credentials are configured and a test alert is received. Local default values are placeholders and will not deliver messages.
