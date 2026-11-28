@@ -18,7 +18,8 @@
     "db:migrate:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
     "db:validate": "prisma validate",
-    "test:integration": "node test/api.integration.cjs"
+    "test:integration": "node test/api.integration.cjs",
+    "db:bootstrap-platform-owner": "node prisma/bootstrap-platform-owner.cjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
