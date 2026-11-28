@@ -39,6 +39,12 @@ The health endpoint confirms that the HTTP process is responding. It is not a su
 
 All routes are versioned under `/api/v1`. Request DTOs are validated globally; unknown fields are rejected.
 
+## API request protection
+
+The API uses a Redis-backed, atomic fixed-window rate limiter shared by all API instances. The default policy is 2,000 requests per IP per minute. Authentication endpoints have stricter route policies: login 10/15 minutes, email verification 10/15 minutes, resend-verification and password-forgot 5/hour, password-reset 5/15 minutes, and refresh/logout 60/minute. Registration permits up to 1,200 requests per IP per minute to accommodate controlled high-volume onboarding while retaining the global ceiling. Exceeded requests receive HTTP 429 and a retry interval. If Redis is unavailable, protected API requests fail closed with HTTP 503 rather than silently bypassing the limiter. The health endpoint is excluded.
+
+The limiter uses the connection's remote IP. Do not enable proxy-derived client IPs until the production load balancer/proxy chain is explicitly trusted and configured; otherwise clients could spoof forwarding headers. High-volume public registration should additionally use email verification, bot/challenge controls at the edge, monitoring, and queue-backed email delivery.
+
 ## Configuration and security
 
 Docker Compose defaults are for local development only. Before deploying, provide unique high-entropy `JWT_ACCESS_SECRET`, `OTP_HASH_SECRET`, database credentials, Redis credentials/TLS, and private object-storage credentials through a secret manager. Configure `CORS_ORIGIN` with explicit trusted web origins. Configure SMTP for email verification and password-reset delivery.
