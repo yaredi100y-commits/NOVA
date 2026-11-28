@@ -108,11 +108,6 @@ export class MediaStorageService {
     if (asset.status !== MediaAssetStatus.PENDING) {
       throw new BadRequestException('This media upload cannot be completed');
     }
-    if (asset.expiresAt.getTime() < Date.now()) {
-      await this.prisma.mediaAsset.update({ where: { id: asset.id }, data: { status: MediaAssetStatus.REJECTED } });
-      throw new BadRequestException('Upload session expired; create a new upload');
-    }
-
     let head: { contentLength?: number; contentType?: string; metadata?: Record<string, string> };
     try {
       head = await this.storage.headObject({ bucket: this.bucket(), key: asset.objectKey });
@@ -158,8 +153,8 @@ export class MediaStorageService {
       {
         jobId: assetId,
         delay,
-        attempts: 3,
-        backoff: { type: 'exponential', delay: 5000 },
+        attempts: 8,
+        backoff: { type: 'exponential', delay: 15000 },
         removeOnComplete: 1000,
         removeOnFail: 5000,
       },
