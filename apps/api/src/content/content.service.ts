@@ -208,13 +208,13 @@ export class ContentService {
       if (item.author.status !== 'ACTIVE' || item.author.deletedAt || !item.author.profile) continue;
       try {
         await this.assertCanView(viewerId, item);
-        visible.push(await this.presentContentItem(item));
+        visible.push(item);
       } catch (error) {
         if (!(error instanceof ForbiddenException) && !(error instanceof NotFoundException)) throw error;
       }
     }
     return {
-      items: visible,
+      items: await Promise.all(visible.map((item) => this.presentContentItem(item))),
       nextCursor: hasMore ? page[page.length - 1]?.id ?? null : null,
     };
   }
