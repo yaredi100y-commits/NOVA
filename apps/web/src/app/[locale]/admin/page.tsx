@@ -70,13 +70,12 @@ export default function AdminDashboardPage() {
       }));
       setData(Object.fromEntries(results));
       setActive('users');
-      await loadUsers(1);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Imeshindikana kupata takwimu.');
     } finally {
       setLoading(false);
     }
-  }, [token, loadUsers]);
+  }, [token]);
 
   const loadUsers = useCallback(async (pageNumber = userPage) => {
     if (!token.trim()) {
