@@ -69,6 +69,8 @@ model Profile {
   bio               String?     @db.VarChar(500)
   avatarObjectKey   String?     @map("avatar_object_key") @db.VarChar(512)
   coverObjectKey    String?     @map("cover_object_key") @db.VarChar(512)
+  preferredLanguage String      @default("en") @map("preferred_language") @db.VarChar(5)
+  isPrivate         Boolean     @default(false) @map("is_private")
   createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
 
