@@ -1,9 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:nova_mobile/l10n/app_localizations.dart';
+import 'package:nova_mobile/services/google_mobile_ads_service.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(const NovaApp());
+
+  // This is a no-op unless the build explicitly enables Google Ads.
+  // The consent form is therefore never shown in the default build.
+  unawaited(GoogleMobileAdsService.instance.prepare());
 }
 
 class NovaApp extends StatelessWidget {
