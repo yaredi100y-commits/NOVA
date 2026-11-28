@@ -91,23 +91,38 @@ export class AuthService {
     if (existing) throw new ConflictException('Account details are unavailable');
 
     const passwordHash = await bcrypt.hash(dto.password, 12);
-    const user = await this.prisma.user.create({
-      data: {
-        email,
-        emailNormalized: email,
-        passwordHash,
-        status: 'PENDING',
-        profile: {
-          create: {
-            displayName: dto.displayName.trim(),
-            username: dto.username.trim(),
-            usernameNormalized: username,
-            accountType: 'PERSONAL',
+    let user: { id: string; status: string; createdAt: Date };
+    try {
+      user = await this.prisma.user.create({
+        data: {
+          email,
+          emailNormalized: email,
+          passwordHash,
+          status: 'PENDING',
+          profile: {
+            create: {
+              displayName: dto.displayName.trim(),
+              username: dto.username.trim(),
+              usernameNormalized: username,
+              accountType: 'PERSONAL',
+            },
           },
         },
-      },
-      select: { id: true, status: true, createdAt: true },
-    });
+        select: { id: true, status: true, createdAt: true },
+      });
+    } catch (error) {
+      // Unique indexes are the final authority under concurrent requests:
+      // the preflight lookup above alone cannot prevent a registration race.
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException('Account details are unavailable');
+      }
+      throw error;
+    }
     await this.issueCode(user.id, email, 'EMAIL_VERIFICATION');
     return { user, message: 'Check your email for a verification code.' };
   }
