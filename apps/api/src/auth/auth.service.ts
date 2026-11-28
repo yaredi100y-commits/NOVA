@@ -16,6 +16,7 @@ import { RequestResetDto } from './dto/request-reset.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { EmailDeliveryService } from './email-delivery.service';
 import { HttpMetricsService } from '../health/http-metrics.service';
+import { SecurityAuditService } from '../security/security-audit.service';
 
 @Injectable()
 export class AuthService {
@@ -25,6 +26,7 @@ export class AuthService {
     private readonly config: ConfigService,
     private readonly email: EmailDeliveryService,
     private readonly securityMetrics: HttpMetricsService,
+    private readonly securityAudit: SecurityAuditService,
   ) {}
 
   private hashCode(userId: string, purpose: string, code: string): string {
@@ -223,15 +225,18 @@ export class AuthService {
     });
     if (!user?.passwordHash) {
       this.securityMetrics.recordSecurityEvent('auth_login_failure', 'unknown_account');
+      await this.securityAudit.record({ eventType: 'auth.login.failure', outcome: 'DENIED', reason: 'unknown_account' });
       throw new UnauthorizedException('Invalid email or password');
     }
     const matches = await bcrypt.compare(dto.password, user.passwordHash);
     if (!matches) {
       this.securityMetrics.recordSecurityEvent('auth_login_failure', 'invalid_password');
+      await this.securityAudit.record({ eventType: 'auth.login.failure', outcome: 'DENIED', reason: 'invalid_password', subjectId: user.id });
       throw new UnauthorizedException('Invalid email or password');
     }
     if (user.status !== 'ACTIVE') {
       this.securityMetrics.recordSecurityEvent('auth_login_failure', 'inactive_account');
+      await this.securityAudit.record({ eventType: 'auth.login.failure', outcome: 'DENIED', reason: 'inactive_account', subjectId: user.id });
       throw new UnauthorizedException('Account is not active. Complete verification or contact support.');
     }
 
