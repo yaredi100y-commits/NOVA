@@ -133,7 +133,8 @@ model User {
   moderationReportsFiled ModerationReport[] @relation("ReportReporter")
   moderationReportsAgainst ModerationReport[] @relation("ReportTargetUser")
   moderationAssignments ModerationReport[] @relation("ReportAssignee")
-  moderationActions ModerationAction[] @relation("ModerationActionActor")\n  contentItems ContentItem[]
+  moderationActions ModerationAction[] @relation("ModerationActionActor")
+  contentItems ContentItem[]
 
   @@index([status, createdAt])
   @@map("users")
