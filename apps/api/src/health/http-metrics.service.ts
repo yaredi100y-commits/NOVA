@@ -13,6 +13,12 @@ type RequestMetric = {
 export class HttpMetricsService {
   private readonly boundaries = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];
   private readonly requests = new Map<string, RequestMetric>();
+  private readonly securityEvents = new Map<string, number>();
+
+  recordSecurityEvent(eventType: 'auth_login_failure' | 'rate_limit_block', reason: 'unknown_account' | 'invalid_password' | 'inactive_account' | 'ip_bucket' | 'account_bucket'): void {
+    const key = `${eventType}:${reason}`;
+    this.securityEvents.set(key, (this.securityEvents.get(key) ?? 0) + 1);
+  }
 
   record(method: string, route: string, statusCode: number, durationSeconds: number): void {
     const safeMethod = method.toUpperCase().replace(/[^A-Z_]/g, '_');
@@ -45,6 +51,13 @@ export class HttpMetricsService {
       '# HELP nova_http_request_duration_seconds HTTP request duration in seconds',
       '# TYPE nova_http_request_duration_seconds histogram',
     ];
+
+    lines.push('# HELP nova_security_events_total Aggregated security events by bounded event and reason labels');
+    lines.push('# TYPE nova_security_events_total counter');
+    for (const [key, count] of this.securityEvents.entries()) {
+      const [eventType, reason] = key.split(':');
+      lines.push(`nova_security_events_total{event_type=\"${eventType}\",reason=\"${reason}\"} ${count}`);
+    }
 
     for (const metric of this.requests.values()) {
       const labels = `method="${this.escapeLabel(metric.method)}",route="${this.escapeLabel(metric.route)}",status_class="${metric.statusCode}"`;
