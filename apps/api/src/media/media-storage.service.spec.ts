@@ -116,6 +116,7 @@ describe('MediaStorageService processing queue integration contract', () => {
     mediaAsset: {
       findUnique: jest.fn(),
       updateMany: jest.fn(),
+      update: jest.fn(),
     },
   };
   const config = {
