@@ -22,7 +22,13 @@ def request(url, method="GET", payload=None):
     )
     with urllib.request.urlopen(req, timeout=5) as response:
         body = response.read()
-        return response.status, json.loads(body) if body else None
+        if not body:
+            return response.status, None
+        try:
+            parsed = json.loads(body)
+        except json.JSONDecodeError:
+            parsed = body.decode("utf-8", errors="replace")
+        return response.status, parsed
 
 
 def wait_for(url, attempts=30):
@@ -30,7 +36,7 @@ def wait_for(url, attempts=30):
         try:
             request(url)
             return
-        except (OSError, urllib.error.URLError):
+        except (OSError, urllib.error.URLError, ValueError):
             time.sleep(2)
     raise RuntimeError(f"Service did not become ready: {url}")
 
