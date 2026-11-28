@@ -37,7 +37,8 @@
     "@aws-sdk/s3-request-presigner": "^3.922.0",
     "@nestjs/bullmq": "^11.0.2",
     "bullmq": "^5.67.2",
-    "@aws-sdk/cloudfront-signer": "^3.922.0"
+    "@aws-sdk/cloudfront-signer": "^3.922.0",
+    "ioredis": "^5.8.2"
   },
   "devDependencies": {
     "@nestjs/cli": "^11.0.0",
