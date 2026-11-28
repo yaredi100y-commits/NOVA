@@ -1,6 +1,6 @@
 {
   "@@locale": "sw",
-  "appName": "NOVA",
+  "appName": "WINNA",
   "home": "Nyumbani",
   "watch": "Tazama",
   "discover": "Gundua",
@@ -8,5 +8,5 @@
   "profile": "Wasifu",
   "settings": "Mipangilio",
   "language": "Lugha",
-  "welcome": "Karibu NOVA"
+  "welcome": "Karibu WINNA"
 }
