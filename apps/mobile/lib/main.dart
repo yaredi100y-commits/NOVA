@@ -812,7 +812,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
   @override
   void initState() {
     super.initState();
-    _initialize();
+    unawaited(_initialize());
   }
 
   Future<void> _initialize() async {
@@ -843,15 +843,16 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) return;
     if (widget.isActive) {
-      controller.play();
+      unawaited(controller.play());
     } else {
-      controller.pause();
+      unawaited(controller.pause());
     }
   }
 
   @override
   void dispose() {
-    _controller?.dispose();
+    final controller = _controller;
+    if (controller != null) unawaited(controller.dispose());
     super.dispose();
   }
 
@@ -872,9 +873,9 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
             GestureDetector(
               onTap: () {
                 if (controller.value.isPlaying) {
-                  controller.pause();
+                  unawaited(controller.pause());
                 } else if (widget.isActive) {
-                  controller.play();
+                  unawaited(controller.play());
                 }
                 setState(() {});
               },
