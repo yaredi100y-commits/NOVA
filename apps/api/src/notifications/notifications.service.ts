@@ -2,6 +2,7 @@ import { Injectable, Logger, MessageEvent, NotFoundException } from '@nestjs/com
 import { NotificationType } from '@prisma/client';
 import { Observable, Subject, interval } from 'rxjs';
 import { PrismaService } from '../prisma/prisma.service';
+import { FcmService } from './fcm.service';
 
 type CreateNotificationInput = {
   recipientId: string;
@@ -18,7 +19,10 @@ export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
   private readonly streams = new Map<string, Set<Subject<MessageEvent>>>();
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly fcm: FcmService,
+  ) {}
 
   async create(input: CreateNotificationInput) {
     if (input.actorId && input.actorId === input.recipientId) return null;
@@ -36,6 +40,7 @@ export class NotificationsService {
         select: { id: true, type: true, title: true, body: true, resourceType: true, resourceId: true, createdAt: true },
       });
       this.publish(input.recipientId, { type: 'notification', data: notification });
+      void this.fcm.sendToUser(input.recipientId, notification).catch(() => undefined);
       return notification;
     } catch {
       this.logger.error('Failed to persist a notification');
