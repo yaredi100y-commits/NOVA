@@ -77,6 +77,22 @@ class WinnaAuthService {
     await _post('auth/resend-verification', {'email': email.trim()});
   }
 
+  Future<void> requestPasswordReset({required String email}) async {
+    await _post('auth/password/forgot', {'email': email.trim()});
+  }
+
+  Future<void> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    await _post('auth/password/reset', {
+      'email': email.trim(),
+      'code': code.trim(),
+      'newPassword': newPassword,
+    });
+  }
+
   Future<void> login({required String email, required String password}) async {
     final result = await _post('auth/login', {'email': email.trim(), 'password': password});
     final access = result['accessToken']?.toString();
