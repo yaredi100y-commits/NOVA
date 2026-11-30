@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'features/push/data/winna_push_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
@@ -16,8 +19,9 @@ import 'package:nova_mobile/l10n/app_localizations.dart';
 const _panel = Color(0xFFF3F6FA);
 const _blue = Color(0xFF20BFFF);
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await WinnaPushService.initialize();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.white,
@@ -159,10 +163,34 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
   void initState() {
     super.initState();
     _refreshUnreadNotificationCount();
+    _registerPushIfReady();
+    WinnaPushService.onMessageOpenedApp.listen(_handlePushOpened);
     _notificationRefreshTimer = Timer.periodic(
       const Duration(seconds: 45),
       (_) => _refreshUnreadNotificationCount(),
     );
+  }
+
+  Future<void> _registerPushIfReady() async {
+    if (!WinnaApiConfig.isConfigured || !WinnaPushService.isReady) return;
+    try {
+      if (await _authService.hasSession()) await WinnaPushService.registerDevice();
+    } catch (_) {
+      // Push registration can retry on the next authenticated app launch.
+    }
+  }
+
+  void _handlePushOpened(RemoteMessage message) {
+    final resourceType = message.data['resourceType']?.toString();
+    final resourceId = message.data['resourceId']?.toString();
+    if (!mounted) return;
+    if (resourceType == 'CONTENT' && resourceId != null && resourceId.isNotEmpty) {
+      Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => WinnaContentDetailScreen(contentId: resourceId),
+      ));
+    } else {
+      _openNotifications();
+    }
   }
 
   Future<void> _refreshUnreadNotificationCount() async {
@@ -185,9 +213,10 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
   }
 
   Future<void> _openAccount() async {
-    await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(
+    final result = await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(
       builder: (_) => const WinnaAuthScreen(),
     ));
+    if (result == true) await _registerPushIfReady();
   }
 
   static const _languageNames = <String, String>{
@@ -219,6 +248,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
       authenticated = result == true;
     }
     if (!mounted || !authenticated) return;
+    await _registerPushIfReady();
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => WinnaNotificationsScreen(
         onOpenContent: (contentId) {
@@ -248,6 +278,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
       authenticated = result == true;
     }
     if (!mounted || !authenticated) return;
+    await _registerPushIfReady();
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => const _InboxScreen(),
     ));
