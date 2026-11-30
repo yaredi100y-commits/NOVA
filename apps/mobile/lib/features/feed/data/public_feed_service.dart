@@ -22,6 +22,8 @@ class PublicContentItem {
     this.username,
     this.mediaUrl,
     this.thumbnailUrl,
+    this.mimeType,
+    this.durationSeconds,
   });
 
   final String id;
@@ -32,6 +34,8 @@ class PublicContentItem {
   final String? username;
   final String? mediaUrl;
   final String? thumbnailUrl;
+  final String? mimeType;
+  final int? durationSeconds;
 
   factory PublicContentItem.fromJson(Map<String, dynamic> json) {
     final author = json['author'] is Map
@@ -50,8 +54,10 @@ class PublicContentItem {
       body: json['body']?.toString(),
       authorName: profile['displayName']?.toString(),
       username: profile['username']?.toString(),
-      mediaUrl: media['url']?.toString(),
-      thumbnailUrl: media['thumbnailUrl']?.toString(),
+      mediaUrl: (media['mediaUrl'] ?? media['url'])?.toString(),
+      thumbnailUrl: (media['thumbnailUrl'] ?? media['thumbnail_url'])?.toString(),
+      mimeType: media['mimeType']?.toString(),
+      durationSeconds: int.tryParse(media['durationSeconds']?.toString() ?? ''),
     );
   }
 }
