@@ -169,6 +169,7 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                     _field(_email, 'Email address', keyboard: TextInputType.emailAddress,
                       validator: (v) {
                         if (v == null || v.trim().isEmpty) return 'Enter your email address.';
+                        if (v.trim().length > 320) return 'Email address is too long.';
                         return RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(v.trim())
                           ? null : 'Enter a valid email address.';
                       }),
