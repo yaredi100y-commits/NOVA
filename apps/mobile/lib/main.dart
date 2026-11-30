@@ -150,6 +150,7 @@ class _WinnaHomeScreen extends StatefulWidget {
 class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
   int _selectedIndex = 0;
   int _unreadNotificationCount = 0;
+  Timer? _notificationRefreshTimer;
   final WinnaAuthService _authService = WinnaAuthService();
   final WinnaNotificationsService _notificationsService = WinnaNotificationsService();
 
@@ -157,6 +158,10 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
   void initState() {
     super.initState();
     _refreshUnreadNotificationCount();
+    _notificationRefreshTimer = Timer.periodic(
+      const Duration(seconds: 45),
+      (_) => _refreshUnreadNotificationCount(),
+    );
   }
 
   Future<void> _refreshUnreadNotificationCount() async {
@@ -172,6 +177,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
 
   @override
   void dispose() {
+    _notificationRefreshTimer?.cancel();
     _authService.close();
     _notificationsService.close();
     super.dispose();
