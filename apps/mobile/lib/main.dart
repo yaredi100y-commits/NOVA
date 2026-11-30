@@ -1,16 +1,17 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:nova_mobile/l10n/app_localizations.dart';
 import 'package:nova_mobile/services/google_mobile_ads_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   runApp(const NovaApp());
 
   // This is a no-op unless the build explicitly enables Google Ads.
-  // The consent form is therefore never shown in the default build.
   unawaited(GoogleMobileAdsService.instance.prepare());
 }
 
@@ -28,8 +29,7 @@ class NovaApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      onGenerateTitle: (context) =>
-          AppLocalizations.of(context).appName,
+      onGenerateTitle: (context) => AppLocalizations.of(context).appName,
       debugShowCheckedModeBanner: false,
       locale: const Locale('en'),
       supportedLocales: supportedLocales,
@@ -40,8 +40,6 @@ class NovaApp extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       localeResolutionCallback: (deviceLocale, supportedLocales) {
-        // English is the initial default. A future user preference setting
-        // will take precedence once the language selector is implemented.
         return const Locale('en');
       },
       theme: ThemeData(
@@ -52,7 +50,54 @@ class NovaApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
-      home: const _LocalizationFoundationScreen(),
+      home: const _WinnaSplashScreen(),
+    );
+  }
+}
+
+class _WinnaSplashScreen extends StatefulWidget {
+  const _WinnaSplashScreen();
+
+  @override
+  State<_WinnaSplashScreen> createState() => _WinnaSplashScreenState();
+}
+
+class _WinnaSplashScreenState extends State<_WinnaSplashScreen> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(const Duration(milliseconds: 2500), _openHome);
+  }
+
+  void _openHome() {
+    if (!mounted) return;
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => const _LocalizationFoundationScreen(),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      backgroundColor: Color(0xFF0B1020),
+      body: SizedBox.expand(
+        child: Image(
+          image: AssetImage('assets/branding/winna_splash_screen.png'),
+          fit: BoxFit.cover,
+          alignment: Alignment.center,
+        ),
+      ),
     );
   }
 }
