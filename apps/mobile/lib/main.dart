@@ -8,6 +8,7 @@ import 'package:nova_mobile/core/network/winna_api_config.dart';
 import 'package:nova_mobile/features/feed/data/public_feed_service.dart';
 import 'package:nova_mobile/features/auth/data/winna_auth_service.dart';
 import 'package:nova_mobile/features/auth/presentation/winna_auth_screen.dart';
+import 'package:nova_mobile/features/notifications/presentation/winna_notifications_screen.dart';
 import 'package:nova_mobile/l10n/app_localizations.dart';
 
 const _panel = Color(0xFFF3F6FA);
@@ -169,6 +170,32 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     'es': 'Español',
   };
 
+  Future<void> _openNotifications() async {
+    if (!WinnaApiConfig.isConfigured) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Notifications will connect after the WINNA server is configured.')),
+      );
+      return;
+    }
+    var authenticated = false;
+    try {
+      authenticated = await _authService.hasSession();
+    } catch (_) {
+      authenticated = false;
+    }
+    if (!mounted) return;
+    if (!authenticated) {
+      final result = await Navigator.of(context).push<bool>(
+        MaterialPageRoute<bool>(builder: (_) => const WinnaAuthScreen()),
+      );
+      authenticated = result == true;
+    }
+    if (!mounted || !authenticated) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => const WinnaNotificationsScreen(),
+    ));
+  }
+
   Future<void> _openInbox() async {
     var authenticated = false;
     if (WinnaApiConfig.isConfigured) {
@@ -218,6 +245,12 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
       appBar: AppBar(
         title: Text(titles[_selectedIndex], style: const TextStyle(fontWeight: FontWeight.bold)),
         actions: [
+          IconButton(
+            key: const ValueKey('open_notifications'),
+            tooltip: 'Notifications',
+            onPressed: _openNotifications,
+            icon: const Icon(Icons.notifications_none),
+          ),
           if (_selectedIndex == 0)
             IconButton(
               key: const ValueKey('open_inbox'),
