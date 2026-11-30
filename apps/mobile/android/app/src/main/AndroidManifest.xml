@@ -4,10 +4,11 @@
         android:label="WINNA"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
-        <!-- Ads are disabled in this build; remove automatic SDK startup. -->
-        <provider
-            android:name="com.google.android.gms.ads.MobileAdsInitProvider"
-            tools:node="remove" />
+        <!-- Google-provided test AdMob App ID for development only.
+             Replace with WINNA's real AdMob App ID before production release. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-3940256099942544~3347511713" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
