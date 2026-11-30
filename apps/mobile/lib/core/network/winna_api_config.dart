@@ -7,11 +7,17 @@ class WinnaApiConfig {
 
   static bool get isConfigured => baseUrl.trim().isNotEmpty;
 
-  static Uri publicFeedUri({String? type, String? cursor, int limit = 20}) {
-    if (!isConfigured) {
+  static Uri publicFeedUri({
+    String? type,
+    String? cursor,
+    int limit = 20,
+    String? overrideBaseUrl,
+  }) {
+    final selectedBase = (overrideBaseUrl ?? baseUrl).trim();
+    if (selectedBase.isEmpty) {
       throw StateError('WINNA_API_BASE_URL has not been configured.');
     }
-    final normalizedBase = baseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
+    final normalizedBase = selectedBase.replaceFirst(RegExp(r'/+$'), '');
     final query = <String, String>{'limit': '$limit'};
     if (type != null && type.isNotEmpty) query['type'] = type;
     if (cursor != null && cursor.isNotEmpty) query['cursor'] = cursor;
