@@ -8,7 +8,6 @@ import 'package:nova_mobile/features/auth/data/winna_auth_service.dart';
 import 'package:nova_mobile/features/auth/presentation/winna_auth_screen.dart';
 import 'package:nova_mobile/l10n/app_localizations.dart';
 
-const _navy = Color(0xFFFFFFFF);
 const _panel = Color(0xFFF3F6FA);
 const _blue = Color(0xFF20BFFF);
 
