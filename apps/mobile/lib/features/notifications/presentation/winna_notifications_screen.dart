@@ -5,7 +5,8 @@ const _blue = Color(0xFF20BFFF);
 const _panel = Color(0xFFF3F6FA);
 
 class WinnaNotificationsScreen extends StatefulWidget {
-  const WinnaNotificationsScreen({super.key});
+  const WinnaNotificationsScreen({super.key, this.onOpenContent});
+  final ValueChanged<String>? onOpenContent;
   @override
   State<WinnaNotificationsScreen> createState() => _WinnaNotificationsScreenState();
 }
@@ -49,8 +50,15 @@ class _WinnaNotificationsScreenState extends State<WinnaNotificationsScreen> {
       catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()))); }
     }
     if (!mounted) return;
-    if (n.resourceId != null) ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Opening the related post or profile will be connected with its destination screen.')));
+    if (n.resourceType == 'CONTENT' && n.resourceId != null && widget.onOpenContent != null) {
+      widget.onOpenContent!(n.resourceId!);
+    } else if (n.resourceType == 'follow_request') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Follow-request and profile destination will be connected with the Profile screen.')));
+    } else if (n.resourceType == 'COMMENT') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Comment destination will open when the comments screen is connected.')));
+    }
   }
   @override
   Widget build(BuildContext context) {
