@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:nova_mobile/core/network/winna_api_config.dart';
 import 'package:nova_mobile/features/feed/data/public_feed_service.dart';
@@ -204,12 +205,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
       _HomeTab(onOpenInbox: _openInbox),
       const _DiscoverTab(),
       const _WatchTab(),
-      _SectionTab(
-        title: l10n.listen,
-        subtitle: 'Audio, podcasts and music in one place.',
-        icon: Icons.headphones_outlined,
-        details: const ['Featured audio', 'Podcasts', 'Recently played'],
-      ),
+      _ListenTab(isVisible: _selectedIndex == 3),
       _SectionTab(
         title: l10n.profile,
         subtitle: 'Your account, activity and personal settings.',
@@ -669,6 +665,235 @@ class _DiscoverTabState extends State<_DiscoverTab> {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _ListenTab extends StatefulWidget {
+  const _ListenTab({required this.isVisible});
+
+  final bool isVisible;
+
+  @override
+  State<_ListenTab> createState() => _ListenTabState();
+}
+
+class _ListenTabState extends State<_ListenTab> {
+  late final PublicFeedService _service;
+  late final AudioPlayer _player;
+  Future<PublicFeedPage>? _future;
+  StreamSubscription<PlayerState>? _stateSubscription;
+  StreamSubscription<Duration>? _positionSubscription;
+  StreamSubscription<Duration?>? _durationSubscription;
+  String? _activeItemId;
+  PlayerState _playerState = PlayerState.stopped;
+  Duration _position = Duration.zero;
+  Duration _duration = Duration.zero;
+  String? _playbackError;
+
+  @override
+  void initState() {
+    super.initState();
+    _service = PublicFeedService();
+    _player = AudioPlayer();
+    _player.setReleaseMode(ReleaseMode.stop);
+    _stateSubscription = _player.onPlayerStateChanged.listen((state) {
+      if (mounted) setState(() => _playerState = state);
+    });
+    _positionSubscription = _player.onPositionChanged.listen((position) {
+      if (mounted) setState(() => _position = position);
+    });
+    _durationSubscription = _player.onDurationChanged.listen((duration) {
+      if (mounted) setState(() => _duration = duration);
+    });
+    if (WinnaApiConfig.isConfigured) _load();
+  }
+
+  void _load() {
+    setState(() => _future = _service.fetchPage(type: 'AUDIO', limit: 30));
+  }
+
+  Future<void> _toggleTrack(PublicContentItem item) async {
+    if (!widget.isVisible) return;
+    final url = item.mediaUrl;
+    if (url == null || url.isEmpty) {
+      setState(() => _playbackError = 'This audio has no playable media URL.');
+      return;
+    }
+    try {
+      setState(() => _playbackError = null);
+      if (_activeItemId == item.id && _playerState == PlayerState.playing) {
+        await _player.pause();
+        return;
+      }
+      if (_activeItemId == item.id && _playerState == PlayerState.paused) {
+        await _player.resume();
+        return;
+      }
+      setState(() {
+        _activeItemId = item.id;
+        _position = Duration.zero;
+        _duration = Duration.zero;
+      });
+      await _player.stop();
+      await _player.play(UrlSource(url));
+    } catch (_) {
+      if (mounted) {
+        setState(() => _playbackError = 'Audio could not be played. Check the media link and connection.');
+      }
+    }
+  }
+
+  Future<void> _seek(double value) async {
+    final total = _duration.inMilliseconds;
+    if (total <= 0) return;
+    await _player.seek(Duration(milliseconds: (total * value).round()));
+  }
+
+  String _formatDuration(Duration duration) {
+    final minutes = duration.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = duration.inSeconds.remainder(60).toString().padLeft(2, '0');
+    final hours = duration.inHours;
+    return hours > 0 ? '$hours:$minutes:$seconds' : '$minutes:$seconds';
+  }
+
+  @override
+  void didUpdateWidget(covariant _ListenTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isVisible && !widget.isVisible) {
+      unawaited(_player.pause());
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_stateSubscription?.cancel());
+    unawaited(_positionSubscription?.cancel());
+    unawaited(_durationSubscription?.cancel());
+    unawaited(_player.dispose());
+    _service.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!WinnaApiConfig.isConfigured) {
+      return const _WatchMessage(
+        icon: Icons.cloud_off_outlined,
+        title: 'Listen is ready to connect',
+        message: 'Public audio and podcasts will appear here after the WINNA server and media storage are deployed and configured.',
+      );
+    }
+    if (_future == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return FutureBuilder<PublicFeedPage>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return _WatchMessage(
+            icon: Icons.wifi_off_outlined,
+            title: 'Could not load audio',
+            message: 'Check your internet connection and try again.',
+            action: TextButton.icon(
+              onPressed: _load,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Try again'),
+            ),
+          );
+        }
+        final items = snapshot.data?.items ?? const <PublicContentItem>[];
+        if (items.isEmpty) {
+          return const _WatchMessage(
+            icon: Icons.headphones_outlined,
+            title: 'No public audio yet',
+            message: 'Public music and podcast episodes will appear here when creators publish them.',
+          );
+        }
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          children: [
+            Text('Listen on WINNA',
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            const Text('Music, podcasts and audio stories',
+              style: TextStyle(color: Colors.black54)),
+            if (_playbackError != null) ...[
+              const SizedBox(height: 12),
+              Text(_playbackError!, style: const TextStyle(color: Colors.red)),
+            ],
+            const SizedBox(height: 16),
+            ...items.map((item) {
+              final isActive = _activeItemId == item.id;
+              final isPlaying = isActive && _playerState == PlayerState.playing;
+              final title = item.title?.trim().isNotEmpty == true
+                  ? item.title!.trim()
+                  : 'Untitled audio';
+              final author = item.authorName?.trim().isNotEmpty == true
+                  ? item.authorName!.trim()
+                  : 'WINNA creator';
+              final max = isActive && _duration.inMilliseconds > 0
+                  ? _duration.inMilliseconds.toDouble()
+                  : 1.0;
+              final value = isActive
+                  ? _position.inMilliseconds.clamp(0, max.toInt()).toDouble()
+                  : 0.0;
+              return Card(
+                color: _panel,
+                margin: const EdgeInsets.only(bottom: 12),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    children: [
+                      Row(children: [
+                        Container(
+                          width: 52,
+                          height: 52,
+                          decoration: BoxDecoration(
+                            color: _blue.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(Icons.music_note, color: _blue, size: 28),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.bold)),
+                            const SizedBox(height: 4),
+                            Text(author, style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                          ],
+                        )),
+                        IconButton(
+                          tooltip: isPlaying ? 'Pause audio' : 'Play audio',
+                          onPressed: () => _toggleTrack(item),
+                          icon: Icon(isPlaying ? Icons.pause_circle_filled : Icons.play_circle_fill,
+                            color: _blue, size: 38),
+                        ),
+                      ]),
+                      if (isActive) ...[
+                        Slider(
+                          value: value,
+                          max: max,
+                          onChanged: _duration.inMilliseconds > 0 ? _seek : null,
+                        ),
+                        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                          Text(_formatDuration(_position), style: const TextStyle(color: Colors.black54, fontSize: 11)),
+                          Text(_formatDuration(_duration), style: const TextStyle(color: Colors.black54, fontSize: 11)),
+                        ]),
+                      ],
+                    ],
+                  ),
+                ),
+              );
+            }),
+          ],
+        );
+      },
     );
   }
 }
