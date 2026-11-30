@@ -63,4 +63,22 @@ void main() {
     expect(find.text('Username must be 30 characters or fewer.'), findsOneWidget);
   });
 
+  testWidgets('Discover shows search and public content filters', (tester) async {
+    await tester.pumpWidget(const NovaApp());
+    await tester.pump(const Duration(milliseconds: 2600));
+    await tester.pump();
+
+    await tester.tap(find.text('Discover').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Discover'), findsWidgets);
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text('All'), findsOneWidget);
+    expect(find.text('Posts'), findsOneWidget);
+    expect(find.text('Articles'), findsOneWidget);
+    expect(find.text('Videos'), findsOneWidget);
+    expect(find.text('Audio'), findsOneWidget);
+    expect(find.text('Discover will connect to public WINNA content'), findsOneWidget);
+  });
+
 }
