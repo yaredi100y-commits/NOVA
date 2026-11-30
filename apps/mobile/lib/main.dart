@@ -684,7 +684,7 @@ class _ListenTabState extends State<_ListenTab> {
   Future<PublicFeedPage>? _future;
   StreamSubscription<PlayerState>? _stateSubscription;
   StreamSubscription<Duration>? _positionSubscription;
-  StreamSubscription<Duration?>? _durationSubscription;
+  StreamSubscription<Duration>? _durationSubscription;
   String? _activeItemId;
   PlayerState _playerState = PlayerState.stopped;
   Duration _position = Duration.zero;
@@ -696,7 +696,7 @@ class _ListenTabState extends State<_ListenTab> {
     super.initState();
     _service = PublicFeedService();
     _player = AudioPlayer();
-    _player.setReleaseMode(ReleaseMode.stop);
+    unawaited(_player.setReleaseMode(ReleaseMode.stop));
     _stateSubscription = _player.onPlayerStateChanged.listen((state) {
       if (mounted) setState(() => _playerState = state);
     });
