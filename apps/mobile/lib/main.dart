@@ -9,6 +9,7 @@ import 'package:nova_mobile/features/feed/data/public_feed_service.dart';
 import 'package:nova_mobile/features/auth/data/winna_auth_service.dart';
 import 'package:nova_mobile/features/auth/presentation/winna_auth_screen.dart';
 import 'package:nova_mobile/features/notifications/presentation/winna_notifications_screen.dart';
+import 'package:nova_mobile/features/content/presentation/winna_content_detail_screen.dart';
 import 'package:nova_mobile/features/notifications/data/winna_notifications_service.dart';
 import 'package:nova_mobile/l10n/app_localizations.dart';
 
@@ -219,7 +220,13 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     }
     if (!mounted || !authenticated) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => const WinnaNotificationsScreen(),
+      builder: (_) => WinnaNotificationsScreen(
+        onOpenContent: (contentId) {
+          Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => WinnaContentDetailScreen(contentId: contentId),
+          ));
+        },
+      ),
     ));
     await _refreshUnreadNotificationCount();
   }
