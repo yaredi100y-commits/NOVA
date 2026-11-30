@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:nova_mobile/core/network/winna_api_config.dart';
 import 'package:nova_mobile/features/feed/data/public_feed_service.dart';
+import 'package:nova_mobile/features/auth/data/winna_auth_service.dart';
+import 'package:nova_mobile/features/auth/presentation/winna_auth_screen.dart';
 import 'package:nova_mobile/l10n/app_localizations.dart';
 
 const _navy = Color(0xFF0B1020);
@@ -135,6 +137,19 @@ class _WinnaHomeScreen extends StatefulWidget {
 
 class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
   int _selectedIndex = 0;
+  final WinnaAuthService _authService = WinnaAuthService();
+
+  @override
+  void dispose() {
+    _authService.close();
+    super.dispose();
+  }
+
+  Future<void> _openAccount() async {
+    await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(
+      builder: (_) => const WinnaAuthScreen(),
+    ));
+  }
 
   static const _languageNames = <String, String>{
     'en': 'English',
@@ -144,8 +159,17 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     'es': 'Español',
   };
 
-  void _openInbox() {
-    Navigator.of(context).push(MaterialPageRoute<void>(
+  Future<void> _openInbox() async {
+    var authenticated = await _authService.hasSession();
+    if (!mounted) return;
+    if (!authenticated) {
+      final result = await Navigator.of(context).push<bool>(
+        MaterialPageRoute<bool>(builder: (_) => const WinnaAuthScreen()),
+      );
+      authenticated = result == true;
+    }
+    if (!mounted || !authenticated) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => const _InboxScreen(),
     ));
   }
@@ -199,6 +223,12 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
               onPressed: _openInbox,
               icon: const Icon(Icons.chat_bubble_outline),
             ),
+          IconButton(
+            key: const ValueKey('open_account'),
+            tooltip: 'Sign in or create account',
+            onPressed: _openAccount,
+            icon: const Icon(Icons.account_circle_outlined),
+          ),
           PopupMenuButton<Locale>(
             tooltip: l10n.language,
             initialValue: widget.locale,
