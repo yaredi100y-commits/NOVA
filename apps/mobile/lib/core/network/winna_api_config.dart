@@ -1,0 +1,21 @@
+/// Compile-time configuration for the WINNA API.
+/// Set with --dart-define=WINNA_API_BASE_URL=https://api.example.com
+class WinnaApiConfig {
+  WinnaApiConfig._();
+
+  static const String baseUrl = String.fromEnvironment('WINNA_API_BASE_URL');
+
+  static bool get isConfigured => baseUrl.trim().isNotEmpty;
+
+  static Uri publicFeedUri({String? type, String? cursor, int limit = 20}) {
+    if (!isConfigured) {
+      throw StateError('WINNA_API_BASE_URL has not been configured.');
+    }
+    final normalizedBase = baseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
+    final query = <String, String>{'limit': '$limit'};
+    if (type != null && type.isNotEmpty) query['type'] = type;
+    if (cursor != null && cursor.isNotEmpty) query['cursor'] = cursor;
+    return Uri.parse('$normalizedBase/api/v1/content/public/feed')
+        .replace(queryParameters: query);
+  }
+}

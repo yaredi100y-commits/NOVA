@@ -1,0 +1,72 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:nova_mobile/features/feed/data/public_feed_service.dart';
+
+void main() {
+  group('PublicFeedService', () {
+    test('parses public feed items and pagination cursor', () async {
+      Uri? requestedUri;
+      final client = MockClient((request) async {
+        requestedUri = request.url;
+        expect(request.headers['Accept'], 'application/json');
+        return http.Response(
+          jsonEncode({
+            'items': [
+              {
+                'id': 'content-1',
+                'type': 'POST',
+                'body': 'Public hello',
+                'author': {
+                  'profile': {'displayName': 'Amina', 'username': 'amina'}
+                },
+                'media': null,
+              }
+            ],
+            'nextCursor': 'next-content-id',
+          }),
+          200,
+        );
+      });
+      final service = PublicFeedService(client: client);
+      addTearDown(service.close);
+
+      final page = await service.fetchPage(limit: 10, type: 'POST');
+
+      expect(requestedUri!.path, '/api/v1/content/public/feed');
+      expect(requestedUri!.queryParameters['limit'], '10');
+      expect(requestedUri!.queryParameters['type'], 'POST');
+      expect(page.items, hasLength(1));
+      expect(page.items.single.body, 'Public hello');
+      expect(page.items.single.authorName, 'Amina');
+      expect(page.items.single.username, 'amina');
+      expect(page.nextCursor, 'next-content-id');
+    });
+
+    test('reports non-success server responses', () async {
+      final service = PublicFeedService(
+        client: MockClient((_) async => http.Response('Unavailable', 503)),
+      );
+      addTearDown(service.close);
+
+      await expectLater(
+        service.fetchPage(),
+        throwsA(isA<PublicFeedException>()),
+      );
+    });
+
+    test('rejects limits outside the API range', () async {
+      final service = PublicFeedService(
+        client: MockClient((_) async => http.Response('{}', 200)),
+      );
+      addTearDown(service.close);
+
+      await expectLater(
+        service.fetchPage(limit: 100),
+        throwsArgumentError,
+      );
+    });
+  });
+}
