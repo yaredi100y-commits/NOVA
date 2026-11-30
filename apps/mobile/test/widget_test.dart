@@ -6,10 +6,25 @@ import 'package:nova_mobile/services/google_mobile_ads_service.dart';
 import 'package:nova_mobile/widgets/nova_google_test_banner.dart';
 
 void main() {
-  testWidgets('WINNA mobile app displays its localized welcome screen', (
+  testWidgets('WINNA shows full-screen splash before the welcome screen', (
     tester,
   ) async {
     await tester.pumpWidget(const NovaApp());
+
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image == const AssetImage(
+              'assets/branding/winna_splash_screen.png',
+            ),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Welcome to WINNA'), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 2500));
+    await tester.pumpAndSettle();
 
     expect(find.text('WINNA'), findsOneWidget);
     expect(find.text('Welcome to WINNA'), findsOneWidget);
