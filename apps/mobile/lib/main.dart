@@ -156,6 +156,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
   int _selectedIndex = 0;
   int _unreadNotificationCount = 0;
   Timer? _notificationRefreshTimer;
+  StreamSubscription<RemoteMessage>? _foregroundPushSubscription;
   final WinnaAuthService _authService = WinnaAuthService();
   final WinnaNotificationsService _notificationsService = WinnaNotificationsService();
 
@@ -164,7 +165,16 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     super.initState();
     _refreshUnreadNotificationCount();
     _registerPushIfReady();
-    WinnaPushService.onMessageOpenedApp.listen(_handlePushOpened);
+    if (WinnaPushService.isReady) {
+      WinnaPushService.onMessageOpenedApp.listen(_handlePushOpened);
+      _foregroundPushSubscription = WinnaPushService.onForegroundMessage.listen((message) {
+        _refreshUnreadNotificationCount();
+        if (!mounted) return;
+        final title = message.notification?.title ?? 'New WINNA notification';
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(title)));
+      });
+      _handleInitialPush();
+    }
     _notificationRefreshTimer = Timer.periodic(
       const Duration(seconds: 45),
       (_) => _refreshUnreadNotificationCount(),
@@ -180,16 +190,32 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     }
   }
 
-  void _handlePushOpened(RemoteMessage message) {
+  Future<void> _handleInitialPush() async {
+    try {
+      final message = await FirebaseMessaging.instance.getInitialMessage();
+      if (message != null) _handlePushOpened(message);
+    } catch (_) {
+      // A missing or expired Firebase session must not interrupt app startup.
+    }
+  }
+
+  Future<void> _handlePushOpened(RemoteMessage message) async {
+    if (!mounted) return;
+    var authenticated = false;
+    try { authenticated = await _authService.hasSession(); } catch (_) {}
+    if (!mounted) return;
+    if (!authenticated) {
+      await _openNotifications();
+      return;
+    }
     final resourceType = message.data['resourceType']?.toString();
     final resourceId = message.data['resourceId']?.toString();
-    if (!mounted) return;
     if (resourceType == 'CONTENT' && resourceId != null && resourceId.isNotEmpty) {
       Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => WinnaContentDetailScreen(contentId: resourceId),
       ));
     } else {
-      _openNotifications();
+      await _openNotifications();
     }
   }
 
@@ -207,6 +233,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
   @override
   void dispose() {
     _notificationRefreshTimer?.cancel();
+    _foregroundPushSubscription?.cancel();
     _authService.close();
     _notificationsService.close();
     super.dispose();
