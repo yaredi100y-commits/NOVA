@@ -522,7 +522,7 @@ class _HomeFeatureCard extends StatelessWidget {
 }
 
 class _DiscoverTab extends StatefulWidget {
-  const _DiscoverTab({super.key});
+  const _DiscoverTab();
 
   @override
   State<_DiscoverTab> createState() => _DiscoverTabState();
