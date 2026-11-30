@@ -161,10 +161,12 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
 
   Future<void> _openInbox() async {
     var authenticated = false;
-    try {
-      authenticated = await _authService.hasSession();
-    } catch (_) {
-      authenticated = false;
+    if (WinnaApiConfig.isConfigured) {
+      try {
+        authenticated = await _authService.hasSession();
+      } catch (_) {
+        authenticated = false;
+      }
     }
     if (!mounted) return;
     if (!authenticated) {
