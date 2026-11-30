@@ -75,6 +75,18 @@ void main() {
     expect(find.text('Public videos will appear here after the WINNA server and media storage are deployed and configured.'), findsOneWidget);
   });
 
+  testWidgets('Listen explains server setup before audio is available', (tester) async {
+    await tester.pumpWidget(const NovaApp());
+    await tester.pump(const Duration(milliseconds: 2600));
+    await tester.pump();
+
+    await tester.tap(find.text('Listen').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Listen is ready to connect'), findsOneWidget);
+    expect(find.text('Public audio and podcasts will appear here after the WINNA server and media storage are deployed and configured.'), findsOneWidget);
+  });
+
   testWidgets('Discover shows search and public content filters', (tester) async {
     await tester.pumpWidget(const NovaApp());
     await tester.pump(const Duration(milliseconds: 2600));
