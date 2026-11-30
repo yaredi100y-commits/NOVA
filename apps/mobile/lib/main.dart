@@ -680,7 +680,7 @@ class _ListenTab extends StatefulWidget {
 
 class _ListenTabState extends State<_ListenTab> {
   late final PublicFeedService _service;
-  late final AudioPlayer _player;
+  AudioPlayer? _player;
   Future<PublicFeedPage>? _future;
   StreamSubscription<PlayerState>? _stateSubscription;
   StreamSubscription<Duration>? _positionSubscription;
@@ -695,18 +695,21 @@ class _ListenTabState extends State<_ListenTab> {
   void initState() {
     super.initState();
     _service = PublicFeedService();
-    _player = AudioPlayer();
-    unawaited(_player.setReleaseMode(ReleaseMode.stop));
-    _stateSubscription = _player.onPlayerStateChanged.listen((state) {
-      if (mounted) setState(() => _playerState = state);
-    });
-    _positionSubscription = _player.onPositionChanged.listen((position) {
-      if (mounted) setState(() => _position = position);
-    });
-    _durationSubscription = _player.onDurationChanged.listen((duration) {
-      if (mounted) setState(() => _duration = duration);
-    });
-    if (WinnaApiConfig.isConfigured) _load();
+    if (WinnaApiConfig.isConfigured) {
+      final player = AudioPlayer();
+      _player = player;
+      unawaited(player.setReleaseMode(ReleaseMode.stop));
+      _stateSubscription = player.onPlayerStateChanged.listen((state) {
+        if (mounted) setState(() => _playerState = state);
+      });
+      _positionSubscription = player.onPositionChanged.listen((position) {
+        if (mounted) setState(() => _position = position);
+      });
+      _durationSubscription = player.onDurationChanged.listen((duration) {
+        if (mounted) setState(() => _duration = duration);
+      });
+      _load();
+    }
   }
 
   void _load() {
@@ -714,7 +717,8 @@ class _ListenTabState extends State<_ListenTab> {
   }
 
   Future<void> _toggleTrack(PublicContentItem item) async {
-    if (!widget.isVisible) return;
+    final player = _player;
+    if (!widget.isVisible || player == null) return;
     final url = item.mediaUrl;
     if (url == null || url.isEmpty) {
       setState(() => _playbackError = 'This audio has no playable media URL.');
@@ -723,11 +727,11 @@ class _ListenTabState extends State<_ListenTab> {
     try {
       setState(() => _playbackError = null);
       if (_activeItemId == item.id && _playerState == PlayerState.playing) {
-        await _player.pause();
+        await player.pause();
         return;
       }
       if (_activeItemId == item.id && _playerState == PlayerState.paused) {
-        await _player.resume();
+        await player.resume();
         return;
       }
       setState(() {
@@ -735,8 +739,8 @@ class _ListenTabState extends State<_ListenTab> {
         _position = Duration.zero;
         _duration = Duration.zero;
       });
-      await _player.stop();
-      await _player.play(UrlSource(url));
+      await player.stop();
+      await player.play(UrlSource(url));
     } catch (_) {
       if (mounted) {
         setState(() => _playbackError = 'Audio could not be played. Check the media link and connection.');
@@ -747,7 +751,9 @@ class _ListenTabState extends State<_ListenTab> {
   Future<void> _seek(double value) async {
     final total = _duration.inMilliseconds;
     if (total <= 0) return;
-    await _player.seek(Duration(milliseconds: (total * value).round()));
+    final player = _player;
+    if (player == null) return;
+    await player.seek(Duration(milliseconds: (total * value).round()));
   }
 
   String _formatDuration(Duration duration) {
@@ -761,7 +767,8 @@ class _ListenTabState extends State<_ListenTab> {
   void didUpdateWidget(covariant _ListenTab oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.isVisible && !widget.isVisible) {
-      unawaited(_player.pause());
+      final player = _player;
+      if (player != null) unawaited(player.pause());
     }
   }
 
@@ -770,7 +777,8 @@ class _ListenTabState extends State<_ListenTab> {
     unawaited(_stateSubscription?.cancel());
     unawaited(_positionSubscription?.cancel());
     unawaited(_durationSubscription?.cancel());
-    unawaited(_player.dispose());
+    final player = _player;
+    if (player != null) unawaited(player.dispose());
     _service.close();
     super.dispose();
   }
