@@ -8,8 +8,8 @@ import 'package:nova_mobile/features/auth/data/winna_auth_service.dart';
 import 'package:nova_mobile/features/auth/presentation/winna_auth_screen.dart';
 import 'package:nova_mobile/l10n/app_localizations.dart';
 
-const _navy = Color(0xFF0B1020);
-const _panel = Color(0xFF151F35);
+const _navy = Color(0xFFFFFFFF);
+const _panel = Color(0xFFF3F6FA);
 const _blue = Color(0xFF20BFFF);
 
 void main() {
@@ -48,9 +48,9 @@ class _NovaAppState extends State<NovaApp> {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
-      systemNavigationBarColor: _navy,
-      statusBarIconBrightness: Brightness.light,
-      systemNavigationBarIconBrightness: Brightness.light,
+      systemNavigationBarColor: Colors.white,
+      statusBarIconBrightness: Brightness.dark,
+      systemNavigationBarIconBrightness: Brightness.dark,
     ));
     setState(() => _showHome = true);
   }
@@ -68,9 +68,9 @@ class _NovaAppState extends State<NovaApp> {
       GlobalCupertinoLocalizations.delegate,
     ],
     theme: ThemeData(
-      brightness: Brightness.dark,
-      scaffoldBackgroundColor: _navy,
-      colorScheme: ColorScheme.fromSeed(seedColor: _blue, brightness: Brightness.dark),
+      brightness: Brightness.light,
+      scaffoldBackgroundColor: Colors.white,
+      colorScheme: ColorScheme.fromSeed(seedColor: _blue, brightness: Brightness.light),
       useMaterial3: true,
     ),
     home: _showHome
@@ -331,7 +331,7 @@ class _HomeTabState extends State<_HomeTab> {
                   Text('Public feed is ready to connect', style: TextStyle(fontWeight: FontWeight.bold)),
                   SizedBox(height: 5),
                   Text('Guest browsing is supported. Public posts will load here after the WINNA server is deployed and its address is configured.',
-                    style: TextStyle(color: Colors.white70)),
+                    style: TextStyle(color: Colors.black54)),
                 ],
               )),
             ],
@@ -355,7 +355,7 @@ class _HomeTabState extends State<_HomeTab> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Could not load public posts', style: TextStyle(fontWeight: FontWeight.bold)),
               const SizedBox(height: 6),
-              const Text('Check your connection and try again.', style: TextStyle(color: Colors.white70)),
+              const Text('Check your connection and try again.', style: TextStyle(color: Colors.black54)),
               Align(alignment: Alignment.centerRight, child: TextButton.icon(
                 onPressed: _reloadFeed,
                 icon: const Icon(Icons.refresh),
@@ -368,7 +368,7 @@ class _HomeTabState extends State<_HomeTab> {
         if (items.isEmpty) {
           return const Card(color: _panel, child: Padding(
             padding: EdgeInsets.all(18),
-            child: Text('No public posts yet. Check back later.', style: TextStyle(color: Colors.white70)),
+            child: Text('No public posts yet. Check back later.', style: TextStyle(color: Colors.black54)),
           ));
         }
         return Column(children: items.map((item) => _PublicPostCard(item: item)).toList());
@@ -391,7 +391,7 @@ class _HomeTabState extends State<_HomeTab> {
               style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             Text('Your world. Your interests. All in one place.',
-              style: theme.textTheme.bodyLarge?.copyWith(color: Colors.white70)),
+              style: theme.textTheme.bodyLarge?.copyWith(color: Colors.black54)),
             const SizedBox(height: 28),
             Text('Explore WINNA',
               style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
@@ -455,7 +455,7 @@ class _PublicPostCard extends StatelessWidget {
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(author, style: const TextStyle(fontWeight: FontWeight.bold)),
               if (username != null && username.isNotEmpty)
-                Text('@$username', style: const TextStyle(color: Colors.white60, fontSize: 12)),
+                Text('@$username', style: const TextStyle(color: Colors.black54, fontSize: 12)),
             ])),
             Text(item.type, style: const TextStyle(color: _blue, fontSize: 11, fontWeight: FontWeight.bold)),
           ]),
@@ -472,7 +472,7 @@ class _PublicPostCard extends StatelessWidget {
             const Row(children: [
               Icon(Icons.attach_file, color: _blue, size: 16),
               SizedBox(width: 5),
-              Text('Media attached', style: TextStyle(color: Colors.white60, fontSize: 12)),
+              Text('Media attached', style: TextStyle(color: Colors.black54, fontSize: 12)),
             ]),
           ],
         ]),
@@ -510,7 +510,7 @@ class _HomeFeatureCard extends StatelessWidget {
             const SizedBox(height: 12),
             Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 4),
-            Text(subtitle, style: const TextStyle(color: Colors.white60, fontSize: 12)),
+            Text(subtitle, style: const TextStyle(color: Colors.black54, fontSize: 12)),
           ],
         ),
       ),
@@ -549,7 +549,7 @@ class _SectionTab extends StatelessWidget {
               const SizedBox(height: 16),
               Text(title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
-              Text(subtitle, style: const TextStyle(color: Colors.white70)),
+              Text(subtitle, style: const TextStyle(color: Colors.black54)),
             ],
           ),
         ),
@@ -561,13 +561,13 @@ class _SectionTab extends StatelessWidget {
           child: ListTile(
             leading: const Icon(Icons.circle_outlined, color: _blue),
             title: Text(item),
-            trailing: const Icon(Icons.chevron_right, color: Colors.white54),
+            trailing: const Icon(Icons.chevron_right, color: Colors.black45),
           ),
         )),
         const SizedBox(height: 12),
         const Text(
           'This section is being built. Its real features will be added and tested in the next development stages.',
-          style: TextStyle(color: Colors.white54),
+          style: TextStyle(color: Colors.black45),
         ),
       ],
     ),
@@ -594,12 +594,12 @@ class _InboxScreen extends StatelessWidget {
               const Text(
                 'Your messages and conversations will appear here.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white70),
+                style: TextStyle(color: Colors.black54),
               ),
               const SizedBox(height: 18),
               const Text('Messaging is coming in a later development stage.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white54)),
+                style: TextStyle(color: Colors.black45)),
             ],
           ),
         ),
