@@ -48,4 +48,19 @@ void main() {
     expect(find.text('Display name'), findsOneWidget);
     expect(find.text('Username'), findsOneWidget);
   });
+  testWidgets('registration form enforces API username length limit', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: WinnaAuthScreen()));
+    await tester.tap(find.text('New to WINNA? Create an account'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.widgetWithText(TextFormField, 'Display name'), 'Test User');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Username'), 'a' * 31);
+    await tester.enterText(find.widgetWithText(TextFormField, 'Email address'), 'test@example.com');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Password (at least 12 characters)'), 'ValidPassword123');
+    await tester.tap(find.text('Create account'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Username must be 30 characters or fewer.'), findsOneWidget);
+  });
+
 }
