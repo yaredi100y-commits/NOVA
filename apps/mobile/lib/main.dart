@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:video_player/video_player.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:nova_mobile/core/network/winna_api_config.dart';
 import 'package:nova_mobile/features/feed/data/public_feed_service.dart';
@@ -202,12 +203,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     final pages = <Widget>[
       _HomeTab(onOpenInbox: _openInbox),
       const _DiscoverTab(),
-      _SectionTab(
-        title: l10n.watch,
-        subtitle: 'Video stories and moments will live here.',
-        icon: Icons.play_circle_outline,
-        details: const ['Featured videos', 'Trending moments', 'Your watch history'],
-      ),
+      const _WatchTab(),
       _SectionTab(
         title: l10n.listen,
         subtitle: 'Audio, podcasts and music in one place.',
@@ -671,6 +667,258 @@ class _DiscoverTabState extends State<_DiscoverTab> {
                 return Column(children: items.map((item) => _PublicPostCard(item: item)).toList());
               },
             ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WatchTab extends StatefulWidget {
+  const _WatchTab();
+
+  @override
+  State<_WatchTab> createState() => _WatchTabState();
+}
+
+class _WatchTabState extends State<_WatchTab> {
+  late final PublicFeedService _service;
+  Future<PublicFeedPage>? _future;
+  final PageController _pageController = PageController();
+  int _activePage = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _service = PublicFeedService();
+    if (WinnaApiConfig.isConfigured) _load();
+  }
+
+  void _load() {
+    setState(() => _future = _service.fetchPage(type: 'VIDEO', limit: 20));
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    _service.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!WinnaApiConfig.isConfigured) {
+      return const _WatchMessage(
+        icon: Icons.cloud_off_outlined,
+        title: 'Watch is ready to connect',
+        message: 'Public videos will appear here after the WINNA server and media storage are deployed and configured.',
+      );
+    }
+    if (_future == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return FutureBuilder<PublicFeedPage>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return _WatchMessage(
+            icon: Icons.wifi_off_outlined,
+            title: 'Could not load videos',
+            message: 'Check your internet connection and try again.',
+            action: TextButton.icon(
+              onPressed: _load,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Try again'),
+            ),
+          );
+        }
+        final videos = (snapshot.data?.items ?? const <PublicContentItem>[])
+            .where((item) => item.mediaUrl?.isNotEmpty == true)
+            .toList(growable: false);
+        if (videos.isEmpty) {
+          return const _WatchMessage(
+            icon: Icons.video_library_outlined,
+            title: 'No public videos yet',
+            message: 'When creators publish public videos, they will appear here.',
+          );
+        }
+        return PageView.builder(
+          key: const ValueKey('watch_video_feed'),
+          controller: _pageController,
+          scrollDirection: Axis.vertical,
+          itemCount: videos.length,
+          onPageChanged: (index) => setState(() => _activePage = index),
+          itemBuilder: (context, index) => _WatchVideoPage(
+            key: ValueKey(videos[index].id),
+            item: videos[index],
+            isActive: index == _activePage,
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _WatchMessage extends StatelessWidget {
+  const _WatchMessage({
+    required this.icon,
+    required this.title,
+    required this.message,
+    this.action,
+  });
+
+  final IconData icon;
+  final String title;
+  final String message;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: _blue, size: 48),
+          const SizedBox(height: 16),
+          Text(title, textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          Text(message, textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.black54)),
+          if (action != null) ...[const SizedBox(height: 12), action!],
+        ],
+      ),
+    ),
+  );
+}
+
+class _WatchVideoPage extends StatefulWidget {
+  const _WatchVideoPage({super.key, required this.item, required this.isActive});
+
+  final PublicContentItem item;
+  final bool isActive;
+
+  @override
+  State<_WatchVideoPage> createState() => _WatchVideoPageState();
+}
+
+class _WatchVideoPageState extends State<_WatchVideoPage> {
+  VideoPlayerController? _controller;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initialize();
+  }
+
+  Future<void> _initialize() async {
+    final url = widget.item.mediaUrl;
+    if (url == null || url.isEmpty) {
+      if (mounted) setState(() => _failed = true);
+      return;
+    }
+    try {
+      final controller = VideoPlayerController.networkUrl(Uri.parse(url));
+      _controller = controller;
+      await controller.initialize();
+      await controller.setLooping(true);
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      setState(() {});
+      if (widget.isActive) await controller.play();
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _WatchVideoPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+    if (widget.isActive) {
+      controller.play();
+    } else {
+      controller.pause();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    final author = widget.item.authorName?.trim().isNotEmpty == true
+        ? widget.item.authorName!
+        : 'WINNA creator';
+    final title = widget.item.title?.trim();
+    final body = widget.item.body?.trim();
+    return Container(
+      color: Colors.black,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (controller != null && controller.value.isInitialized)
+            GestureDetector(
+              onTap: () {
+                if (controller.value.isPlaying) {
+                  controller.pause();
+                } else if (widget.isActive) {
+                  controller.play();
+                }
+                setState(() {});
+              },
+              child: Center(
+                child: AspectRatio(
+                  aspectRatio: controller.value.aspectRatio,
+                  child: VideoPlayer(controller),
+                ),
+              ),
+            )
+          else
+            Center(
+              child: _failed
+                  ? const Column(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.broken_image_outlined, color: Colors.white70, size: 44),
+                      SizedBox(height: 10),
+                      Text('This video could not be played.', style: TextStyle(color: Colors.white)),
+                    ])
+                  : const CircularProgressIndicator(color: _blue),
+            ),
+          Positioned(
+            left: 18,
+            right: 18,
+            bottom: 22,
+            child: IgnorePointer(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(author, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+                  if (title != null && title.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                  ],
+                  if (body != null && body.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(body, maxLines: 3, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white)),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          if (controller != null && controller.value.isInitialized && !controller.value.isPlaying)
+            const Center(child: Icon(Icons.play_arrow, color: Colors.white, size: 64)),
         ],
       ),
     );
