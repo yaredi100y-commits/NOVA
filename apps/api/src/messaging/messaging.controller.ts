@@ -1,0 +1,53 @@
+import {
+  Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Req, UseGuards,
+} from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { MessagingService } from './messaging.service';
+import { SendMessageDto } from './dto/send-message.dto';
+import { StartConversationDto } from './dto/start-conversation.dto';
+
+type AuthenticatedRequest = { user: { sub: string } };
+
+@Controller('messages')
+@UseGuards(JwtAuthGuard)
+export class MessagingController {
+  constructor(private readonly messaging: MessagingService) {}
+
+  @Get('conversations')
+  listConversations(@Req() req: AuthenticatedRequest) {
+    return this.messaging.listConversations(req.user.sub);
+  }
+
+  @Post('conversations')
+  startConversation(
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: StartConversationDto,
+  ) {
+    return this.messaging.startConversation(req.user.sub, dto.username);
+  }
+
+  @Get('conversations/:conversationId')
+  listMessages(
+    @Req() req: AuthenticatedRequest,
+    @Param('conversationId', ParseUUIDPipe) conversationId: string,
+  ) {
+    return this.messaging.listMessages(req.user.sub, conversationId);
+  }
+
+  @Post('conversations/:conversationId')
+  sendMessage(
+    @Req() req: AuthenticatedRequest,
+    @Param('conversationId', ParseUUIDPipe) conversationId: string,
+    @Body() dto: SendMessageDto,
+  ) {
+    return this.messaging.sendMessage(req.user.sub, conversationId, dto.body);
+  }
+
+  @Patch('conversations/:conversationId/read')
+  markRead(
+    @Req() req: AuthenticatedRequest,
+    @Param('conversationId', ParseUUIDPipe) conversationId: string,
+  ) {
+    return this.messaging.markRead(req.user.sub, conversationId);
+  }
+}
