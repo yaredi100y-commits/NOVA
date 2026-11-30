@@ -163,6 +163,218 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                         if (error != null) return error;
                         if (v!.trim().length > 30) return 'Username must be 30 characters or fewer.';
                         return RegExp(r'^[a-zA-Z0-9_]+
+                      const SizedBox(height: 12),
+                    ],
+                    _field(_email, 'Email address', keyboard: TextInputType.emailAddress,
+                      validator: (v) {
+                        if (v == null || v.trim().isEmpty) return 'Enter your email address.';
+                        if (v.trim().length > 320) return 'Email address is too long.';
+                        return RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(v.trim())
+                          ? null : 'Enter a valid email address.';
+                      }),
+                    if (!isVerify) ...[
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _password,
+                        obscureText: _hidePassword,
+                        validator: (v) {
+                          final error = _required(v, 'a password', min: 12);
+                          if (error != null) return error;
+                          return v!.length <= 128 ? null : 'Password must be 128 characters or fewer.';
+                        },
+                        decoration: InputDecoration(
+                          labelText: 'Password (at least 12 characters)',
+                          filled: true,
+                          fillColor: _authPanel,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                          suffixIcon: IconButton(
+                            onPressed: () => setState(() => _hidePassword = !_hidePassword),
+                            icon: Icon(_hidePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (isVerify) ...[
+                      const SizedBox(height: 12),
+                      _field(_code, 'Six-digit code', keyboard: TextInputType.number,
+                        validator: (v) => RegExp(r'^\d{6}$').hasMatch(v?.trim() ?? '')
+                          ? null : 'Enter the six-digit code.'),
+                    ],
+                    if (_error != null) ...[
+                      const SizedBox(height: 14),
+                      Text(_error!, style: const TextStyle(color: Colors.redAccent)),
+                    ],
+                    if (_notice != null) ...[
+                      const SizedBox(height: 14),
+                      Text(_notice!, style: const TextStyle(color: _authBlue)),
+                    ],
+                    const SizedBox(height: 20),
+                    FilledButton(
+                      onPressed: _busy ? null : (isVerify ? _verify : isRegister ? _register : _login),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: _authBlue,
+                        foregroundColor: const Color(0xFF07111F),
+                        padding: const EdgeInsets.symmetric(vertical: 15),
+                      ),
+                      child: _busy
+                        ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                        : Text(isVerify ? 'Verify email' : isRegister ? 'Create account' : 'Log in'),
+                    ),
+                    const SizedBox(height: 12),
+                    if (!isVerify)
+                      TextButton(
+                        onPressed: _busy ? null : () => setState(() {
+                          _mode = isRegister ? _AuthMode.login : _AuthMode.register;
+                          _error = null;
+                          _notice = null;
+                        }),
+                        child: Text(isRegister
+                          ? 'Already have an account? Log in'
+                          : 'New to WINNA? Create an account'),
+                      ),
+                    if (isVerify)
+                      TextButton(
+                        onPressed: _busy ? null : _resendCode,
+                        child: const Text('Resend verification code'),
+                      ),
+                    const SizedBox(height: 8),
+                    OutlinedButton(
+                      onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+                      child: const Text('Continue exploring as guest'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _field(
+    TextEditingController controller,
+    String label, {
+    TextInputType? keyboard,
+    String? Function(String?)? validator,
+  }) => TextFormField(
+    controller: controller,
+    keyboardType: keyboard,
+    validator: validator,
+    decoration: InputDecoration(
+      labelText: label,
+      filled: true,
+      fillColor: _authPanel,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+    ),
+  );
+}
+).hasMatch(v.trim())
+                          ? null : 'Use letters, numbers and underscores only.';
+                      }),
+                      const SizedBox(height: 12),
+                    ],
+                    _field(_email, 'Email address', keyboard: TextInputType.emailAddress,
+                      validator: (v) {
+                        if (v == null || v.trim().isEmpty) return 'Enter your email address.';
+                        return RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(v.trim())
+                          ? null : 'Enter a valid email address.';
+                      }),
+                    if (!isVerify) ...[
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _password,
+                        obscureText: _hidePassword,
+                        validator: (v) => _required(v, 'a password', min: 12),
+                        decoration: InputDecoration(
+                          labelText: 'Password (at least 12 characters)',
+                          filled: true,
+                          fillColor: _authPanel,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                          suffixIcon: IconButton(
+                            onPressed: () => setState(() => _hidePassword = !_hidePassword),
+                            icon: Icon(_hidePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (isVerify) ...[
+                      const SizedBox(height: 12),
+                      _field(_code, 'Six-digit code', keyboard: TextInputType.number,
+                        validator: (v) => RegExp(r'^\d{6}$').hasMatch(v?.trim() ?? '')
+                          ? null : 'Enter the six-digit code.'),
+                    ],
+                    if (_error != null) ...[
+                      const SizedBox(height: 14),
+                      Text(_error!, style: const TextStyle(color: Colors.redAccent)),
+                    ],
+                    if (_notice != null) ...[
+                      const SizedBox(height: 14),
+                      Text(_notice!, style: const TextStyle(color: _authBlue)),
+                    ],
+                    const SizedBox(height: 20),
+                    FilledButton(
+                      onPressed: _busy ? null : (isVerify ? _verify : isRegister ? _register : _login),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: _authBlue,
+                        foregroundColor: const Color(0xFF07111F),
+                        padding: const EdgeInsets.symmetric(vertical: 15),
+                      ),
+                      child: _busy
+                        ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                        : Text(isVerify ? 'Verify email' : isRegister ? 'Create account' : 'Log in'),
+                    ),
+                    const SizedBox(height: 12),
+                    if (!isVerify)
+                      TextButton(
+                        onPressed: _busy ? null : () => setState(() {
+                          _mode = isRegister ? _AuthMode.login : _AuthMode.register;
+                          _error = null;
+                          _notice = null;
+                        }),
+                        child: Text(isRegister
+                          ? 'Already have an account? Log in'
+                          : 'New to WINNA? Create an account'),
+                      ),
+                    if (isVerify)
+                      TextButton(
+                        onPressed: _busy ? null : _resendCode,
+                        child: const Text('Resend verification code'),
+                      ),
+                    const SizedBox(height: 8),
+                    OutlinedButton(
+                      onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+                      child: const Text('Continue exploring as guest'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _field(
+    TextEditingController controller,
+    String label, {
+    TextInputType? keyboard,
+    String? Function(String?)? validator,
+  }) => TextFormField(
+    controller: controller,
+    keyboardType: keyboard,
+    validator: validator,
+    decoration: InputDecoration(
+      labelText: label,
+      filled: true,
+      fillColor: _authPanel,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+    ),
+  );
+}
+).hasMatch(v.trim())
+                          ? null : 'Use letters, numbers and underscores only.';
                       }),
                       const SizedBox(height: 12),
                     ],
