@@ -1,0 +1,96 @@
+import 'package:flutter/material.dart';
+import '../data/winna_notifications_service.dart';
+
+const _blue = Color(0xFF20BFFF);
+const _panel = Color(0xFFF3F6FA);
+
+class WinnaNotificationsScreen extends StatefulWidget {
+  const WinnaNotificationsScreen({super.key});
+  @override
+  State<WinnaNotificationsScreen> createState() => _WinnaNotificationsScreenState();
+}
+class _WinnaNotificationsScreenState extends State<WinnaNotificationsScreen> {
+  final _service = WinnaNotificationsService();
+  late Future<List<WinnaNotification>> _future;
+  String _filter = 'All';
+  @override
+  void initState() { super.initState(); _future = _service.fetchNotifications(); }
+  @override
+  void dispose() { _service.close(); super.dispose(); }
+  Future<void> _reload() async { final f = _service.fetchNotifications(); setState(() => _future = f); await f; }
+  String _category(WinnaNotification n) {
+    if (n.type == 'SYSTEM') return 'System';
+    if (n.type.contains('MESSAGE')) return 'Messages';
+    if (n.type == 'FOLLOWED' || n.type.startsWith('FOLLOW_') || n.type.contains('COMMENT') || n.type == 'REPLY' || n.type.contains('REACTION')) return 'Social';
+    return 'Other';
+  }
+  IconData _icon(WinnaNotification n) {
+    if (n.type.startsWith('FOLLOW')) return Icons.person_add_alt_1_outlined;
+    if (n.type == 'COMMENT' || n.type == 'REPLY') return Icons.mode_comment_outlined;
+    if (n.type.contains('REACTION')) return Icons.favorite_border;
+    if (n.type == 'SYSTEM') return Icons.info_outline;
+    return Icons.notifications_none;
+  }
+  String _time(DateTime d) {
+    final age = DateTime.now().difference(d);
+    if (age.inMinutes < 1) return 'Just now';
+    if (age.inHours < 1) return '${age.inMinutes}m ago';
+    if (age.inDays < 1) return '${age.inHours}h ago';
+    if (age.inDays < 7) return '${age.inDays}d ago';
+    return '${d.day}/${d.month}/${d.year}';
+  }
+  Future<void> _markAll() async {
+    try { await _service.markAllRead(); await _reload(); }
+    catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()))); }
+  }
+  Future<void> _open(WinnaNotification n) async {
+    if (!n.isRead) {
+      try { await _service.markRead(n.id); await _reload(); }
+      catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()))); }
+    }
+    if (!mounted) return;
+    if (n.resourceId != null) ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Opening the related post or profile will be connected with its destination screen.')));
+  }
+  @override
+  Widget build(BuildContext context) {
+    const filters = ['All','Social','Messages','System'];
+    return Scaffold(
+      appBar: AppBar(title: const Text('Notifications', style: TextStyle(fontWeight: FontWeight.bold)),
+        actions: [TextButton(onPressed: _markAll, child: const Text('Mark all read'))]),
+      body: SafeArea(child: Column(children: [
+        SizedBox(height: 54, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal:16, vertical:8),
+          children: filters.map((f) => Padding(padding: const EdgeInsets.only(right:8), child: ChoiceChip(
+            label: Text(f), selected: _filter == f, selectedColor: _blue.withValues(alpha:.18),
+            onSelected: (_) => setState(() => _filter = f)))).toList())),
+        Expanded(child: FutureBuilder<List<WinnaNotification>>(future:_future, builder:(context,s) {
+          if (s.connectionState == ConnectionState.waiting) return const Center(child:CircularProgressIndicator());
+          if (s.hasError) return Center(child:Padding(padding:const EdgeInsets.all(28), child:Column(mainAxisSize:MainAxisSize.min, children:[
+            const Icon(Icons.notifications_off_outlined,size:48,color:_blue), const SizedBox(height:12),
+            const Text('Could not load notifications',style:TextStyle(fontWeight:FontWeight.bold)),
+            const SizedBox(height:8), const Text('Check your connection and sign-in session.',textAlign:TextAlign.center,style:TextStyle(color:Colors.black54)),
+            TextButton.icon(onPressed:_reload,icon:const Icon(Icons.refresh),label:const Text('Retry'))])));
+          final items=(s.data ?? const <WinnaNotification>[]).where((n)=>_filter=='All'||_category(n)==_filter).toList();
+          if(items.isEmpty) return RefreshIndicator(onRefresh:_reload,child:ListView(physics:const AlwaysScrollableScrollPhysics(),children:const[
+            SizedBox(height:110),Icon(Icons.notifications_none,size:54,color:_blue),
+            SizedBox(height:14),Center(child:Text('You are all caught up',style:TextStyle(fontWeight:FontWeight.bold))),
+            SizedBox(height:6),Center(child:Text('New activity will appear here.',style:TextStyle(color:Colors.black54)))]));
+          return RefreshIndicator(onRefresh:_reload,child:ListView.separated(padding:const EdgeInsets.fromLTRB(14,6,14,24),
+            physics:const AlwaysScrollableScrollPhysics(),itemCount:items.length,separatorBuilder:(_,__)=>const SizedBox(height:7),
+            itemBuilder:(context,i){final n=items[i];final actor=n.actorName?.trim();
+              return Material(color:n.isRead?Colors.white:_panel,borderRadius:BorderRadius.circular(14),child:InkWell(
+                borderRadius:BorderRadius.circular(14),onTap:()=>_open(n),child:Padding(padding:const EdgeInsets.all(13),
+                  child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                    CircleAvatar(backgroundColor:_blue.withValues(alpha:.14),child:Icon(_icon(n),color:_blue)),
+                    const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                      Text(n.title,style:const TextStyle(fontWeight:FontWeight.w700)),const SizedBox(height:4),
+                      Text(n.body),const SizedBox(height:5),
+                      Text([if(actor!=null&&actor.isNotEmpty)actor,_time(n.createdAt)].join(' · '),style:const TextStyle(color:Colors.black54,fontSize:11))])),
+                    if(!n.isRead) Container(width:9,height:9,margin:const EdgeInsets.only(top:5),decoration:const BoxDecoration(color:_blue,shape:BoxShape.circle))
+                  ]))));
+            }));
+        }))
+      ])),
+    );
+  }
+}
