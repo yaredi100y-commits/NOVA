@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nova_mobile/main.dart';
+import 'package:nova_mobile/features/auth/presentation/winna_auth_screen.dart';
 
 void main() {
   testWidgets('shows white Winna splash then main navigation and guest feed state', (tester) async {
@@ -21,7 +22,7 @@ void main() {
     expect(find.text('Public feed is ready to connect'), findsOneWidget);
   });
 
-  testWidgets('Inbox opens as a separate page without main bottom navigation', (tester) async {
+  testWidgets('Inbox asks guests to sign in and permits continuing as guest', (tester) async {
     await tester.pumpWidget(const NovaApp());
     await tester.pump(const Duration(milliseconds: 2600));
     await tester.pump();
@@ -29,7 +30,22 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('open_inbox')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Your Inbox'), findsOneWidget);
-    expect(find.byKey(const ValueKey('main_bottom_navigation')), findsNothing);
+    expect(find.byType(WinnaAuthScreen), findsOneWidget);
+    expect(find.text('Sign in to access your account and Inbox.'), findsOneWidget);
+    await tester.tap(find.text('Continue exploring as guest'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Explore WINNA'), findsOneWidget);
+    expect(find.byKey(const ValueKey('main_bottom_navigation')), findsOneWidget);
+  });
+
+  testWidgets('account screen provides login and registration choices', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: WinnaAuthScreen()));
+    expect(find.text('Welcome back'), findsOneWidget);
+    await tester.tap(find.text('New to WINNA? Create an account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Create your WINNA account'), findsOneWidget);
+    expect(find.text('Display name'), findsOneWidget);
+    expect(find.text('Username'), findsOneWidget);
   });
 }
