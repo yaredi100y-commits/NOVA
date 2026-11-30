@@ -37,6 +37,24 @@ jobs:
         run: dart run flutter_launcher_icons
       - name: Generate native splash screens
         run: dart run flutter_native_splash:create
+      - name: Hide Android 12 native splash icon
+        run: |
+          mkdir -p android/app/src/main/res/drawable
+          cat > android/app/src/main/res/drawable/winna_splash_transparent.xml <<'EOF'
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+              <size android:width="1dp" android:height="1dp" />
+              <solid android:color="@android:color/transparent" />
+          </shape>
+          EOF
+          for styles in android/app/src/main/res/values-v31/styles.xml android/app/src/main/res/values-night-v31/styles.xml; do
+            if [ -f "$styles" ]; then
+              sed -i 's#<item name="android:windowSplashScreenAnimatedIcon">.*</item>#<item name="android:windowSplashScreenAnimatedIcon">@drawable/winna_splash_transparent</item>#' "$styles"
+            fi
+          done
+          if ! grep -R -q '@drawable/winna_splash_transparent' android/app/src/main/res/values-v31 android/app/src/main/res/values-night-v31 2>/dev/null; then
+            echo "Could not replace the Android 12 native splash icon."
+            exit 1
+          fi
       - name: Analyze
         run: flutter analyze
       - name: Run tests
