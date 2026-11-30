@@ -43,7 +43,7 @@ class WinnaAuthService {
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
         final message = decoded['message'];
-        throw WinnaAuthException(message is List ? message.join(', ') : message?.toString() ?? 'Request failed. Please try again.');
+        throw WinnaAuthException('HTTP ${response.statusCode}: ${message is List ? message.join(', ') : message?.toString() ?? 'Request failed. Please try again.'}');
       }
       return decoded;
     } on WinnaAuthException {
@@ -73,6 +73,10 @@ class WinnaAuthService {
     await _post('auth/verify-email', {'email': email.trim(), 'code': code.trim()});
   }
 
+  Future<void> resendVerification({required String email}) async {
+    await _post('auth/resend-verification', {'email': email.trim()});
+  }
+
   Future<void> login({required String email, required String password}) async {
     final result = await _post('auth/login', {'email': email.trim(), 'password': password});
     final access = result['accessToken']?.toString();
@@ -98,8 +102,8 @@ class WinnaAuthService {
       await _storage.write(key: 'winna_access_token', value: access);
       await _storage.write(key: 'winna_refresh_token', value: nextRefresh);
       return true;
-    } on WinnaAuthException {
-      await clearSession();
+    } on WinnaAuthException catch (error) {
+      if (error.message.startsWith('HTTP 401:')) await clearSession();
       return false;
     }
   }
