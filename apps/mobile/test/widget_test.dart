@@ -28,7 +28,7 @@ void main() {
 
     expect(find.text('WINNA'), findsOneWidget);
     expect(find.text('Welcome to WINNA'), findsOneWidget);
-    expect(find.text('Language'), findsOneWidget);
+    expect(find.byType(PopupMenuButton<Locale>), findsOneWidget);
   });
 
   test('Google Mobile Ads stays disabled by default', () async {
