@@ -80,9 +80,12 @@ class PublicFeedPage {
 }
 
 class PublicFeedService {
-  PublicFeedService({http.Client? client}) : _client = client ?? http.Client();
+  PublicFeedService({http.Client? client, String? baseUrl})
+      : _client = client ?? http.Client(),
+        _baseUrl = baseUrl;
 
   final http.Client _client;
+  final String? _baseUrl;
 
   Future<PublicFeedPage> fetchPage({
     String? type,
@@ -96,6 +99,7 @@ class PublicFeedService {
       type: type,
       cursor: cursor,
       limit: limit,
+      overrideBaseUrl: _baseUrl,
     );
     try {
       final response = await _client
