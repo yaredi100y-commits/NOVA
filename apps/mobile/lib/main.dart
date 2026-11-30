@@ -202,12 +202,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     ];
     final pages = <Widget>[
       _HomeTab(onOpenInbox: _openInbox),
-      _SectionTab(
-        title: l10n.discover,
-        subtitle: 'Explore topics, people and new interests.',
-        icon: Icons.explore_outlined,
-        details: const ['Popular topics', 'People to discover', 'New and recommended'],
-      ),
+      const _DiscoverTab(),
       _SectionTab(
         title: l10n.watch,
         subtitle: 'Video stories and moments will live here.',
@@ -525,6 +520,162 @@ class _HomeFeatureCard extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _DiscoverTab extends StatefulWidget {
+  const _DiscoverTab({super.key});
+
+  @override
+  State<_DiscoverTab> createState() => _DiscoverTabState();
+}
+
+class _DiscoverTabState extends State<_DiscoverTab> {
+  static const _filters = <({String label, String? type})>[
+    (label: 'All', type: null),
+    (label: 'Posts', type: 'POST'),
+    (label: 'Articles', type: 'ARTICLE'),
+    (label: 'Videos', type: 'VIDEO'),
+    (label: 'Audio', type: 'AUDIO'),
+  ];
+
+  late final PublicFeedService _service;
+  final TextEditingController _search = TextEditingController();
+  String? _type;
+  Future<PublicFeedPage>? _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _service = PublicFeedService();
+    if (WinnaApiConfig.isConfigured) _load();
+    _search.addListener(() => setState(() {}));
+  }
+
+  void _load() {
+    setState(() => _future = _service.fetchPage(type: _type, limit: 20));
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    _service.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final configured = WinnaApiConfig.isConfigured;
+    return SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+        children: [
+          Text('Discover', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          const Text('Explore public posts, articles, videos and audio on WINNA.',
+            style: TextStyle(color: Colors.black54)),
+          const SizedBox(height: 18),
+          TextField(
+            controller: _search,
+            decoration: InputDecoration(
+              hintText: 'Search loaded public content',
+              prefixIcon: const Icon(Icons.search, color: _blue),
+              suffixIcon: _search.text.isEmpty ? null : IconButton(
+                tooltip: 'Clear search',
+                onPressed: _search.clear,
+                icon: const Icon(Icons.close),
+              ),
+              filled: true,
+              fillColor: _panel,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+            ),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 42,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: _filters.map((filter) {
+                final selected = _type == filter.type;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(filter.label),
+                    selected: selected,
+                    onSelected: (_) {
+                      if (_type == filter.type) return;
+                      setState(() => _type = filter.type);
+                      if (configured) _load();
+                    },
+                    selectedColor: _blue.withValues(alpha: 0.2),
+                    backgroundColor: _panel,
+                    labelStyle: TextStyle(
+                      color: selected ? const Color(0xFF075985) : const Color(0xFF374151),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (!configured)
+            const Card(
+              color: _panel,
+              child: Padding(
+                padding: EdgeInsets.all(18),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(Icons.cloud_off_outlined, color: _blue, size: 28),
+                  SizedBox(height: 10),
+                  Text('Discover will connect to public WINNA content',
+                    style: TextStyle(fontWeight: FontWeight.bold)),
+                  SizedBox(height: 6),
+                  Text('The server must be deployed and configured before real posts, videos and audio can appear here.',
+                    style: TextStyle(color: Colors.black54)),
+                ]),
+              ),
+            )
+          else if (_future == null)
+            const Center(child: CircularProgressIndicator())
+          else
+            FutureBuilder<PublicFeedPage>(
+              future: _future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Padding(
+                    padding: EdgeInsets.all(28),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                if (snapshot.hasError) {
+                  return Card(color: _panel, child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(children: [
+                      const Text('Could not load Discover content.'),
+                      TextButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Try again')),
+                    ]),
+                  ));
+                }
+                final query = _search.text.trim().toLowerCase();
+                final items = (snapshot.data?.items ?? const <PublicContentItem>[]).where((item) {
+                  if (query.isEmpty) return true;
+                  return [
+                    item.title ?? '', item.body ?? '', item.authorName ?? '', item.username ?? '',
+                  ].join(' ').toLowerCase().contains(query);
+                }).toList(growable: false);
+                if (items.isEmpty) {
+                  return const Card(color: _panel, child: Padding(
+                    padding: EdgeInsets.all(18),
+                    child: Text('No matching public content was found in this page.',
+                      style: TextStyle(color: Colors.black54)),
+                  ));
+                }
+                return Column(children: items.map((item) => _PublicPostCard(item: item)).toList());
+              },
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _SectionTab extends StatelessWidget {
