@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   analyze-and-test:
-    name: Flutter analyze and test
+    name: Flutter analyze, branding and Android build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -33,7 +33,20 @@ jobs:
           cache: true
       - name: Install dependencies
         run: flutter pub get
+      - name: Generate launcher icons
+        run: dart run flutter_launcher_icons
+      - name: Generate native splash screens
+        run: dart run flutter_native_splash:create
       - name: Analyze
         run: flutter analyze
       - name: Run tests
         run: flutter test
+      - name: Build Android release APK
+        run: flutter build apk --release
+      - name: Upload Android release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: WINNA-Android-Release-APK
+          path: apps/mobile/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
