@@ -149,7 +149,7 @@ async function main() {
   });
   assert.equal(published.response.status, 201, JSON.stringify(published.data));
 
-  const guestFeed = await jsonRequest(`${API}/content/public-feed?limit=20`);
+  const guestFeed = await jsonRequest(`${API}/content/public/feed?limit=20`);
   assert.equal(guestFeed.response.status, 200, JSON.stringify(guestFeed.data));
   assert.ok(guestFeed.data?.items?.some((item) => item.id === content.data.id),
     'guest feed must include published public content without authentication');
@@ -162,13 +162,13 @@ async function main() {
     body: { type: 'POST', body: 'Followers-only integration fixture', visibility: 'FOLLOWERS', publish: true },
   });
   assert.equal(followersOnly.response.status, 201, JSON.stringify(followersOnly.data));
-  const guestFeedAfterRestricted = await jsonRequest(`${API}/content/public-feed`);
+  const guestFeedAfterRestricted = await jsonRequest(`${API}/content/public/feed`);
   assert.equal(guestFeedAfterRestricted.response.status, 200);
   assert.equal(guestFeedAfterRestricted.data?.items?.some((item) => item.id === followersOnly.data.id), false,
     'guest feed must never include followers-only content');
   console.log('PASS: guest feed excludes followers-only content');
 
-  const invalidGuestFeed = await jsonRequest(`${API}/content/public-feed?limit=999`);
+  const invalidGuestFeed = await jsonRequest(`${API}/content/public/feed?limit=999`);
   assert.equal(invalidGuestFeed.response.status, 400);
   console.log('PASS: guest feed validates pagination limits');
 

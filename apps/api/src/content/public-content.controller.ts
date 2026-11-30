@@ -8,7 +8,7 @@ export class PublicContentController {
   constructor(private readonly content: ContentService) {}
 
   @RateLimit({ limit: 60, windowSeconds: 60 })
-  @Get('public-feed')
+  @Get('public/feed')
   @Header('Cache-Control', 'public, max-age=30, stale-while-revalidate=60')
   feed(
     @Query('type') type?: ContentType,
