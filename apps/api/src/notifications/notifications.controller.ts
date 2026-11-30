@@ -6,6 +6,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { NotificationsService } from './notifications.service';
 import { FcmService } from './fcm.service';
 import { RegisterPushTokenDto } from './dto/register-push-token.dto';
+import { UnregisterPushTokenDto } from './dto/unregister-push-token.dto';
 
 type AuthenticatedRequest = { user: { sub: string } };
 
@@ -23,7 +24,7 @@ export class NotificationsController {
   }
 
   @Delete('devices')
-  unregisterDevice(@Req() req: AuthenticatedRequest, @Body() dto: RegisterPushTokenDto) {
+  unregisterDevice(@Req() req: AuthenticatedRequest, @Body() dto: UnregisterPushTokenDto) {
     return this.fcm.unregisterDevice(req.user.sub, dto.token);
   }
 
