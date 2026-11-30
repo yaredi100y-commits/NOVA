@@ -1,16 +1,31 @@
 import {
-  Controller, Get, Param, ParseUUIDPipe, Patch, Req, Sse, UseGuards,
+  Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Req, Sse, UseGuards,
 } from '@nestjs/common';
 import { Observable } from 'rxjs';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { NotificationsService } from './notifications.service';
+import { FcmService } from './fcm.service';
+import { RegisterPushTokenDto } from './dto/register-push-token.dto';
 
 type AuthenticatedRequest = { user: { sub: string } };
 
 @Controller('notifications')
 @UseGuards(JwtAuthGuard)
 export class NotificationsController {
-  constructor(private readonly notifications: NotificationsService) {}
+  constructor(
+    private readonly notifications: NotificationsService,
+    private readonly fcm: FcmService,
+  ) {}
+
+  @Post('devices')
+  registerDevice(@Req() req: AuthenticatedRequest, @Body() dto: RegisterPushTokenDto) {
+    return this.fcm.registerDevice(req.user.sub, dto.token, dto.platform);
+  }
+
+  @Delete('devices')
+  unregisterDevice(@Req() req: AuthenticatedRequest, @Body() dto: RegisterPushTokenDto) {
+    return this.fcm.unregisterDevice(req.user.sub, dto.token);
+  }
 
   @Get()
   list(@Req() req: AuthenticatedRequest) {
