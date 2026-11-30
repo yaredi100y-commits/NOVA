@@ -9,6 +9,7 @@ import 'package:nova_mobile/features/feed/data/public_feed_service.dart';
 import 'package:nova_mobile/features/auth/data/winna_auth_service.dart';
 import 'package:nova_mobile/features/auth/presentation/winna_auth_screen.dart';
 import 'package:nova_mobile/features/notifications/presentation/winna_notifications_screen.dart';
+import 'package:nova_mobile/features/notifications/data/winna_notifications_service.dart';
 import 'package:nova_mobile/l10n/app_localizations.dart';
 
 const _panel = Color(0xFFF3F6FA);
@@ -148,11 +149,31 @@ class _WinnaHomeScreen extends StatefulWidget {
 
 class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
   int _selectedIndex = 0;
+  int _unreadNotificationCount = 0;
   final WinnaAuthService _authService = WinnaAuthService();
+  final WinnaNotificationsService _notificationsService = WinnaNotificationsService();
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshUnreadNotificationCount();
+  }
+
+  Future<void> _refreshUnreadNotificationCount() async {
+    if (!WinnaApiConfig.isConfigured) return;
+    try {
+      if (!await _authService.hasSession()) return;
+      final count = await _notificationsService.fetchUnreadCount();
+      if (mounted) setState(() => _unreadNotificationCount = count);
+    } catch (_) {
+      // Keep the last known count when the server is temporarily unavailable.
+    }
+  }
 
   @override
   void dispose() {
     _authService.close();
+    _notificationsService.close();
     super.dispose();
   }
 
@@ -194,6 +215,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => const WinnaNotificationsScreen(),
     ));
+    await _refreshUnreadNotificationCount();
   }
 
   Future<void> _openInbox() async {
@@ -249,7 +271,27 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
             key: const ValueKey('open_notifications'),
             tooltip: 'Notifications',
             onPressed: _openNotifications,
-            icon: const Icon(Icons.notifications_none),
+            icon: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Icon(Icons.notifications_none),
+                if (_unreadNotificationCount > 0)
+                  Positioned(
+                    right: -7,
+                    top: -6,
+                    child: Container(
+                      constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                      decoration: const BoxDecoration(color: Color(0xFFE53935), shape: BoxShape.circle),
+                      alignment: Alignment.center,
+                      child: Text(
+                        _unreadNotificationCount > 99 ? '99+' : '$_unreadNotificationCount',
+                        style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
           if (_selectedIndex == 0)
             IconButton(
