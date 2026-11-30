@@ -224,6 +224,7 @@ model User {
   sentMessages DirectMessage[]
   adBudgetTransactions AdBudgetTransaction[]
   adDeliveryEvents AdDeliveryEvent[] @relation("AdViewerEvents")
+  pushTokens DevicePushToken[]
 
   @@index([status, createdAt])
   @@map("users")
@@ -263,6 +264,23 @@ model Block {
   @@map("user_blocks")
 }
 
+
+
+
+model DevicePushToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  token     String   @unique @db.VarChar(4096)
+  platform  String   @db.VarChar(16)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, lastSeenAt])
+  @@map("device_push_tokens")
+}
 
 model Notification {
   id           String           @id @default(uuid()) @db.Uuid
