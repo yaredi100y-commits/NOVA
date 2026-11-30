@@ -63,6 +63,18 @@ void main() {
     expect(find.text('Username must be 30 characters or fewer.'), findsOneWidget);
   });
 
+  testWidgets('Watch explains server setup before public videos are available', (tester) async {
+    await tester.pumpWidget(const NovaApp());
+    await tester.pump(const Duration(milliseconds: 2600));
+    await tester.pump();
+
+    await tester.tap(find.text('Watch').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Watch is ready to connect'), findsOneWidget);
+    expect(find.text('Public videos will appear here after the WINNA server and media storage are deployed and configured.'), findsOneWidget);
+  });
+
   testWidgets('Discover shows search and public content filters', (tester) async {
     await tester.pumpWidget(const NovaApp());
     await tester.pump(const Duration(milliseconds: 2600));
