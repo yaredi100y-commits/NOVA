@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:nova_mobile/core/network/winna_api_config.dart';
+import 'package:nova_mobile/features/feed/data/public_feed_service.dart';
 import 'package:nova_mobile/l10n/app_localizations.dart';
 
 const _navy = Color(0xFF0B1020);
@@ -237,67 +239,206 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
   }
 }
 
-class _HomeTab extends StatelessWidget {
+class _HomeTab extends StatefulWidget {
   const _HomeTab({required this.onOpenInbox});
   final VoidCallback onOpenInbox;
+
+  @override
+  State<_HomeTab> createState() => _HomeTabState();
+}
+
+class _HomeTabState extends State<_HomeTab> {
+  late final PublicFeedService _feedService;
+  Future<PublicFeedPage>? _feedFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _feedService = PublicFeedService();
+    if (WinnaApiConfig.isConfigured) {
+      _feedFuture = _feedService.fetchPage();
+    }
+  }
+
+  @override
+  void dispose() {
+    _feedService.close();
+    super.dispose();
+  }
+
+  Future<void> _reloadFeed() async {
+    if (!WinnaApiConfig.isConfigured) return;
+    setState(() => _feedFuture = _feedService.fetchPage());
+    try {
+      await _feedFuture;
+    } catch (_) {
+      // The FutureBuilder below presents the request error with a retry action.
+    }
+  }
+
+  Widget _buildPublicFeed(BuildContext context) {
+    if (!WinnaApiConfig.isConfigured) {
+      return const Card(
+        key: ValueKey('guest_feed_not_configured'),
+        color: _panel,
+        child: Padding(
+          padding: EdgeInsets.all(18),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.cloud_off_outlined, color: _blue),
+              SizedBox(width: 12),
+              Expanded(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Public feed is ready to connect', style: TextStyle(fontWeight: FontWeight.bold)),
+                  SizedBox(height: 5),
+                  Text('Guest browsing is supported. Public posts will load here after the WINNA server is deployed and its address is configured.',
+                    style: TextStyle(color: Colors.white70)),
+                ],
+              )),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return FutureBuilder<PublicFeedPage>(
+      future: _feedFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Card(color: _panel, child: Padding(
+            padding: EdgeInsets.all(22),
+            child: Center(child: CircularProgressIndicator()),
+          ));
+        }
+        if (snapshot.hasError) {
+          return Card(color: _panel, child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Could not load public posts', style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 6),
+              const Text('Check your connection and try again.', style: TextStyle(color: Colors.white70)),
+              Align(alignment: Alignment.centerRight, child: TextButton.icon(
+                onPressed: _reloadFeed,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Retry'),
+              )),
+            ]),
+          ));
+        }
+        final items = snapshot.data?.items ?? const <PublicContentItem>[];
+        if (items.isEmpty) {
+          return const Card(color: _panel, child: Padding(
+            padding: EdgeInsets.all(18),
+            child: Text('No public posts yet. Check back later.', style: TextStyle(color: Colors.white70)),
+          ));
+        }
+        return Column(children: items.map((item) => _PublicPostCard(item: item)).toList());
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-        children: [
-          Text(l10n.welcome,
-            style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          Text('Your world. Your interests. All in one place.',
-            style: theme.textTheme.bodyLarge?.copyWith(color: Colors.white70)),
-          const SizedBox(height: 28),
-          Text('Explore WINNA',
-            style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 14),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            childAspectRatio: 1.22,
-            children: [
-              const _HomeFeatureCard(icon: Icons.explore_outlined, title: 'Discover', subtitle: 'Find something new'),
-              const _HomeFeatureCard(icon: Icons.play_circle_outline, title: 'Watch', subtitle: 'Videos and moments'),
-              const _HomeFeatureCard(icon: Icons.headphones_outlined, title: 'Listen', subtitle: 'Audio and music'),
-              _HomeFeatureCard(
-                icon: Icons.chat_bubble_outline,
-                title: 'Inbox',
-                subtitle: 'Your conversations',
-                onTap: onOpenInbox,
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          Card(
-            color: _panel,
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Row(children: [
-                const Icon(Icons.auto_awesome_outlined, color: _blue, size: 28),
-                const SizedBox(width: 14),
-                Expanded(child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Welcome to WINNA', style: theme.textTheme.titleMedium),
-                    const SizedBox(height: 4),
-                    Text('Your main spaces are now connected through the navigation bar.',
-                      style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white70)),
-                  ],
-                )),
-              ]),
+      child: RefreshIndicator(
+        onRefresh: _reloadFeed,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+          children: [
+            Text(l10n.welcome,
+              style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Text('Your world. Your interests. All in one place.',
+              style: theme.textTheme.bodyLarge?.copyWith(color: Colors.white70)),
+            const SizedBox(height: 28),
+            Text('Explore WINNA',
+              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 14),
+            GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+              childAspectRatio: 1.22,
+              children: [
+                const _HomeFeatureCard(icon: Icons.explore_outlined, title: 'Discover', subtitle: 'Find something new'),
+                const _HomeFeatureCard(icon: Icons.play_circle_outline, title: 'Watch', subtitle: 'Videos and moments'),
+                const _HomeFeatureCard(icon: Icons.headphones_outlined, title: 'Listen', subtitle: 'Audio and music'),
+                _HomeFeatureCard(
+                  icon: Icons.chat_bubble_outline,
+                  title: 'Inbox',
+                  subtitle: 'Your conversations',
+                  onTap: widget.onOpenInbox,
+                ),
+              ],
             ),
-          ),
-        ],
+            const SizedBox(height: 24),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Text('Public posts', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+              if (WinnaApiConfig.isConfigured)
+                IconButton(tooltip: 'Refresh public posts', onPressed: _reloadFeed, icon: const Icon(Icons.refresh)),
+            ]),
+            const SizedBox(height: 8),
+            _buildPublicFeed(context),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PublicPostCard extends StatelessWidget {
+  const _PublicPostCard({required this.item});
+  final PublicContentItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final author = item.authorName?.trim().isNotEmpty == true ? item.authorName! : 'WINNA member';
+    final username = item.username;
+    final heading = item.title?.trim();
+    return Card(
+      color: _panel,
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const CircleAvatar(
+              radius: 18,
+              backgroundColor: Color(0xFF243653),
+              child: Icon(Icons.person_outline, color: _blue, size: 20),
+            ),
+            const SizedBox(width: 10),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(author, style: const TextStyle(fontWeight: FontWeight.bold)),
+              if (username != null && username.isNotEmpty)
+                Text('@$username', style: const TextStyle(color: Colors.white60, fontSize: 12)),
+            ])),
+            Text(item.type, style: const TextStyle(color: _blue, fontSize: 11, fontWeight: FontWeight.bold)),
+          ]),
+          if (heading != null && heading.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(heading, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+          ],
+          if (item.body?.isNotEmpty == true) ...[
+            const SizedBox(height: 10),
+            Text(item.body!),
+          ],
+          if (item.mediaUrl?.isNotEmpty == true) ...[
+            const SizedBox(height: 12),
+            const Row(children: [
+              Icon(Icons.attach_file, color: _blue, size: 16),
+              SizedBox(width: 5),
+              Text('Media attached', style: TextStyle(color: Colors.white60, fontSize: 12)),
+            ]),
+          ],
+        ]),
       ),
     );
   }
