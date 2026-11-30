@@ -160,7 +160,12 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
   };
 
   Future<void> _openInbox() async {
-    var authenticated = await _authService.hasSession();
+    var authenticated = false;
+    try {
+      authenticated = await _authService.hasSession();
+    } catch (_) {
+      authenticated = false;
+    }
     if (!mounted) return;
     if (!authenticated) {
       final result = await Navigator.of(context).push<bool>(
