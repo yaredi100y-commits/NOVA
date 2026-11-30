@@ -204,7 +204,7 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
               if (isVerify || isReset) ...[
                 const SizedBox(height: 12),
                 _field(_code, 'Six-digit code', keyboard: TextInputType.number,
-                  validator: (v) => RegExp(r'^\d{6}.hasMatch(v?.trim() ?? '')
+                  validator: (v) => RegExp(r'^\d{6}$').hasMatch(v?.trim() ?? '')
                     ? null : 'Enter the six-digit code.'),
               ],
               if (!isVerify && !isForgot) ...[
