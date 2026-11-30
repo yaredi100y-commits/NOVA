@@ -196,6 +196,52 @@ export class ContentService {
     return { id: contentId, status: ContentStatus.ARCHIVED };
   }
 
+  async publicFeed(type?: ContentType, cursor?: string, requestedLimit?: string) {
+    if (type && !Object.values(ContentType).includes(type)) {
+      throw new BadRequestException('type must be POST, ARTICLE, VIDEO, or AUDIO');
+    }
+    const limit = requestedLimit === undefined ? 20 : Number(requestedLimit);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
+      throw new BadRequestException('limit must be an integer between 1 and 50');
+    }
+    if (cursor && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(cursor)) {
+      throw new BadRequestException('cursor must be a valid content ID');
+    }
+
+    const candidates = await this.prisma.contentItem.findMany({
+      where: {
+        status: ContentStatus.PUBLISHED,
+        visibility: ContentVisibility.PUBLIC,
+        publishedAt: { not: null },
+        author: { status: 'ACTIVE', deletedAt: null, profile: { isNot: null } },
+        ...(type ? { type } : {}),
+      },
+      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      take: limit + 1,
+      include: {
+        author: {
+          select: {
+            id: true,
+            status: true,
+            deletedAt: true,
+            profile: { select: { displayName: true, username: true, avatarObjectKey: true } },
+          },
+        },
+      },
+    });
+
+    const hasMore = candidates.length > limit;
+    const page = candidates.slice(0, limit);
+    const visible = page.filter((item) =>
+      item.author.status === 'ACTIVE' && !item.author.deletedAt && item.author.profile,
+    );
+    return {
+      items: await Promise.all(visible.map((item) => this.presentContentItem(item))),
+      nextCursor: hasMore ? page[page.length - 1]?.id ?? null : null,
+    };
+  }
+
   async feed(viewerId: string, type?: ContentType, cursor?: string, requestedLimit?: string) {
     if (type && !Object.values(ContentType).includes(type)) {
       throw new BadRequestException('type must be POST, ARTICLE, VIDEO, or AUDIO');

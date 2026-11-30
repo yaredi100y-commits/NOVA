@@ -46,6 +46,7 @@ The health endpoint confirms that the HTTP process is responding. It is not a su
 - `POST /auth/refresh`
 - `POST /auth/logout`
 - `GET /auth/me` (Bearer access token required)
+- `GET /content/public-feed` (public published content only; no account required; supports `type`, `cursor`, and `limit`)
 - `GET /users/me/profile` (Bearer access token required)
 - `POST /media/uploads` (Bearer access token required)
 - `POST /media/uploads/:assetId/complete` (Bearer access token required)

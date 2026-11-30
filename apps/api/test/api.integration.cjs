@@ -143,6 +143,35 @@ async function main() {
   assert.ok(list.data.some((item) => item.id === content.data.id));
   console.log('PASS: content listing reads the persisted record');
 
+  const published = await jsonRequest(`${API}/content/${content.data.id}/publish`, {
+    method: 'POST',
+    token: login.data.accessToken,
+  });
+  assert.equal(published.response.status, 201, JSON.stringify(published.data));
+
+  const guestFeed = await jsonRequest(`${API}/content/public-feed?limit=20`);
+  assert.equal(guestFeed.response.status, 200, JSON.stringify(guestFeed.data));
+  assert.ok(guestFeed.data?.items?.some((item) => item.id === content.data.id),
+    'guest feed must include published public content without authentication');
+  assert.equal(guestFeed.data?.items?.some((item) => item.id === content.data.id && item.visibility !== 'PUBLIC'), false);
+  console.log('PASS: guests can read published PUBLIC content without a bearer token');
+
+  const followersOnly = await jsonRequest(`${API}/content`, {
+    method: 'POST',
+    token: login.data.accessToken,
+    body: { type: 'POST', body: 'Followers-only integration fixture', visibility: 'FOLLOWERS', publish: true },
+  });
+  assert.equal(followersOnly.response.status, 201, JSON.stringify(followersOnly.data));
+  const guestFeedAfterRestricted = await jsonRequest(`${API}/content/public-feed`);
+  assert.equal(guestFeedAfterRestricted.response.status, 200);
+  assert.equal(guestFeedAfterRestricted.data?.items?.some((item) => item.id === followersOnly.data.id), false,
+    'guest feed must never include followers-only content');
+  console.log('PASS: guest feed excludes followers-only content');
+
+  const invalidGuestFeed = await jsonRequest(`${API}/content/public-feed?limit=999`);
+  assert.equal(invalidGuestFeed.response.status, 400);
+  console.log('PASS: guest feed validates pagination limits');
+
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/ZQAAAABJRU5ErkJggg==', 'base64');
   const mediaUpload = await jsonRequest(`${API}/media/uploads`, {
     method: 'POST',
