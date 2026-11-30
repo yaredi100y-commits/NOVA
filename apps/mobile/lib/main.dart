@@ -4,15 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:nova_mobile/l10n/app_localizations.dart';
-import 'package:nova_mobile/services/google_mobile_ads_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   runApp(const NovaApp());
-
-  // This is a no-op unless the build explicitly enables Google Ads.
-  unawaited(GoogleMobileAdsService.instance.prepare());
 }
 
 class NovaApp extends StatefulWidget {
