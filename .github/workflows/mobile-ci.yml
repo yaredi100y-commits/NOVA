@@ -60,7 +60,19 @@ jobs:
       - name: Run tests
         run: flutter test
       - name: Build Android release APK
-        run: flutter build apk --release
+        env:
+          WINNA_FIREBASE_API_KEY: ${{ vars.WINNA_FIREBASE_API_KEY }}
+          WINNA_FIREBASE_APP_ID: ${{ vars.WINNA_FIREBASE_APP_ID }}
+          WINNA_FIREBASE_SENDER_ID: ${{ vars.WINNA_FIREBASE_SENDER_ID }}
+          WINNA_FIREBASE_PROJECT_ID: ${{ vars.WINNA_FIREBASE_PROJECT_ID }}
+          WINNA_FIREBASE_STORAGE_BUCKET: ${{ vars.WINNA_FIREBASE_STORAGE_BUCKET }}
+        run: >-
+          flutter build apk --release
+          --dart-define=WINNA_FIREBASE_API_KEY="$WINNA_FIREBASE_API_KEY"
+          --dart-define=WINNA_FIREBASE_APP_ID="$WINNA_FIREBASE_APP_ID"
+          --dart-define=WINNA_FIREBASE_SENDER_ID="$WINNA_FIREBASE_SENDER_ID"
+          --dart-define=WINNA_FIREBASE_PROJECT_ID="$WINNA_FIREBASE_PROJECT_ID"
+          --dart-define=WINNA_FIREBASE_STORAGE_BUCKET="$WINNA_FIREBASE_STORAGE_BUCKET"
       - name: Upload Android release APK
         uses: actions/upload-artifact@v4
         with:
