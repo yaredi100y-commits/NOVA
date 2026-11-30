@@ -190,12 +190,13 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
       appBar: AppBar(
         title: Text(titles[_selectedIndex], style: const TextStyle(fontWeight: FontWeight.bold)),
         actions: [
-          IconButton(
-            key: const ValueKey('open_inbox'),
-            tooltip: 'Inbox',
-            onPressed: _openInbox,
-            icon: const Icon(Icons.chat_bubble_outline),
-          ),
+          if (_selectedIndex == 0)
+            IconButton(
+              key: const ValueKey('open_inbox'),
+              tooltip: 'Inbox',
+              onPressed: _openInbox,
+              icon: const Icon(Icons.chat_bubble_outline),
+            ),
           PopupMenuButton<Locale>(
             tooltip: l10n.language,
             initialValue: widget.locale,
