@@ -71,6 +71,15 @@ class _NovaAppState extends State<NovaApp> {
       brightness: Brightness.light,
       scaffoldBackgroundColor: Colors.white,
       colorScheme: ColorScheme.fromSeed(seedColor: _blue, brightness: Brightness.light),
+      appBarTheme: const AppBarTheme(backgroundColor: Colors.white, foregroundColor: Color(0xFF111827), elevation: 0),
+      navigationBarTheme: const NavigationBarThemeData(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        indicatorColor: Color(0x2220BFFF),
+        labelTextStyle: WidgetStatePropertyAll(TextStyle(color: Color(0xFF111827), fontWeight: FontWeight.w600)),
+        iconTheme: WidgetStatePropertyAll(IconThemeData(color: Color(0xFF4B5563))),
+      ),
+      cardTheme: const CardThemeData(color: Color(0xFFF3F6FA), surfaceTintColor: Colors.transparent, elevation: 0),
       useMaterial3: true,
     ),
     home: _showHome
@@ -262,8 +271,8 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
         key: const ValueKey('main_bottom_navigation'),
         selectedIndex: _selectedIndex,
         onDestinationSelected: (index) => setState(() => _selectedIndex = index),
-        backgroundColor: const Color(0xFF10182A),
-        indicatorColor: _blue.withValues(alpha: 0.18),
+        backgroundColor: Colors.white,
+        indicatorColor: _blue.withValues(alpha: 0.16),
         destinations: [
           NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: l10n.appName),
           NavigationDestination(icon: const Icon(Icons.explore_outlined), selectedIcon: const Icon(Icons.explore), label: l10n.discover),
