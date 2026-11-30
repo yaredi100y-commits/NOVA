@@ -30,11 +30,15 @@ void main() {
           200,
         );
       });
-      final service = PublicFeedService(client: client);
+      final service = PublicFeedService(
+        client: client,
+        baseUrl: 'https://api.winna.test',
+      );
       addTearDown(service.close);
 
       final page = await service.fetchPage(limit: 10, type: 'POST');
 
+      expect(requestedUri!.host, 'api.winna.test');
       expect(requestedUri!.path, '/api/v1/content/public/feed');
       expect(requestedUri!.queryParameters['limit'], '10');
       expect(requestedUri!.queryParameters['type'], 'POST');
@@ -48,6 +52,7 @@ void main() {
     test('reports non-success server responses', () async {
       final service = PublicFeedService(
         client: MockClient((_) async => http.Response('Unavailable', 503)),
+        baseUrl: 'https://api.winna.test',
       );
       addTearDown(service.close);
 
@@ -60,6 +65,7 @@ void main() {
     test('rejects limits outside the API range', () async {
       final service = PublicFeedService(
         client: MockClient((_) async => http.Response('{}', 200)),
+        baseUrl: 'https://api.winna.test',
       );
       addTearDown(service.close);
 
