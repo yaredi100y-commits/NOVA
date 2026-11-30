@@ -54,7 +54,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.widgetWithText(TextFormField, 'Display name'), 'Test User');
-    await tester.enterText(find.widgetWithText(TextFormField, 'Username'), 'a' * 31);
+    await tester.enterText(find.widgetWithText(TextFormField, 'Username'), List<String>.filled(31, 'a').join());
     await tester.enterText(find.widgetWithText(TextFormField, 'Email address'), 'test@example.com');
     await tester.enterText(find.widgetWithText(TextFormField, 'Password (at least 12 characters)'), 'ValidPassword123');
     await tester.tap(find.text('Create account'));
