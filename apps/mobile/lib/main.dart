@@ -6,6 +6,13 @@ import 'package:nova_mobile/l10n/app_localizations.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Colors.white,
+    systemNavigationBarColor: Colors.white,
+    statusBarIconBrightness: Brightness.dark,
+    systemNavigationBarIconBrightness: Brightness.dark,
+  ));
   runApp(const NovaApp());
 }
 
@@ -26,6 +33,12 @@ class _NovaAppState extends State<NovaApp> {
   void _finishSplash() {
     if (!mounted) return;
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: Color(0xFF0B1020),
+      statusBarIconBrightness: Brightness.light,
+      systemNavigationBarIconBrightness: Brightness.light,
+    ));
     setState(() => _showHome = true);
   }
   @override
@@ -46,13 +59,12 @@ class _NovaAppState extends State<NovaApp> {
       colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF20BFFF), brightness: Brightness.dark),
       useMaterial3: true,
     ),
-    home: _showHome ? _WinnaHomeScreen(locale: _locale, onLocaleChanged: _changeLocale) : _WinnaSplashScreen(onFinished: _finishSplash),
+    home: _showHome ? _WinnaHomeScreen(locale: _locale, onLocaleChanged: _changeLocale) : const _WinnaSplashScreen(),
   );
 }
 
 class _WinnaSplashScreen extends StatefulWidget {
-  const _WinnaSplashScreen({required this.onFinished});
-  final VoidCallback onFinished;
+  const _WinnaSplashScreen();
   @override
   State<_WinnaSplashScreen> createState() => _WinnaSplashScreenState();
 }
@@ -61,7 +73,12 @@ class _WinnaSplashScreenState extends State<_WinnaSplashScreen> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(milliseconds: 2500), widget.onFinished);
+    _timer = Timer(const Duration(milliseconds: 2500), () {
+      if (mounted) {
+        final appState = context.findAncestorStateOfType<_NovaAppState>();
+        appState?._finishSplash();
+      }
+    });
   }
   @override
   void dispose() {
@@ -70,8 +87,21 @@ class _WinnaSplashScreenState extends State<_WinnaSplashScreen> {
   }
   @override
   Widget build(BuildContext context) => const Scaffold(
-    backgroundColor: Color(0xFF0B1020),
-    body: SizedBox.expand(child: Image(image: AssetImage('assets/branding/winna_splash_screen.png'), fit: BoxFit.cover, alignment: Alignment.center)),
+    backgroundColor: Colors.white,
+    body: SizedBox.expand(
+      child: Center(
+        child: Text(
+          'Winna',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: Color(0xFF1677FF),
+            fontSize: 42,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.2,
+          ),
+        ),
+      ),
+    ),
   );
 }
 

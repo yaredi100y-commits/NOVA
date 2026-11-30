@@ -26,3 +26,10 @@ flutter:
   assets:
     - assets/branding/winna_app_icon.png
     - assets/branding/winna_splash_screen.png
+
+flutter_native_splash:
+  color: "#FFFFFF"
+  android: true
+  ios: true
+  android_12:
+    color: "#FFFFFF"
