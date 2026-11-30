@@ -47,8 +47,6 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
       if (!mounted) return;
       if (authenticated) {
         Navigator.of(context).pop(true);
-      } else {
-        setState(() => _notice = 'Done. Check the message above for your next step.');
       }
     } catch (error) {
       if (mounted) setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
@@ -90,6 +88,22 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
     () => _auth.login(email: _email.text, password: _password.text),
     authenticated: true,
   );
+
+  Future<void> _resendCode() async {
+    if (_email.text.trim().isEmpty) {
+      setState(() => _error = 'Enter your email address first.');
+      return;
+    }
+    setState(() { _busy = true; _error = null; _notice = null; });
+    try {
+      await _auth.resendVerification(email: _email.text);
+      if (mounted) setState(() => _notice = 'If this account still needs verification, a new code will be sent.');
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   String? _required(String? value, String label, {int min = 1}) {
     if (value == null || value.trim().isEmpty) return 'Enter $label.';
@@ -212,12 +226,8 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                       ),
                     if (isVerify)
                       TextButton(
-                        onPressed: _busy ? null : () => setState(() {
-                          _mode = _AuthMode.login;
-                          _error = null;
-                          _notice = 'You can verify your email later by registering again only if the account was not created.';
-                        }),
-                        child: const Text('Back to log in'),
+                        onPressed: _busy ? null : _resendCode,
+                        child: const Text('Resend verification code'),
                       ),
                     const SizedBox(height: 8),
                     OutlinedButton(
