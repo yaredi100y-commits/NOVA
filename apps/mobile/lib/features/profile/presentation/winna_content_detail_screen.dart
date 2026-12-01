@@ -1,5 +1,6 @@
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 
 import '../data/winna_profile_service.dart';
@@ -27,6 +28,9 @@ class _WinnaContentDetailScreenState extends State<WinnaContentDetailScreen> {
   bool _loading = true;
   bool _audioPlaying = false;
   String? _error;
+  Map<String, dynamic> _engagement = {};
+  String? _engagementError;
+  bool _reactionBusy = false;
 
   @override
   void initState() {
@@ -38,6 +42,13 @@ class _WinnaContentDetailScreenState extends State<WinnaContentDetailScreen> {
     setState(() { _loading = true; _error = null; });
     try {
       final item = await widget.profileService.fetchContentDetail(widget.contentId);
+      Map<String, dynamic> engagement = {};
+      String? engagementError;
+      try {
+        engagement = await widget.profileService.fetchContentEngagement(widget.contentId);
+      } catch (error) {
+        engagementError = error.toString();
+      }
       final media = item['media'] is Map
           ? Map<String, dynamic>.from(item['media'] as Map)
           : <String, dynamic>{};
@@ -56,12 +67,70 @@ class _WinnaContentDetailScreenState extends State<WinnaContentDetailScreen> {
       await _video?.dispose();
       setState(() {
         _item = item;
+        _engagement = engagement;
+        _engagementError = engagementError;
         _video = video;
         _loading = false;
       });
     } catch (error) {
       if (!mounted) return;
       setState(() { _error = error.toString(); _loading = false; });
+    }
+  }
+
+  Future<void> _toggleLike() async {
+    if (_reactionBusy) return;
+    final liked = _engagement['myReaction']?.toString() == 'LIKE';
+    setState(() => _reactionBusy = true);
+    try {
+      final updated = liked
+          ? await widget.profileService.unlikeContent(widget.contentId)
+          : await widget.profileService.likeContent(widget.contentId);
+      final refreshed = await widget.profileService.fetchContentEngagement(widget.contentId);
+      if (!mounted) return;
+      setState(() => _engagement = refreshed);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not update like: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _reactionBusy = false);
+    }
+  }
+
+  Future<void> _openComments() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      builder: (_) => _WinnaCommentsSheet(
+        profileService: widget.profileService,
+        contentId: widget.contentId,
+      ),
+    );
+    if (!mounted) return;
+    try {
+      final refreshed = await widget.profileService.fetchContentEngagement(widget.contentId);
+      if (mounted) setState(() => _engagement = refreshed);
+    } catch (_) {}
+  }
+
+  Future<void> _copyForSharing(Map<String, dynamic> item) async {
+    final title = item['title']?.toString() ?? '';
+    final body = item['body']?.toString() ?? '';
+    final text = [
+      if (title.isNotEmpty) title,
+      if (body.isNotEmpty) body,
+      'Shared from WINNA',
+      'Content ID: ${widget.contentId}',
+    ].join('\n\n');
+    await Clipboard.setData(ClipboardData(text: text));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Post copied. You can paste it into a message or another app.')),
+      );
     }
   }
 
@@ -219,7 +288,193 @@ class _WinnaContentDetailScreenState extends State<WinnaContentDetailScreen> {
           const SizedBox(height: 18),
           SelectableText(body, style: const TextStyle(fontSize: 16, height: 1.55)),
         ],
+        if (_engagementError != null)
+          TextButton.icon(
+            onPressed: _load,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Engagement unavailable — retry'),
+          )
+        else ...[
+          const SizedBox(height: 20),
+          const Divider(),
+          Row(children: [
+            Expanded(child: Text(
+              '${(_engagement['totalReactions'] ?? 0)} reactions  ·  ${(_engagement['comments'] ?? 0)} comments',
+              style: const TextStyle(color: Colors.black54, fontSize: 13),
+            )),
+          ]),
+          Row(children: [
+            Expanded(child: TextButton.icon(
+              onPressed: _reactionBusy ? null : _toggleLike,
+              icon: Icon(
+                _engagement['myReaction']?.toString() == 'LIKE'
+                    ? Icons.favorite
+                    : Icons.favorite_border,
+                color: _engagement['myReaction']?.toString() == 'LIKE'
+                    ? Colors.redAccent : Colors.black87,
+              ),
+              label: Text('Like (${(_engagement['reactions'] is Map ? (_engagement['reactions'] as Map)['LIKE'] : 0) ?? 0})'),
+            )),
+            Expanded(child: TextButton.icon(
+              onPressed: _openComments,
+              icon: const Icon(Icons.mode_comment_outlined),
+              label: const Text('Comments'),
+            )),
+            Expanded(child: TextButton.icon(
+              onPressed: () => _copyForSharing(item),
+              icon: const Icon(Icons.share_outlined),
+              label: const Text('Share'),
+            )),
+          ]),
+        ],
       ],
+    );
+  }
+}
+
+
+class _WinnaCommentsSheet extends StatefulWidget {
+  const _WinnaCommentsSheet({
+    required this.profileService,
+    required this.contentId,
+  });
+
+  final WinnaProfileService profileService;
+  final String contentId;
+
+  @override
+  State<_WinnaCommentsSheet> createState() => _WinnaCommentsSheetState();
+}
+
+class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
+  final TextEditingController _controller = TextEditingController();
+  List<Map<String, dynamic>> _comments = [];
+  bool _loading = true;
+  bool _sending = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final comments = await widget.profileService.fetchContentComments(widget.contentId);
+      if (!mounted) return;
+      setState(() { _comments = comments; _loading = false; });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() { _error = error.toString(); _loading = false; });
+    }
+  }
+
+  Future<void> _send() async {
+    final body = _controller.text.trim();
+    if (body.isEmpty || _sending) return;
+    setState(() => _sending = true);
+    try {
+      await widget.profileService.createContentComment(widget.contentId, body);
+      _controller.clear();
+      await _load();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not send comment: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(bottom: bottomInset),
+        child: SizedBox(
+          height: MediaQuery.of(context).size.height * 0.72,
+          child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(children: [
+                const Expanded(child: Text('Comments', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+                IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
+              ]),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator(color: _detailBlue))
+                  : _error != null
+                      ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          Text(_error!, textAlign: TextAlign.center),
+                          TextButton(onPressed: _load, child: const Text('Retry')),
+                        ]))
+                      : _comments.isEmpty
+                          ? const Center(child: Text('No comments yet. Start the conversation.'))
+                          : ListView.separated(
+                              padding: const EdgeInsets.all(16),
+                              itemCount: _comments.length,
+                              separatorBuilder: (_, __) => const Divider(height: 18),
+                              itemBuilder: (context, index) {
+                                final comment = _comments[index];
+                                final author = comment['author'] is Map
+                                    ? Map<String, dynamic>.from(comment['author'] as Map)
+                                    : <String, dynamic>{};
+                                final profile = author['profile'] is Map
+                                    ? Map<String, dynamic>.from(author['profile'] as Map)
+                                    : <String, dynamic>{};
+                                final name = profile['displayName']?.toString() ??
+                                    profile['username']?.toString() ?? 'WINNA user';
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                                    const SizedBox(height: 4),
+                                    Text(comment['body']?.toString() ?? ''),
+                                  ],
+                                );
+                              },
+                            ),
+            ),
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              child: Row(children: [
+                Expanded(child: TextField(
+                  controller: _controller,
+                  minLines: 1,
+                  maxLines: 4,
+                  maxLength: 2000,
+                  decoration: const InputDecoration(
+                    hintText: 'Write a comment…',
+                    counterText: '',
+                    border: OutlineInputBorder(),
+                  ),
+                )),
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  onPressed: _sending ? null : _send,
+                  icon: _sending
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.send),
+                ),
+              ]),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 }
