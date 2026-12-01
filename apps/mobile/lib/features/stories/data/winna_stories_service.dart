@@ -124,7 +124,7 @@ class WinnaStoriesService {
     await for (final chunk in file.openRead()) {
       uploadRequest.sink.add(chunk);
       sentBytes += chunk.length;
-      onProgress?.call((sentBytes / size).clamp(0.0, 1.0), 'Uploading…');
+      onProgress?.call((sentBytes / size).clamp(0.0, 1.0).toDouble(), 'Uploading…');
     }
     await uploadRequest.sink.close();
     final put = await http.Response.fromStream(
