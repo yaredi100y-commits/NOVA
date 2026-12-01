@@ -613,6 +613,8 @@ model Conversation {
   id        String           @id @default(uuid()) @db.Uuid
   type      ConversationType @default(DIRECT)
   title     String?          @db.VarChar(80)
+  membersCanSendMessages Boolean @default(true) @map("members_can_send_messages")
+  membersCanAddMembers   Boolean @default(false) @map("members_can_add_members")
   directKey String?          @unique @map("direct_key") @db.VarChar(73)
   createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
