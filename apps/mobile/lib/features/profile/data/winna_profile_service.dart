@@ -361,6 +361,7 @@ class WinnaProfileService {
   Future<Map<String, dynamic>> uploadProfileImage(
     File file, {
     required String purpose,
+    void Function(double? progress, String stage)? onProgress,
   }) async {
     final filename = file.path.split(RegExp(r'[/\\]')).last;
     final dot = filename.lastIndexOf('.');
@@ -379,6 +380,7 @@ class WinnaProfileService {
           'Profile images must be smaller than 10 MB.');
     }
 
+    onProgress?.call(0, 'Preparing upload…');
     final token = await _token();
     final headers = {
       'Authorization': 'Bearer ' + token,
@@ -418,19 +420,32 @@ class WinnaProfileService {
           'Upload service returned incomplete details.');
     }
 
-    final put = await _client
-        .put(
-          Uri.parse(uploadUrl),
-          headers: requiredHeaders.map(
-              (key, value) => MapEntry(key, value.toString())),
-          body: await file.readAsBytes(),
-        )
-        .timeout(const Duration(seconds: 60));
+    onProgress?.call(0, 'Uploading…');
+    final uploadRequest = http.StreamedRequest('PUT', Uri.parse(uploadUrl))
+      ..contentLength = size;
+    uploadRequest.headers.addAll(
+      requiredHeaders.map((key, value) => MapEntry(key, value.toString())),
+    );
+    final uploadResponseFuture = _client.send(uploadRequest);
+    var sentBytes = 0;
+    await for (final chunk in file.openRead()) {
+      uploadRequest.sink.add(chunk);
+      sentBytes += chunk.length;
+      onProgress?.call(
+        (sentBytes / size).clamp(0.0, 1.0).toDouble(),
+        'Uploading…',
+      );
+    }
+    await uploadRequest.sink.close();
+    final put = await http.Response.fromStream(
+      await uploadResponseFuture.timeout(const Duration(minutes: 3)),
+    );
     if (put.statusCode < 200 || put.statusCode >= 300) {
       throw WinnaProfileException(
           'Profile image upload failed (' + put.statusCode.toString() + ').');
     }
 
+    onProgress?.call(null, 'Processing and checking image…');
     final complete = await _client
         .post(
           _mediaUri('/uploads/' + assetId + '/complete'),
@@ -461,6 +476,7 @@ class WinnaProfileService {
       if (status.statusCode != 200) continue;
       final value = jsonDecode(status.body);
       if (value is Map && value['status'] == 'READY') {
+        onProgress?.call(1, 'Saving profile image…');
         return _request(
           'PUT',
           path: '/' + purpose.toLowerCase(),
