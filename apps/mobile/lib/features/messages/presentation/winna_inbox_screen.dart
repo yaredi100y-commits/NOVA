@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:record/record.dart';
+import 'package:audioplayers/audioplayers.dart';
+import 'package:video_player/video_player.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 import '../data/winna_messages_service.dart';
 
@@ -323,7 +326,13 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
                               margin: const EdgeInsets.only(bottom: 9),
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                               decoration: BoxDecoration(color: _winnaPanel, borderRadius: BorderRadius.circular(17)),
-                              child: Text(message.body, style: const TextStyle(color: Color(0xFF111827))),
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                                if (message.body.isNotEmpty) Text(message.body, style: const TextStyle(color: Color(0xFF111827))),
+                                ...message.attachments.map((attachment) => Padding(
+                                  padding: const EdgeInsets.only(top: 6),
+                                  child: _WinnaAttachmentView(attachment: attachment),
+                                )),
+                              ]),
                             ),
                           );
                         },
@@ -366,4 +375,100 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
       ),
     ]),
   );
+}
+
+
+class _WinnaAttachmentView extends StatefulWidget {
+  const _WinnaAttachmentView({required this.attachment});
+  final WinnaMessageAttachment attachment;
+
+  @override
+  State<_WinnaAttachmentView> createState() => _WinnaAttachmentViewState();
+}
+
+class _WinnaAttachmentViewState extends State<_WinnaAttachmentView> {
+  AudioPlayer? _audioPlayer;
+  VideoPlayerController? _videoController;
+  bool _audioPlaying = false;
+  Future<void>? _videoInit;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.attachment.kind == 'VIDEO' && widget.attachment.downloadUrl.isNotEmpty) {
+      _videoController = VideoPlayerController.networkUrl(Uri.parse(widget.attachment.downloadUrl));
+      _videoInit = _videoController!.initialize();
+    }
+  }
+
+  Future<void> _toggleAudio() async {
+    final url = widget.attachment.downloadUrl;
+    if (url.isEmpty) return;
+    _audioPlayer ??= AudioPlayer();
+    if (_audioPlaying) {
+      await _audioPlayer!.pause();
+      if (mounted) setState(() => _audioPlaying = false);
+    } else {
+      await _audioPlayer!.play(UrlSource(url));
+      if (mounted) setState(() => _audioPlaying = true);
+      _audioPlayer!.onPlayerComplete.listen((_) {
+        if (mounted) setState(() => _audioPlaying = false);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _audioPlayer?.dispose();
+    _videoController?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.attachment;
+    if (item.downloadUrl.isEmpty) return Text(item.fileName, style: const TextStyle(color: Colors.black54));
+    if (item.kind == 'IMAGE') {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Image.network(item.downloadUrl, width: 220, height: 170, fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const SizedBox(width: 220, height: 70, child: Center(child: Icon(Icons.broken_image_outlined)))),
+      );
+    }
+    if (item.kind == 'VIDEO') {
+      return FutureBuilder<void>(
+        future: _videoInit,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done || _videoController == null) {
+            return const SizedBox(width: 220, height: 120, child: Center(child: CircularProgressIndicator()));
+          }
+          if (snapshot.hasError) return const Text('Video preview unavailable');
+          return SizedBox(
+            width: 220,
+            child: Column(children: [
+              AspectRatio(aspectRatio: _videoController!.value.aspectRatio, child: VideoPlayer(_videoController!)),
+              IconButton(onPressed: () => setState(() {
+                _videoController!.value.isPlaying ? _videoController!.pause() : _videoController!.play();
+              }), icon: Icon(_videoController!.value.isPlaying ? Icons.pause_circle : Icons.play_circle, color: _winnaBlue, size: 34)),
+            ]),
+          );
+        },
+      );
+    }
+    if (item.kind == 'AUDIO') {
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        IconButton(onPressed: _toggleAudio, icon: Icon(_audioPlaying ? Icons.pause_circle : Icons.play_circle, color: _winnaBlue, size: 32)),
+        Flexible(child: Text(item.fileName, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      ]);
+    }
+    return InkWell(
+      onTap: () => launchUrl(Uri.parse(item.downloadUrl), mode: LaunchMode.externalApplication),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.description_outlined, color: _winnaBlue),
+        const SizedBox(width: 7),
+        Flexible(child: Text(item.fileName, maxLines: 1, overflow: TextOverflow.ellipsis)),
+        const Icon(Icons.open_in_new, size: 15),
+      ]),
+    );
+  }
 }
