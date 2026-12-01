@@ -171,6 +171,8 @@ class _WinnaStoryComposerScreenState extends State<WinnaStoryComposerScreen> {
   File? _file;
   String? _filename;
   bool _publishing = false;
+  double? _uploadProgress;
+  String _uploadStage = 'Preparing upload…';
   String? _error;
 
   Future<void> _chooseMedia() async {
@@ -198,14 +200,25 @@ class _WinnaStoryComposerScreenState extends State<WinnaStoryComposerScreen> {
       setState(() => _error = 'Choose a photo or video first.');
       return;
     }
-    setState(() { _publishing = true; _error = null; });
+    setState(() { _publishing = true; _uploadProgress = 0; _uploadStage = 'Preparing upload…'; _error = null; });
     try {
-      await _service.publishStory(file: file, expiry: _expiry, caption: _caption.text);
+      await _service.publishStory(
+        file: file,
+        expiry: _expiry,
+        caption: _caption.text,
+        onProgress: (progress, stage) {
+          if (!mounted) return;
+          setState(() {
+            _uploadProgress = progress;
+            _uploadStage = stage;
+          });
+        },
+      );
       if (mounted) Navigator.of(context).pop(true);
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
-      if (mounted) setState(() => _publishing = false);
+      if (mounted) setState(() { _publishing = false; _uploadProgress = null; });
     }
   }
 
@@ -265,6 +278,44 @@ class _WinnaStoryComposerScreenState extends State<WinnaStoryComposerScreen> {
       RadioListTile<String>(value: 'ONE_WEEK', groupValue: _expiry,
         onChanged: _publishing ? null : (value) => setState(() => _expiry = value!),
         title: const Text('1 week')),
+      if (_publishing) ...[
+        const SizedBox(height: 14),
+        Center(
+          child: SizedBox(
+            width: 94,
+            height: 94,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                SizedBox.expand(
+                  child: CircularProgressIndicator(
+                    value: _uploadProgress,
+                    strokeWidth: 8,
+                    strokeCap: StrokeCap.round,
+                    backgroundColor: const Color(0xFFE5E7EB),
+                    valueColor: const AlwaysStoppedAnimation<Color>(_storiesBlue),
+                  ),
+                ),
+                Text(
+                  _uploadProgress == null
+                      ? '…'
+                      : '${(_uploadProgress! * 100).round()}%',
+                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Center(
+          child: Text(
+            _uploadStage,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.black54),
+          ),
+        ),
+        const SizedBox(height: 14),
+      ],
       if (_error != null) Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: Text(_error!, style: const TextStyle(color: Colors.red)),
