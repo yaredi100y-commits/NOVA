@@ -125,7 +125,6 @@ class _WinnaStoriesStripState extends State<WinnaStoriesStrip> {
                     : <String, dynamic>{};
                 final name = (profile['displayName'] ?? profile['username'] ?? 'WINNA user').toString();
                 final avatar = profile['avatarUrl']?.toString();
-                final media = story['thumbnailUrl']?.toString() ?? story['mediaUrl']?.toString();
                 return SizedBox(
                   width: 78,
                   child: InkWell(
