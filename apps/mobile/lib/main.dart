@@ -166,6 +166,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
   int _unreadNotificationCount = 0;
   Timer? _notificationRefreshTimer;
   StreamSubscription<RemoteMessage>? _foregroundPushSubscription;
+  StreamSubscription<RemoteMessage>? _openedPushSubscription;
   final WinnaAuthService _authService = WinnaAuthService();
   final WinnaNotificationsService _notificationsService = WinnaNotificationsService();
   final WinnaMessagesService _realtimeService = WinnaMessagesService();
@@ -179,7 +180,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     _startRealtimeEvents();
     _registerPushIfReady();
     if (WinnaPushService.isReady) {
-      WinnaPushService.onMessageOpenedApp.listen(_handlePushOpened);
+      _openedPushSubscription = WinnaPushService.onMessageOpenedApp.listen(_handlePushOpened);
       _foregroundPushSubscription = WinnaPushService.onForegroundMessage.listen((message) {
         _refreshUnreadNotificationCount();
         if (!mounted) return;
@@ -237,18 +238,37 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     try { authenticated = await _authService.hasSession(); } catch (_) {}
     if (!mounted) return;
     if (!authenticated) {
-      await _openNotifications();
+      await _openAccount();
+      if (!mounted) return;
+      try { authenticated = await _authService.hasSession(); } catch (_) {}
+      if (!authenticated) return;
+    }
+
+    final notificationId = message.data['notificationId']?.toString();
+    if (notificationId != null && notificationId.isNotEmpty) {
+      try { await _notificationsService.markRead(notificationId); } catch (_) {}
+    }
+
+    final resourceType = message.data['resourceType']?.toString().toUpperCase();
+    final resourceId = message.data['resourceId']?.toString();
+    if (resourceId == null || resourceId.isEmpty) {
+      await _openInbox(initialTab: 1);
       return;
     }
-    final resourceType = message.data['resourceType']?.toString();
-    final resourceId = message.data['resourceId']?.toString();
-    if (resourceType == 'CONTENT' && resourceId != null && resourceId.isNotEmpty) {
-      Navigator.of(context).push(MaterialPageRoute<void>(
+
+    if (resourceType == 'CONTENT') {
+      await Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => WinnaContentDetailScreen(contentId: resourceId),
       ));
-    } else {
-      await _openNotifications();
+      return;
     }
+
+    if (resourceType == 'MESSAGE') {
+      await _openInbox(initialTab: 0, initialConversationId: resourceId);
+      return;
+    }
+
+    await _openInbox(initialTab: 1);
   }
 
   Future<void> _refreshUnreadNotificationCount() async {
@@ -290,6 +310,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
   void dispose() {
     _notificationRefreshTimer?.cancel();
     _foregroundPushSubscription?.cancel();
+    _openedPushSubscription?.cancel();
     _realtimeSubscription?.cancel();
     _realtimeService.close();
     _authService.close();
@@ -317,7 +338,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
 
   Future<void> _openNotifications() async => _openInbox(initialTab: 1);
 
-  Future<void> _openInbox({int initialTab = 0}) async {
+  Future<void> _openInbox({int initialTab = 0, String? initialConversationId}) async {
     var authenticated = false;
     if (WinnaApiConfig.isConfigured) {
       try {
@@ -338,7 +359,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     await _startRealtimeEvents();
     await _refreshUnreadNotificationCount();
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => _WinnaInboxHubScreen(initialTab: initialTab),
+      builder: (_) => _WinnaInboxHubScreen(initialTab: initialTab, initialConversationId: initialConversationId),
     ));
   }
 
@@ -1294,8 +1315,9 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
 }
 
 class _WinnaInboxHubScreen extends StatelessWidget {
-  const _WinnaInboxHubScreen({this.initialTab = 0});
+  const _WinnaInboxHubScreen({this.initialTab = 0, this.initialConversationId});
   final int initialTab;
+  final String? initialConversationId;
   @override
   Widget build(BuildContext context) => DefaultTabController(
     length: 2,
@@ -1308,9 +1330,9 @@ class _WinnaInboxHubScreen extends StatelessWidget {
           Tab(text: 'Notifications', icon: Icon(Icons.notifications_none)),
         ]),
       ),
-      body: const TabBarView(children: [
-        WinnaInboxScreen(embedded: true),
-        WinnaNotificationsScreen(embedded: true),
+      body: TabBarView(children: [
+        WinnaInboxScreen(embedded: true, initialConversationId: initialConversationId),
+        const WinnaNotificationsScreen(embedded: true),
       ]),
     ),
   );
