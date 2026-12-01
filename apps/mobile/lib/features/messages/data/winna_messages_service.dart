@@ -39,15 +39,27 @@ class WinnaConversation {
   }
 }
 
+class WinnaMessageAttachment {
+  const WinnaMessageAttachment({required this.id, required this.kind, required this.fileName, required this.mimeType, required this.downloadUrl});
+  final String id, kind, fileName, mimeType, downloadUrl;
+  factory WinnaMessageAttachment.fromJson(Map<String, dynamic> json) => WinnaMessageAttachment(
+    id: json['id']?.toString() ?? '', kind: json['kind']?.toString() ?? 'DOCUMENT',
+    fileName: json['fileName']?.toString() ?? 'Attachment', mimeType: json['mimeType']?.toString() ?? 'application/octet-stream',
+    downloadUrl: json['downloadUrl']?.toString() ?? '',
+  );
+}
+
 class WinnaChatMessage {
-  const WinnaChatMessage({required this.id, required this.body, required this.createdAt, required this.senderId});
+  const WinnaChatMessage({required this.id, required this.body, required this.createdAt, required this.senderId, required this.attachments});
   final String id, body, senderId;
+  final List<WinnaMessageAttachment> attachments;
   final DateTime? createdAt;
   factory WinnaChatMessage.fromJson(Map<String, dynamic> json) => WinnaChatMessage(
     id: json['id']?.toString() ?? '',
     body: json['body']?.toString() ?? '',
     createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? ''),
     senderId: json['senderId']?.toString() ?? '',
+    attachments: (json['attachments'] is List ? (json['attachments'] as List).whereType<Map>().map((e) => WinnaMessageAttachment.fromJson(Map<String,dynamic>.from(e))).toList() : const <WinnaMessageAttachment>[]),
   );
 }
 
