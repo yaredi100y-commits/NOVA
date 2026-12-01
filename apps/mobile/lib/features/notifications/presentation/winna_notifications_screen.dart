@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../data/winna_notifications_service.dart';
+import '../../messages/presentation/winna_inbox_screen.dart';
 
 const _blue = Color(0xFF20BFFF);
 const _panel = Color(0xFFF3F6FA);
@@ -20,12 +21,14 @@ class _WinnaNotificationsScreenState extends State<WinnaNotificationsScreen> {
   void dispose() { _service.close(); super.dispose(); }
   Future<void> _reload() async { final f = _service.fetchNotifications(); setState(() => _future = f); await f; }
   String _category(WinnaNotification n) {
+    if (n.resourceType == 'MESSAGE') return 'Messages';
     if (n.type == 'SYSTEM') return 'System';
     if (n.type.contains('MESSAGE')) return 'Messages';
     if (n.type == 'FOLLOWED' || n.type.startsWith('FOLLOW_') || n.type.contains('COMMENT') || n.type == 'REPLY' || n.type.contains('REACTION')) return 'Social';
     return 'Other';
   }
   IconData _icon(WinnaNotification n) {
+    if (n.resourceType == 'MESSAGE') return Icons.chat_bubble_outline;
     if (n.type.startsWith('FOLLOW')) return Icons.person_add_alt_1_outlined;
     if (n.type == 'COMMENT' || n.type == 'REPLY') return Icons.mode_comment_outlined;
     if (n.type.contains('REACTION')) return Icons.favorite_border;
@@ -52,6 +55,10 @@ class _WinnaNotificationsScreenState extends State<WinnaNotificationsScreen> {
     if (!mounted) return;
     if (n.resourceType == 'CONTENT' && n.resourceId != null && widget.onOpenContent != null) {
       widget.onOpenContent!(n.resourceId!);
+    } else if (n.resourceType == 'MESSAGE' && n.resourceId != null) {
+      Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => WinnaChatScreen(conversationId: n.resourceId!, title: 'WINNA conversation'),
+      ));
     } else if (n.resourceType == 'follow_request') {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Follow-request and profile destination will be connected with the Profile screen.')));
