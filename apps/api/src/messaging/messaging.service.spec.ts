@@ -8,6 +8,7 @@ describe('MessagingService', () => {
     conversation: { upsert: jest.fn(), create: jest.fn(), findMany: jest.fn(), findFirst: jest.fn(), update: jest.fn() },
     conversationParticipant: { findUnique: jest.fn(), findMany: jest.fn(), updateMany: jest.fn() },
     directMessage: { findMany: jest.fn(), findFirst: jest.fn(), count: jest.fn(), create: jest.fn() },
+    messageReceipt: { updateMany: jest.fn() },
     mediaAsset: { findMany: jest.fn() },
   };
   const media = { createMessageAttachmentDownloadUrl: jest.fn() };
