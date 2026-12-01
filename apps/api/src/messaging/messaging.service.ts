@@ -22,6 +22,64 @@ export class MessagingService {
     if (block) throw new ForbiddenException('Messaging is unavailable for one of these users.');
   }
 
+
+  async heartbeat(userId: string) {
+    const presence = await this.prisma.userPresence.upsert({
+      where: { userId },
+      create: { userId, lastSeenAt: new Date() },
+      update: { lastSeenAt: new Date() },
+      select: { lastSeenAt: true },
+    });
+    return { lastSeenAt: presence.lastSeenAt };
+  }
+
+  async setTyping(userId: string, conversationId: string, isTyping: boolean) {
+    await this.assertParticipant(userId, conversationId);
+    if (!isTyping) {
+      await this.prisma.typingIndicator.deleteMany({ where: { conversationId, userId } });
+      return { typing: false };
+    }
+    const expiresAt = new Date(Date.now() + 6000);
+    await this.prisma.typingIndicator.upsert({
+      where: { conversationId_userId: { conversationId, userId } },
+      create: { conversationId, userId, expiresAt },
+      update: { expiresAt },
+    });
+    return { typing: true, expiresAt };
+  }
+
+  async getConversationPresence(userId: string, conversationId: string) {
+    await this.assertParticipant(userId, conversationId);
+    const members = await this.prisma.conversationParticipant.findMany({
+      where: { conversationId, userId: { not: userId } },
+      select: {
+        userId: true,
+        user: { select: { profile: { select: { displayName: true, username: true } }, presence: { select: { lastSeenAt: true } } } },
+      },
+    });
+    const now = Date.now();
+    const typing = await this.prisma.typingIndicator.findMany({
+      where: { conversationId, userId: { not: userId }, expiresAt: { gt: new Date(now) } },
+      select: { userId: true, user: { select: { profile: { select: { displayName: true, username: true } } } } },
+    });
+    return {
+      members: members.map((member) => {
+        const lastSeenAt = member.user.presence?.lastSeenAt ?? null;
+        return {
+          userId: member.userId,
+          displayName: member.user.profile?.displayName ?? member.user.profile?.username ?? 'WINNA user',
+          username: member.user.profile?.username ?? '',
+          online: !!lastSeenAt && now - lastSeenAt.getTime() < 45000,
+          lastSeenAt,
+        };
+      }),
+      typing: typing.map((item) => ({
+        userId: item.userId,
+        displayName: item.user.profile?.displayName ?? item.user.profile?.username ?? 'Someone',
+      })),
+    };
+  }
+
   async startConversation(userId: string, username: string) {
     const normalized = username.trim().replace(/^@/, '').toLowerCase();
     const target = await this.prisma.profile.findFirst({
