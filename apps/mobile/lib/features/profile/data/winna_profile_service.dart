@@ -238,6 +238,9 @@ class WinnaProfileService {
     return _engagementRequest('GET', '/content/$contentId/engagement');
   }
 
+  Future<Map<String, dynamic>> fetchCommentContext(String commentId) =>
+      _engagementRequest('GET', '/comments/${Uri.encodeComponent(commentId)}/context');
+
   Future<List<Map<String, dynamic>>> fetchContentComments(String contentId) async {
     final result = await _engagementRequest('GET', '/content/$contentId/comments?limit=50');
     final items = result['items'];
