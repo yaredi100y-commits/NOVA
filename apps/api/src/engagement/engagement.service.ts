@@ -136,9 +136,9 @@ export class EngagementService {
       actorId: authorId,
       type: NotificationType.REPLY,
       title: 'New reply',
-      body: 'Someone replied to your comment.',
-      resourceType: 'COMMENT',
-      resourceId: parentId,
+      body: 'Someone replied to your comment on a post or clip.',
+      resourceType: 'CONTENT',
+      resourceId: parent.contentId,
     });
     return reply;
   }
