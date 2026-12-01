@@ -290,7 +290,7 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
     _refreshTimer?.cancel();
     _controller.dispose();
     _scrollController.dispose();
-    _recorder.dispose();
+    unawaited(_recorder.dispose());
     _service.close();
     super.dispose();
   }
@@ -417,8 +417,8 @@ class _WinnaAttachmentViewState extends State<_WinnaAttachmentView> {
 
   @override
   void dispose() {
-    _audioPlayer?.dispose();
-    _videoController?.dispose();
+    if (_audioPlayer != null) unawaited(_audioPlayer!.dispose());
+    if (_videoController != null) unawaited(_videoController!.dispose());
     super.dispose();
   }
 
