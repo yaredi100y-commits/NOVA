@@ -196,7 +196,7 @@ class WinnaMessagesService {
     if (complete.statusCode < 200 || complete.statusCode >= 300) {
       throw WinnaMessageException('Could not complete file upload (' + complete.statusCode.toString() + ').');
     }
-    for (var attempt = 0; attempt < 30; attempt++) {
+    for (var attempt = 0; attempt < 240; attempt++) {
       await Future<void>.delayed(const Duration(seconds: 2));
       final status = await _client.get(_mediaUri('/' + assetId), headers: {'Authorization': 'Bearer ' + token, 'Accept': 'application/json'});
       if (status.statusCode != 200) continue;
