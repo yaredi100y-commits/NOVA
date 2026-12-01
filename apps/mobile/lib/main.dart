@@ -18,6 +18,7 @@ import 'package:nova_mobile/features/content/presentation/winna_content_detail_s
 import 'package:nova_mobile/features/notifications/data/winna_notifications_service.dart';
 import 'package:nova_mobile/features/profile/data/winna_profile_service.dart';
 import 'package:nova_mobile/features/profile/presentation/winna_edit_profile_screen.dart';
+import 'package:nova_mobile/features/profile/presentation/winna_playlist_detail_screen.dart';
 import 'package:nova_mobile/l10n/app_localizations.dart';
 
 const _panel = Color(0xFFF3F6FA);
@@ -1278,6 +1279,7 @@ class _ProfileTabState extends State<_ProfileTab> {
   String? _contentError;
   Map<String, dynamic> _stats = {};
   List<Map<String, dynamic>> _myContent = [];
+  List<Map<String, dynamic>> _playlists = [];
   int _profileContentTab = 0;
 
   static const names = <String, String>{
@@ -1324,11 +1326,13 @@ class _ProfileTabState extends State<_ProfileTab> {
       final values = await Future.wait([
         _profileService.fetchMyStats(),
         _profileService.fetchMyContent(),
+        _profileService.fetchMyPlaylists(),
       ]);
       if (!mounted) return;
       setState(() {
         _stats = values[0] as Map<String, dynamic>;
         _myContent = values[1] as List<Map<String, dynamic>>;
+        _playlists = values[2] as List<Map<String, dynamic>>;
         _contentLoading = false;
       });
     } catch (error) {
@@ -1555,6 +1559,128 @@ class _ProfileTabState extends State<_ProfileTab> {
     );
   }
 
+
+  Widget _playlistContent() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Align(
+        alignment: Alignment.centerRight,
+        child: FilledButton.icon(
+          onPressed: _contentLoading ? null : _createPlaylist,
+          icon: const Icon(Icons.add),
+          label: const Text('Create playlist'),
+          style: FilledButton.styleFrom(backgroundColor: _blue, foregroundColor: Colors.white),
+        ),
+      ),
+      const SizedBox(height: 10),
+      if (_playlists.isEmpty)
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(12)),
+          child: const Column(children: [
+            Icon(Icons.queue_music_outlined, size: 36, color: _blue),
+            SizedBox(height: 8),
+            Text('No playlists yet', style: TextStyle(fontWeight: FontWeight.bold)),
+            SizedBox(height: 4),
+            Text('Create a playlist to organise your posts, videos and audio.',
+              textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
+          ]),
+        )
+      else
+        ..._playlists.map((playlist) {
+          final count = playlist['_count'] is Map
+              ? (playlist['_count'] as Map)['items'] ?? 0 : 0;
+          final id = playlist['id']?.toString() ?? '';
+          return Card(
+            color: _panel,
+            child: ListTile(
+              leading: const CircleAvatar(
+                backgroundColor: Color(0xFFE1F5FE),
+                child: Icon(Icons.queue_music, color: _blue),
+              ),
+              title: Text(playlist['name']?.toString() ?? 'Playlist'),
+              subtitle: Text('$count items · ${playlist['visibility'] ?? 'PRIVATE'}'),
+              onTap: id.isEmpty ? null : () async {
+                await Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => WinnaPlaylistDetailScreen(
+                    playlistId: id,
+                    profileService: _profileService,
+                    ownContent: _myContent,
+                  ),
+                ));
+                if (mounted) await _loadProfileContent();
+              },
+              trailing: IconButton(
+                tooltip: 'Delete playlist',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: id.isEmpty ? null : () => _deletePlaylist(id),
+              ),
+            ),
+          );
+        }),
+    ]);
+  }
+
+  Future<void> _createPlaylist() async {
+    final name = TextEditingController();
+    final description = TextEditingController();
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Create playlist'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: name, maxLength: 80,
+            decoration: const InputDecoration(labelText: 'Playlist name')),
+          TextField(controller: description, maxLength: 500,
+            decoration: const InputDecoration(labelText: 'Description')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Create')),
+        ],
+      ),
+    );
+    final playlistName = name.text.trim();
+    final playlistDescription = description.text.trim();
+    name.dispose();
+    description.dispose();
+    if (result != true || playlistName.isEmpty || !mounted) return;
+    try {
+      await _profileService.createPlaylist(name: playlistName, description: playlistDescription);
+      await _loadProfileContent();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    }
+  }
+
+  Future<void> _deletePlaylist(String id) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete playlist?'),
+        content: const Text('The playlist and its item links will be removed. Your original posts and videos will remain.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await _profileService.deletePlaylist(id);
+      await _loadProfileContent();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    }
+  }
+
   Widget _profileContent() {
     final tabs = const ['Posts', 'Clips', 'Playlists'];
     final visible = _myContent.where((item) {
@@ -1595,18 +1721,7 @@ class _ProfileTabState extends State<_ProfileTab> {
           ]),
         )
       else if (_profileContentTab == 2)
-        Container(
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(12)),
-          child: const Column(children: [
-            Icon(Icons.queue_music_outlined, size: 34, color: _blue),
-            SizedBox(height: 8),
-            Text('Playlists are not available yet', style: TextStyle(fontWeight: FontWeight.bold)),
-            SizedBox(height: 4),
-            Text('Playlist creation and storage have not been added to the WINNA server yet.',
-              textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
-          ]),
-        )
+        _playlistContent()
       else if (visible.isEmpty)
         Container(
           padding: const EdgeInsets.all(22),
