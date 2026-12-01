@@ -52,7 +52,7 @@ class _WinnaInboxScreenState extends State<WinnaInboxScreen> {
     try {
       final id = await _service.createGroup(groupTitle, usernames);
       if (!mounted) return;
-      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WinnaChatScreen(conversationId: id, title: groupTitle, isGroup: true)));
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WinnaChatScreen(conversationId: id, title: groupTitle, isGroup: true, canManageGroup: true)));
       _refresh();
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
@@ -167,7 +167,7 @@ class _WinnaInboxScreenState extends State<WinnaInboxScreen> {
                     : const Icon(Icons.chevron_right, color: Colors.black38),
                 onTap: () async {
                   await Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => WinnaChatScreen(conversationId: item.id, title: item.title, isGroup: item.isGroup),
+                    builder: (_) => WinnaChatScreen(conversationId: item.id, title: item.title, isGroup: item.isGroup, canManageGroup: item.canManageGroup),
                   ));
                   if (mounted) _refresh();
                 },
@@ -188,10 +188,10 @@ class _WinnaInboxScreenState extends State<WinnaInboxScreen> {
 }
 
 class WinnaChatScreen extends StatefulWidget {
-  const WinnaChatScreen({super.key, required this.conversationId, required this.title, this.isGroup = false});
+  const WinnaChatScreen({super.key, required this.conversationId, required this.title, this.isGroup = false, this.canManageGroup = false});
   final String conversationId;
   final String title;
-  final bool isGroup;
+  final bool isGroup, canManageGroup;
   @override
   State<WinnaChatScreen> createState() => _WinnaChatScreenState();
 }
@@ -434,7 +434,7 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
           style: TextStyle(fontSize: 11, color: _typingLabel.isNotEmpty ? _winnaBlue : Colors.black54)),
       ]),
       actions: [
-        if (widget.isGroup)
+        if (widget.isGroup && widget.canManageGroup)
           PopupMenuButton<String>(
             tooltip: 'Group settings',
             onSelected: _manageGroup,
