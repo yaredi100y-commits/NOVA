@@ -1,6 +1,6 @@
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:video_player/video_player.dart';
 
 import '../data/winna_profile_service.dart';
@@ -31,6 +31,7 @@ class _WinnaContentDetailScreenState extends State<WinnaContentDetailScreen> {
   Map<String, dynamic> _engagement = {};
   String? _engagementError;
   bool _reactionBusy = false;
+  bool _saveBusy = false;
 
   @override
   void initState() {
@@ -100,6 +101,45 @@ class _WinnaContentDetailScreenState extends State<WinnaContentDetailScreen> {
     } finally {
       if (mounted) setState(() => _reactionBusy = false);
     }
+  }
+
+  Future<void> _toggleSaved() async {
+    if (_saveBusy) return;
+    final isSaved = _engagement['isSaved'] == true;
+    setState(() => _saveBusy = true);
+    try {
+      if (isSaved) {
+        await widget.profileService.removeSavedContent(widget.contentId);
+      } else {
+        await widget.profileService.saveContent(widget.contentId);
+      }
+      final refreshed = await widget.profileService.fetchContentEngagement(widget.contentId);
+      if (!mounted) return;
+      setState(() => _engagement = refreshed);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(isSaved ? 'Removed from Saved' : 'Saved to your collection')),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not update Saved: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saveBusy = false);
+    }
+  }
+
+  Future<void> _shareContent(Map<String, dynamic> item) async {
+    final title = item['title']?.toString() ?? '';
+    final body = item['body']?.toString() ?? '';
+    final text = [
+      if (title.isNotEmpty) title,
+      if (body.isNotEmpty) body,
+      'Shared from WINNA',
+      'Content ID: ${widget.contentId}',
+    ].join('\n\n');
+    await Share.share(text, subject: title.isEmpty ? 'WINNA content' : title);
   }
 
   Future<void> _openComments() async {
@@ -323,9 +363,14 @@ class _WinnaContentDetailScreenState extends State<WinnaContentDetailScreen> {
               label: const Text('Comments'),
             )),
             Expanded(child: TextButton.icon(
-              onPressed: () => _copyForSharing(item),
+              onPressed: () => _shareContent(item),
               icon: const Icon(Icons.share_outlined),
               label: const Text('Share'),
+            )),
+            Expanded(child: TextButton.icon(
+              onPressed: _saveBusy ? null : _toggleSaved,
+              icon: Icon(_engagement['isSaved'] == true ? Icons.bookmark : Icons.bookmark_border),
+              label: Text(_engagement['isSaved'] == true ? 'Saved' : 'Save'),
             )),
           ]),
         ],
