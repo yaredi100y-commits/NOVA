@@ -22,6 +22,7 @@ import 'package:nova_mobile/features/profile/presentation/winna_edit_profile_scr
 import 'package:nova_mobile/features/profile/presentation/winna_playlist_detail_screen.dart';
 import 'package:nova_mobile/features/profile/presentation/winna_follow_list_screen.dart';
 import 'package:nova_mobile/features/profile/presentation/winna_follow_requests_screen.dart';
+import 'package:nova_mobile/features/profile/presentation/winna_content_detail_screen.dart' as profile_detail;
 import 'package:nova_mobile/features/profile/presentation/winna_saved_content_screen.dart';
 import 'package:nova_mobile/l10n/app_localizations.dart';
 
@@ -250,6 +251,8 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     }
 
     final resourceType = message.data['resourceType']?.toString().toUpperCase();
+    final notificationType = (message.data['notificationType'] ??
+        message.data['type'] ?? '').toString().toUpperCase();
     final resourceId = message.data['resourceId']?.toString();
     if (resourceId == null || resourceId.isEmpty) {
       await _openInbox(initialTab: 1);
@@ -257,9 +260,24 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     }
 
     if (resourceType == 'CONTENT') {
-      await Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => WinnaContentDetailScreen(contentId: resourceId),
-      ));
+      if (notificationType == 'COMMENT' || notificationType == 'REPLY') {
+        final profileService = WinnaProfileService();
+        try {
+          await Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => profile_detail.WinnaContentDetailScreen(
+              profileService: profileService,
+              contentId: resourceId,
+              openCommentsOnLoad: true,
+            ),
+          ));
+        } finally {
+          profileService.close();
+        }
+      } else {
+        await Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => WinnaContentDetailScreen(contentId: resourceId),
+        ));
+      }
       return;
     }
 
