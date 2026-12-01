@@ -761,7 +761,7 @@ class _HomeTabState extends State<_HomeTab> {
 }
 
 class _PublicPostCard extends StatelessWidget {
-  const _PublicPostCard({required this.item, this.onRequireAuth, this.scrollController, this.isVisible = true});
+  const _PublicPostCard({required this.item, required this.onRequireAuth, this.scrollController, this.isVisible = true});
   final PublicContentItem item;
   final Future<bool> Function() onRequireAuth;
   final ScrollController? scrollController;
