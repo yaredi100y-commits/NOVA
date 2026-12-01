@@ -12,7 +12,8 @@ const _winnaBlue = Color(0xFF20BFFF);
 const _winnaPanel = Color(0xFFF3F6FA);
 
 class WinnaInboxScreen extends StatefulWidget {
-  const WinnaInboxScreen({super.key});
+  const WinnaInboxScreen({super.key, this.embedded = false});
+  final bool embedded;
   @override
   State<WinnaInboxScreen> createState() => _WinnaInboxScreenState();
 }
@@ -104,7 +105,7 @@ class _WinnaInboxScreenState extends State<WinnaInboxScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
+    appBar: widget.embedded ? null : AppBar(
       title: const Text('Inbox', style: TextStyle(fontWeight: FontWeight.bold)),
       actions: [
         IconButton(tooltip: 'Create group', onPressed: _newGroup, icon: const Icon(Icons.group_add_outlined, color: _winnaBlue)),
