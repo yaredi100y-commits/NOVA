@@ -376,7 +376,7 @@ class _WinnaStoryViewerScreenState extends State<WinnaStoryViewerScreen> {
       });
       return;
     }
-    _index = widget.initialIndex.clamp(0, widget.stories.length - 1);
+    _index = widget.initialIndex.clamp(0, widget.stories.length - 1).toInt();
     _loadCurrentStory();
   }
 
@@ -405,7 +405,7 @@ class _WinnaStoryViewerScreenState extends State<WinnaStoryViewerScreen> {
           final position = controller.value.position;
           if (duration.inMilliseconds > 0) {
             setState(() {
-              _progress = (position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0);
+              _progress = (position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0).toDouble();
             });
           }
           if (controller.value.hasError) {
@@ -425,7 +425,7 @@ class _WinnaStoryViewerScreenState extends State<WinnaStoryViewerScreen> {
         if (!mounted || _paused) return;
         setState(() {
           _progress = (_progress + _tickDuration.inMilliseconds / _photoDuration.inMilliseconds)
-              .clamp(0.0, 1.0);
+              .clamp(0.0, 1.0).toDouble();
         });
         if (_progress >= 1) _advance();
       });
