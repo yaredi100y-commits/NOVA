@@ -52,7 +52,7 @@ class _WinnaInboxScreenState extends State<WinnaInboxScreen> {
     try {
       final id = await _service.createGroup(groupTitle, usernames);
       if (!mounted) return;
-      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WinnaChatScreen(conversationId: id, title: groupTitle)));
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WinnaChatScreen(conversationId: id, title: groupTitle, isGroup: true)));
       _refresh();
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
@@ -167,7 +167,7 @@ class _WinnaInboxScreenState extends State<WinnaInboxScreen> {
                     : const Icon(Icons.chevron_right, color: Colors.black38),
                 onTap: () async {
                   await Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => WinnaChatScreen(conversationId: item.id, title: item.title),
+                    builder: (_) => WinnaChatScreen(conversationId: item.id, title: item.title, isGroup: item.isGroup),
                   ));
                   if (mounted) _refresh();
                 },
@@ -188,9 +188,10 @@ class _WinnaInboxScreenState extends State<WinnaInboxScreen> {
 }
 
 class WinnaChatScreen extends StatefulWidget {
-  const WinnaChatScreen({super.key, required this.conversationId, required this.title});
+  const WinnaChatScreen({super.key, required this.conversationId, required this.title, this.isGroup = false});
   final String conversationId;
   final String title;
+  final bool isGroup;
   @override
   State<WinnaChatScreen> createState() => _WinnaChatScreenState();
 }
@@ -415,6 +416,11 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
+                                  if (widget.isGroup && !message.isMine)
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 4),
+                                      child: Text(message.senderName, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF075985))),
+                                    ),
                                   if (message.body.isNotEmpty) Text(message.body, style: const TextStyle(color: Color(0xFF111827))),
                                   ...message.attachments.map((attachment) => Padding(
                                     padding: const EdgeInsets.only(top: 6),
