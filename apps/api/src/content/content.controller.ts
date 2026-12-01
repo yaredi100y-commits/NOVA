@@ -48,6 +48,15 @@ export class ContentController {
   }
 
 
+  @Get('users/:userId')
+  @Header('Cache-Control', 'private, no-store')
+  listUserContent(
+    @Req() req: AuthenticatedRequest,
+    @Param('userId', ParseUUIDPipe) userId: string,
+  ) {
+    return this.content.listUserContent(req.user.sub, userId);
+  }
+
   @Get(':contentId/media')
   @Header('Cache-Control', 'private, no-store')
   async getMedia(
