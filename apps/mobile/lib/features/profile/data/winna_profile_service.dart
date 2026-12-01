@@ -167,6 +167,44 @@ class WinnaProfileService {
     }).where((user) => user['id'] != null && user['profile'] is Map).toList(growable: false);
   }
 
+  Future<Map<String, dynamic>> fetchPublicProfile(String username) =>
+      _request('GET', path: '/${Uri.encodeComponent(username)}');
+
+  Future<Map<String, dynamic>> fetchFollowStatus(String userId) async {
+    final token = await _token();
+    final response = await _client.get(
+      Uri.parse(_base + '/api/v1/users/' + userId + '/follow-status'),
+      headers: {'Accept': 'application/json', 'Authorization': 'Bearer ' + token},
+    ).timeout(const Duration(seconds: 20));
+    final decoded = response.body.isEmpty ? null : jsonDecode(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300 || decoded is! Map) {
+      throw WinnaProfileException('Could not load follow status (HTTP ${response.statusCode}).');
+    }
+    return Map<String, dynamic>.from(decoded);
+  }
+
+  Future<Map<String, dynamic>> followUser(String userId) =>
+      _followRequest(userId, follow: true);
+
+  Future<Map<String, dynamic>> unfollowUser(String userId) =>
+      _followRequest(userId, follow: false);
+
+  Future<Map<String, dynamic>> _followRequest(String userId, {required bool follow}) async {
+    final token = await _token();
+    final uri = Uri.parse(_base + '/api/v1/users/' + userId + '/follow');
+    final headers = {'Accept': 'application/json', 'Authorization': 'Bearer ' + token};
+    final response = follow
+        ? await _client.post(uri, headers: headers).timeout(const Duration(seconds: 20))
+        : await _client.delete(uri, headers: headers).timeout(const Duration(seconds: 20));
+    final decoded = response.body.isEmpty ? <String, dynamic>{} : jsonDecode(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300 || decoded is! Map) {
+      final message = decoded is Map ? decoded['message'] : null;
+      throw WinnaProfileException(message is List ? message.join(', ') :
+        message?.toString() ?? 'Follow action failed (HTTP ${response.statusCode}).');
+    }
+    return Map<String, dynamic>.from(decoded);
+  }
+
   Future<Map<String, dynamic>> fetchMyProfile() => _request('GET');
 
   Future<Map<String, dynamic>> updateMyProfile({
