@@ -1,8 +1,10 @@
 import {
   BadRequestException,
   ConflictException,
+  Inject,
   Injectable,
   UnauthorizedException,
+  forwardRef,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
@@ -17,6 +19,7 @@ import { ResetPasswordDto } from './dto/reset-password.dto';
 import { EmailDeliveryService } from './email-delivery.service';
 import { HttpMetricsService } from '../health/http-metrics.service';
 import { SecurityAuditService } from '../security/security-audit.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class AuthService {
@@ -27,6 +30,8 @@ export class AuthService {
     private readonly email: EmailDeliveryService,
     private readonly securityMetrics: HttpMetricsService,
     private readonly securityAudit: SecurityAuditService,
+    @Inject(forwardRef(() => NotificationsService))
+    private readonly notifications: NotificationsService,
   ) {}
 
   private hashCode(userId: string, purpose: string, code: string): string {
@@ -137,6 +142,14 @@ export class AuthService {
       where: { id: user.id },
       data: { status: 'ACTIVE', emailVerifiedAt: new Date() },
     });
+    await this.notifications.create({
+      recipientId: user.id,
+      type: 'SYSTEM',
+      title: 'Welcome to WINNA',
+      body: 'Your email is verified and your account is now active.',
+      resourceType: 'ACCOUNT',
+      resourceId: 'email-verified',
+    });
     return { message: 'Email verified. You can now sign in.' };
   }
 
@@ -178,6 +191,14 @@ export class AuthService {
           metadata: { revokedSessions: revoked.count },
         },
       });
+    });
+    await this.notifications.create({
+      recipientId: user.id,
+      type: 'SYSTEM',
+      title: 'Password changed',
+      body: 'Your WINNA password was changed and existing sessions were signed out. If you did not make this change, contact support.',
+      resourceType: 'SECURITY',
+      resourceId: 'password-reset',
     });
     return { message: 'Password updated. Please sign in again.' };
   }
