@@ -367,4 +367,18 @@ export class MediaStorageService {
     const url = await this.createDeliveryUrl(asset.processedObjectKey, expiresInSeconds);
     return { url, expiresInSeconds };
   }
+
+  async createMessageAttachmentDownloadUrl(assetId: string): Promise<string> {
+    const asset = await this.prisma.mediaAsset.findFirst({
+      where: {
+        id: assetId,
+        purpose: MediaPurpose.CONTENT,
+        status: MediaAssetStatus.READY,
+        processedObjectKey: { not: null },
+      },
+      select: { processedObjectKey: true },
+    });
+    if (!asset?.processedObjectKey) throw new NotFoundException('Message attachment is not ready');
+    return this.createDeliveryUrl(asset.processedObjectKey, this.ttl('MEDIA_DOWNLOAD_URL_TTL_SECONDS', 300));
+  }
 }
