@@ -102,6 +102,40 @@ class WinnaProfileService {
     }
   }
 
+  Future<Map<String, dynamic>> fetchMyStats() async {
+    final token = await _token();
+    final response = await _client.get(
+      _uri('/stats'),
+      headers: {'Accept': 'application/json', 'Authorization': 'Bearer ' + token},
+    ).timeout(const Duration(seconds: 20));
+    if (response.statusCode != 200) {
+      throw WinnaProfileException('Could not load profile statistics (HTTP ${response.statusCode}).');
+    }
+    final value = jsonDecode(response.body);
+    if (value is! Map<String, dynamic>) {
+      throw const WinnaProfileException('Invalid profile statistics response.');
+    }
+    return value;
+  }
+
+  Future<List<Map<String, dynamic>>> fetchMyContent() async {
+    final token = await _token();
+    final base = _base;
+    if (base.isEmpty) throw const WinnaProfileException('WINNA server is not connected yet.');
+    final response = await _client.get(
+      Uri.parse(base + '/api/v1/content/me'),
+      headers: {'Accept': 'application/json', 'Authorization': 'Bearer ' + token},
+    ).timeout(const Duration(seconds: 25));
+    if (response.statusCode != 200) {
+      throw WinnaProfileException('Could not load your content (HTTP ${response.statusCode}).');
+    }
+    final value = jsonDecode(response.body);
+    if (value is! List) {
+      throw const WinnaProfileException('Invalid profile content response.');
+    }
+    return value.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList(growable: false);
+  }
+
   Future<Map<String, dynamic>> fetchMyProfile() => _request('GET');
 
   Future<Map<String, dynamic>> updateMyProfile({
