@@ -6,6 +6,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CreateAnnouncementDto } from './dto/create-announcement.dto';
+import { UpdateNotificationPreferencesDto } from './dto/update-notification-preferences.dto';
 import { NotificationsService } from './notifications.service';
 import { FcmService } from './fcm.service';
 import { RegisterPushTokenDto } from './dto/register-push-token.dto';
@@ -26,6 +27,19 @@ export class NotificationsController {
   @Roles('ADMIN', 'SUPER_ADMIN')
   broadcastSystemAnnouncement(@Body() dto: CreateAnnouncementDto) {
     return this.notifications.broadcastSystemAnnouncement(dto);
+  }
+
+  @Get('preferences')
+  getPreferences(@Req() req: AuthenticatedRequest) {
+    return this.notifications.getPreferences(req.user.sub);
+  }
+
+  @Patch('preferences')
+  updatePreferences(
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: UpdateNotificationPreferencesDto,
+  ) {
+    return this.notifications.updatePreferences(req.user.sub, dto);
   }
 
   @Post('devices')
