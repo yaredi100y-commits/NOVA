@@ -21,14 +21,29 @@ class WinnaInboxScreen extends StatefulWidget {
 class _WinnaInboxScreenState extends State<WinnaInboxScreen> {
   final _service = WinnaMessagesService();
   late Future<List<WinnaConversation>> _future;
+  StreamSubscription<Map<String, dynamic>>? _eventSubscription;
+  Timer? _fallbackRefresh;
 
   @override
   void initState() {
     super.initState();
     _future = _service.fetchConversations();
+    _listenForInboxEvents();
+    _fallbackRefresh = Timer.periodic(const Duration(seconds: 45), (_) => _refresh());
   }
 
-  void _refresh() => setState(() => _future = _service.fetchConversations());
+  void _listenForInboxEvents() {
+    _eventSubscription = _service.messageEvents().listen((event) {
+      final type = event['event']?.toString();
+      if (type == 'message' || type == 'notification') _refresh();
+    }, onError: (_) {
+      // The periodic refresh remains available if the live connection is unavailable.
+    });
+  }
+
+  void _refresh() {
+    if (mounted) setState(() => _future = _service.fetchConversations());
+  }
 
   Future<void> _newGroup() async {
     final title = TextEditingController();
@@ -99,6 +114,8 @@ class _WinnaInboxScreenState extends State<WinnaInboxScreen> {
 
   @override
   void dispose() {
+    _fallbackRefresh?.cancel();
+    _eventSubscription?.cancel();
     _service.close();
     super.dispose();
   }
