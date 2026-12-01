@@ -10,10 +10,12 @@ class WinnaHomeFeedVideo extends StatefulWidget {
     super.key,
     required this.item,
     required this.scrollController,
+    required this.isVisible,
   });
 
   final PublicContentItem item;
   final ScrollController scrollController;
+  final bool isVisible;
 
   @override
   State<WinnaHomeFeedVideo> createState() => _WinnaHomeFeedVideoState();
@@ -36,6 +38,19 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
     WidgetsBinding.instance.addObserver(this);
     widget.scrollController.addListener(_scheduleVisibilityCheck);
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkVisibility());
+  }
+
+  @override
+  void didUpdateWidget(covariant WinnaHomeFeedVideo oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isVisible != widget.isVisible) {
+      if (!widget.isVisible) {
+        _visibleEnough = false;
+        _pause();
+      } else {
+        _scheduleVisibilityCheck();
+      }
+    }
   }
 
   @override
@@ -65,7 +80,7 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
     final fraction = renderObject.size.height <= 0
         ? 0.0
         : visible / renderObject.size.height;
-    final shouldPlay = fraction >= 0.60;
+    final shouldPlay = widget.isVisible && fraction >= 0.60;
     if (shouldPlay == _visibleEnough) return;
     _visibleEnough = shouldPlay;
     if (shouldPlay) {
@@ -76,7 +91,7 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
   }
 
   Future<void> _activate() async {
-    if (!mounted || !_visibleEnough || _userPaused) return;
+    if (!mounted || !widget.isVisible || !_visibleEnough || _userPaused) return;
     final url = widget.item.mediaUrl;
     if (url == null || url.isEmpty) return;
     final previous = _activePlayer;
