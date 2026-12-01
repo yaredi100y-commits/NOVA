@@ -320,13 +320,14 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
         }
       }
       if (group == null || !mounted) return;
+      final selectedGroup = group;
       setState(() {
-        _groupMembers = List<Map<String, dynamic>>.from(group.members);
-        _groupMemberCount = group.memberCount;
-        _membersCanSendMessages = group.membersCanSendMessages;
-        _membersCanAddMembers = group.membersCanAddMembers;
-        _canManageGroup = group.canManageGroup;
-        _groupTitle = group.title;
+        _groupMembers = List<Map<String, dynamic>>.from(selectedGroup.members);
+        _groupMemberCount = selectedGroup.memberCount;
+        _membersCanSendMessages = selectedGroup.membersCanSendMessages;
+        _membersCanAddMembers = selectedGroup.membersCanAddMembers;
+        _canManageGroup = selectedGroup.canManageGroup;
+        _groupTitle = selectedGroup.title;
       });
     } catch (_) {}
   }
