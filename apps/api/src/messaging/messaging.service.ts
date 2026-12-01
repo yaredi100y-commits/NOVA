@@ -138,6 +138,11 @@ export class MessagingService {
 
   async listMessages(userId: string, conversationId: string) {
     await this.assertParticipant(userId, conversationId);
+    // Fetching a message in the recipient's Inbox is the server-confirmed delivery event.
+    await this.prisma.messageReceipt.updateMany({
+      where: { recipientId: userId, deliveredAt: null, message: { conversationId, senderId: { not: userId } } },
+      data: { deliveredAt: new Date() },
+    });
     const [messages] = await Promise.all([
       this.prisma.directMessage.findMany({
         where: { conversationId, deletedAt: null },
@@ -147,6 +152,7 @@ export class MessagingService {
           id: true, senderId: true, body: true, createdAt: true, editedAt: true,
           sender: { select: { profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } },
           attachments: { select: { id: true, assetId: true, kind: true, fileName: true, mimeType: true, sizeBytes: true } },
+          receipts: { select: { recipientId: true, deliveredAt: true, readAt: true } },
         },
       }),
       this.markRead(userId, conversationId),
@@ -176,6 +182,11 @@ export class MessagingService {
 
     const message = await this.prisma.directMessage.create({
       data: {
+        receipts: {
+          create: conversation.participants
+            .filter((participant) => participant.userId !== userId)
+            .map((participant) => ({ recipientId: participant.userId })),
+        },
         conversationId, senderId: userId, body: text,
         attachments: {
           create: assets.map((asset) => {
@@ -194,6 +205,7 @@ export class MessagingService {
       select: {
         id: true, senderId: true, body: true, createdAt: true,
         attachments: { select: { id: true, assetId: true, kind: true, fileName: true, mimeType: true, sizeBytes: true } },
+        receipts: { select: { recipientId: true, deliveredAt: true, readAt: true } },
       },
     });
     await this.prisma.conversation.update({ where: { id: conversationId }, data: { updatedAt: new Date() } });
@@ -212,6 +224,11 @@ export class MessagingService {
   }
 
   async markRead(userId: string, conversationId: string) {
+    const readAt = new Date();
+    await this.prisma.messageReceipt.updateMany({
+      where: { recipientId: userId, readAt: null, message: { conversationId, senderId: { not: userId } } },
+      data: { deliveredAt: readAt, readAt },
+    });
     const result = await this.prisma.conversationParticipant.updateMany({
       where: { conversationId, userId }, data: { lastReadAt: new Date() },
     });
