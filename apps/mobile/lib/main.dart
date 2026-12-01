@@ -448,7 +448,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final pages = <Widget>[
-      _HomeTab(onOpenInbox: _openInbox, onAddStory: _handleAddStory),
+      _HomeTab(onOpenInbox: _openInbox, onAddStory: _handleAddStory, isVisible: _selectedIndex == 0),
       const _DiscoverTab(),
       const _WatchTab(),
       _ListenTab(isVisible: _selectedIndex == 3),
@@ -518,9 +518,10 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
 }
 
 class _HomeTab extends StatefulWidget {
-  const _HomeTab({required this.onOpenInbox, required this.onAddStory});
+  const _HomeTab({required this.onOpenInbox, required this.onAddStory, required this.isVisible});
   final VoidCallback onOpenInbox;
   final Future<void> Function() onAddStory;
+  final bool isVisible;
 
   @override
   State<_HomeTab> createState() => _HomeTabState();
@@ -660,7 +661,7 @@ class _HomeTabState extends State<_HomeTab> {
       ));
     }
     return Column(children: [
-      ..._feedItems.map((item) => _PublicPostCard(item: item, scrollController: _scrollController)),
+      ..._feedItems.map((item) => _PublicPostCard(item: item, scrollController: _scrollController, isVisible: widget.isVisible)),
       if (_isLoadingMore)
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 18),
@@ -746,9 +747,10 @@ class _HomeTabState extends State<_HomeTab> {
 }
 
 class _PublicPostCard extends StatelessWidget {
-  const _PublicPostCard({required this.item, this.scrollController});
+  const _PublicPostCard({required this.item, this.scrollController, this.isVisible = true});
   final PublicContentItem item;
   final ScrollController? scrollController;
+  final bool isVisible;
 
   void _open(BuildContext context) {
     WinnaHomeFeedVideo.pauseAll();
@@ -776,7 +778,7 @@ class _PublicPostCard extends StatelessWidget {
       );
     }
     if (isVideo && mediaUrl?.isNotEmpty == true && scrollController != null) {
-      return WinnaHomeFeedVideo(item: item, scrollController: scrollController!);
+      return WinnaHomeFeedVideo(item: item, scrollController: scrollController!, isVisible: isVisible);
     }
     final previewUrl = isVideo ? thumbnailUrl : mediaUrl;
     if (previewUrl == null || previewUrl.isEmpty) {
