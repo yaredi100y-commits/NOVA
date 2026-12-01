@@ -83,7 +83,7 @@ describe('NotificationsService notification preferences', () => {
 
     await service.create({
       recipientId: 'user-1',
-      type: 'MESSAGE',
+      type: 'SYSTEM',
       title: 'New message',
       body: 'You have a message',
       resourceType: 'MESSAGE',
