@@ -254,41 +254,9 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     'es': 'Español',
   };
 
-  Future<void> _openNotifications() async {
-    if (!WinnaApiConfig.isConfigured) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Notifications will connect after the WINNA server is configured.')),
-      );
-      return;
-    }
-    var authenticated = false;
-    try {
-      authenticated = await _authService.hasSession();
-    } catch (_) {
-      authenticated = false;
-    }
-    if (!mounted) return;
-    if (!authenticated) {
-      final result = await Navigator.of(context).push<bool>(
-        MaterialPageRoute<bool>(builder: (_) => const WinnaAuthScreen()),
-      );
-      authenticated = result == true;
-    }
-    if (!mounted || !authenticated) return;
-    await _registerPushIfReady();
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => WinnaNotificationsScreen(
-        onOpenContent: (contentId) {
-          Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => WinnaContentDetailScreen(contentId: contentId),
-          ));
-        },
-      ),
-    ));
-    await _refreshUnreadNotificationCount();
-  }
+  Future<void> _openNotifications() async => _openInbox(initialTab: 1);
 
-  Future<void> _openInbox() async {
+  Future<void> _openInbox({int initialTab = 0}) async {
     var authenticated = false;
     if (WinnaApiConfig.isConfigured) {
       try {
@@ -307,7 +275,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     if (!mounted || !authenticated) return;
     await _registerPushIfReady();
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => const WinnaInboxScreen(),
+      builder: (_) => _WinnaInboxHubScreen(initialTab: initialTab),
     ));
   }
 
@@ -326,12 +294,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
       const _DiscoverTab(),
       const _WatchTab(),
       _ListenTab(isVisible: _selectedIndex == 3),
-      _SectionTab(
-        title: l10n.profile,
-        subtitle: 'Your account, activity and personal settings.',
-        icon: Icons.person_outline,
-        details: const ['Your profile', 'Account settings', 'Saved items'],
-      ),
+      _ProfileTab(locale: widget.locale, onLocaleChanged: widget.onLocaleChanged, onOpenAccount: _openAccount),
     ];
 
     return Scaffold(
@@ -339,64 +302,24 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
         title: Text(titles[_selectedIndex], style: const TextStyle(fontWeight: FontWeight.bold)),
         actions: [
           IconButton(
-            key: const ValueKey('open_notifications'),
-            tooltip: 'Notifications',
-            onPressed: _openNotifications,
-            icon: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                const Icon(Icons.notifications_none),
-                if (_unreadNotificationCount > 0)
-                  Positioned(
-                    right: -7,
-                    top: -6,
-                    child: Container(
-                      constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                      decoration: const BoxDecoration(color: Color(0xFFE53935), shape: BoxShape.circle),
-                      alignment: Alignment.center,
-                      child: Text(
-                        _unreadNotificationCount > 99 ? '99+' : '$_unreadNotificationCount',
-                        style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          if (_selectedIndex == 0)
-            IconButton(
-              key: const ValueKey('open_inbox'),
-              tooltip: 'Inbox',
-              onPressed: _openInbox,
-              icon: const Icon(Icons.chat_bubble_outline),
-            ),
-          IconButton(
-            key: const ValueKey('open_account'),
-            tooltip: 'Sign in or create account',
-            onPressed: _openAccount,
-            icon: const Icon(Icons.account_circle_outlined),
-          ),
-          PopupMenuButton<Locale>(
-            tooltip: l10n.language,
-            initialValue: widget.locale,
-            icon: const Icon(Icons.language),
-            onSelected: widget.onLocaleChanged,
-            itemBuilder: (context) => NovaApp.supportedLocales.map((item) =>
-              PopupMenuItem<Locale>(
-                value: item,
-                child: Row(children: [
-                  if (item == widget.locale)
-                    const Icon(Icons.check, size: 18, color: _blue)
-                  else
-                    const SizedBox(width: 18),
-                  const SizedBox(width: 10),
-                  Text(_languageNames[item.languageCode]!),
-                ]),
-              )).toList(),
+            key: const ValueKey('open_inbox'),
+            tooltip: 'Inbox and notifications',
+            onPressed: () => _openInbox(),
+            icon: Stack(clipBehavior: Clip.none, children: [
+              const Icon(Icons.chat_bubble_outline),
+              if (_unreadNotificationCount > 0)
+                Positioned(right: -7, top: -6, child: Container(
+                  constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                  decoration: const BoxDecoration(color: Color(0xFFE53935), shape: BoxShape.circle),
+                  alignment: Alignment.center,
+                  child: Text(_unreadNotificationCount > 99 ? '99+' : '$_unreadNotificationCount',
+                    style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)),
+                )),
+            ]),
           ),
           const SizedBox(width: 8),
-        ],
+
       ),
       body: IndexedStack(index: _selectedIndex, children: pages),
       bottomNavigationBar: NavigationBar(
