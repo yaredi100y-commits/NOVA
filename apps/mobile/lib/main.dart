@@ -256,14 +256,6 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     if (mounted) setState(() => _profileRefreshKey++);
   }
 
-  static const _languageNames = <String, String>{
-    'en': 'English',
-    'sw': 'Kiswahili',
-    'fr': 'Français',
-    'ar': 'العربية',
-    'es': 'Español',
-  };
-
   Future<void> _openNotifications() async => _openInbox(initialTab: 1);
 
   Future<void> _openInbox({int initialTab = 0}) async {
@@ -1325,8 +1317,9 @@ class _ProfileTabState extends State<_ProfileTab> {
     setState(() => _profile = updated);
     final code = updated['preferredLanguage']?.toString();
     if (code != null) {
-      final locale = NovaApp.supportedLocales.where((item) => item.languageCode == code).firstOrNull;
-      if (locale != null) widget.onLocaleChanged(locale);
+      for (final item in NovaApp.supportedLocales) {
+        if (item.languageCode == code) { widget.onLocaleChanged(item); break; }
+      }
     }
   }
 
@@ -1486,61 +1479,5 @@ class _ProfileTabState extends State<_ProfileTab> {
       Text(_error ?? 'Please try again.', textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54)),
       TextButton(onPressed: _loadProfile, child: const Text('Try again')),
     ]),
-  );
-}
-
-class _SectionTab extends StatelessWidget {
-  const _SectionTab({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.details,
-  });
-
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final List<String> details;
-
-  @override
-  Widget build(BuildContext context) => SafeArea(
-    child: ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Container(
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            color: _panel,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, color: _blue, size: 38),
-              const SizedBox(height: 16),
-              Text(title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              Text(subtitle, style: const TextStyle(color: Colors.black54)),
-            ],
-          ),
-        ),
-        const SizedBox(height: 22),
-        Text('Your $title space', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 10),
-        ...details.map((item) => Card(
-          color: _panel,
-          child: ListTile(
-            leading: const Icon(Icons.circle_outlined, color: _blue),
-            title: Text(item),
-            trailing: const Icon(Icons.chevron_right, color: Colors.black45),
-          ),
-        )),
-        const SizedBox(height: 12),
-        const Text(
-          'This section is being built. Its real features will be added and tested in the next development stages.',
-          style: TextStyle(color: Colors.black45),
-        ),
-      ],
-    ),
   );
 }
