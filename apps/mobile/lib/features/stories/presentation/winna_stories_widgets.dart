@@ -23,6 +23,21 @@ class _WinnaStoriesStripState extends State<WinnaStoriesStrip> {
   bool _loading = true;
   String? _error;
 
+  List<List<Map<String, dynamic>>> get _storiesByAuthor {
+    final groups = <String, List<Map<String, dynamic>>>{};
+    for (final story in _stories) {
+      final profile = story['profile'] is Map
+          ? Map<String, dynamic>.from(story['profile'] as Map)
+          : <String, dynamic>{};
+      final authorId = (story['userId'] ?? story['authorId'] ??
+              profile['id'] ?? profile['userId'] ?? profile['username'] ??
+              profile['displayName'] ?? 'unknown')
+          .toString();
+      groups.putIfAbsent(authorId, () => <Map<String, dynamic>>[]).add(story);
+    }
+    return groups.values.toList(growable: false);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -120,20 +135,23 @@ class _WinnaStoriesStripState extends State<WinnaStoriesStrip> {
                   style: TextStyle(color: Colors.black45, fontSize: 12)),
               ))
             else
-              ..._stories.map((story) {
-                final profile = story['profile'] is Map
-                    ? Map<String, dynamic>.from(story['profile'] as Map)
+              ..._storiesByAuthor.map((authorStories) {
+                final firstStory = authorStories.first;
+                final profile = firstStory['profile'] is Map
+                    ? Map<String, dynamic>.from(firstStory['profile'] as Map)
                     : <String, dynamic>{};
                 final name = (profile['displayName'] ?? profile['username'] ?? 'WINNA user').toString();
                 final avatar = profile['avatarUrl']?.toString();
+                final flattenedStories = _storiesByAuthor.expand((group) => group).toList(growable: false);
+                final initialIndex = flattenedStories.indexOf(firstStory);
                 return SizedBox(
                   width: 78,
                   child: InkWell(
                     borderRadius: BorderRadius.circular(14),
                     onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                       builder: (_) => WinnaStoryViewerScreen(
-                        stories: _stories,
-                        initialIndex: _stories.indexOf(story),
+                        stories: flattenedStories,
+                        initialIndex: initialIndex,
                       ),
                     )),
                     child: Column(children: [
