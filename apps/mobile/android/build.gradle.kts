@@ -17,14 +17,18 @@ subprojects {
 }
 
 subprojects {
-    project.evaluationDependsOn(":app")
+    // Evaluate the app before Android library plugins, but do not ask the
+    // app project to evaluate itself (which would make afterEvaluate fail).
+    if (project.path != ":app") {
+        project.evaluationDependsOn(":app")
 
-    // Apply after each Android library plugin has evaluated its own
-    // build.gradle file, so plugin defaults cannot reset compileSdk to 34.
-    afterEvaluate {
-        if (plugins.hasPlugin("com.android.library")) {
-            extensions.configure<com.android.build.api.dsl.LibraryExtension>("android") {
-                compileSdk = 36
+        // Override Android library modules after their own build scripts
+        // have configured the Android extension.
+        afterEvaluate {
+            if (plugins.hasPlugin("com.android.library")) {
+                extensions.configure<com.android.build.api.dsl.LibraryExtension>("android") {
+                    compileSdk = 36
+                }
             }
         }
     }
