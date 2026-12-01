@@ -1440,6 +1440,8 @@ class _ProfileTabState extends State<_ProfileTab> {
   bool _loading = true;
   bool _signedIn = false;
   bool _imageUploading = false;
+  double? _imageUploadProgress;
+  String _imageUploadStage = 'Preparing upload…';
   bool _contentLoading = false;
   String? _error;
   String? _contentError;
@@ -1518,13 +1520,27 @@ class _ProfileTabState extends State<_ProfileTab> {
       if (result == null || result.files.isEmpty) return;
       final path = result.files.single.path;
       if (path == null || path.isEmpty) throw const WinnaProfileException('Could not access the selected image.');
-      setState(() => _imageUploading = true);
-      final updated = await _profileService.uploadProfileImage(File(path), purpose: purpose);
+      setState(() {
+        _imageUploading = true;
+        _imageUploadProgress = 0;
+        _imageUploadStage = 'Preparing upload…';
+      });
+      final updated = await _profileService.uploadProfileImage(
+        File(path),
+        purpose: purpose,
+        onProgress: (progress, stage) {
+          if (!mounted) return;
+          setState(() {
+            _imageUploadProgress = progress;
+            _imageUploadStage = stage;
+          });
+        },
+      );
       if (mounted) setState(() => _profile = updated);
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
     } finally {
-      if (mounted) setState(() => _imageUploading = false);
+      if (mounted) setState(() { _imageUploading = false; _imageUploadProgress = null; });
     }
   }
 
@@ -1651,6 +1667,50 @@ class _ProfileTabState extends State<_ProfileTab> {
               image: coverUrl.isNotEmpty ? DecorationImage(image: NetworkImage(coverUrl), fit: BoxFit.cover) : null),
             child: coverUrl.isEmpty ? const Center(child: Icon(Icons.landscape_outlined, color: _blue, size: 42)) : null,
           ),
+          if (_imageUploading)
+            Positioned.fill(
+              child: ColoredBox(
+                color: Color(0x99000000),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: 76,
+                      height: 76,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          SizedBox.expand(
+                            child: CircularProgressIndicator(
+                              value: _imageUploadProgress,
+                              strokeWidth: 7,
+                              strokeCap: StrokeCap.round,
+                              backgroundColor: Colors.white30,
+                              valueColor: AlwaysStoppedAnimation<Color>(_blue),
+                            ),
+                          ),
+                          Text(
+                            _imageUploadProgress == null
+                                ? '…'
+                                : '${(_imageUploadProgress! * 100).round()}%',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 17,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      _imageUploadStage,
+                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           Positioned(right: 10, top: 10, child: IconButton.filledTonal(
             tooltip: 'Change cover photo',
             onPressed: _imageUploading ? null : () => _pickProfileImage('COVER'),
