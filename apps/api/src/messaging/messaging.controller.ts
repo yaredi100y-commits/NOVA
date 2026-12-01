@@ -58,6 +58,42 @@ export class MessagingController {
     return this.messaging.createGroupConversation(req.user.sub, dto.title, dto.usernames);
   }
 
+  @Patch('groups/:conversationId')
+  renameGroup(
+    @Req() req: AuthenticatedRequest,
+    @Param('conversationId', ParseUUIDPipe) conversationId: string,
+    @Body() body: { title: string },
+  ) {
+    return this.messaging.renameGroup(req.user.sub, conversationId, body.title ?? '');
+  }
+
+  @Post('groups/:conversationId/members')
+  addGroupMembers(
+    @Req() req: AuthenticatedRequest,
+    @Param('conversationId', ParseUUIDPipe) conversationId: string,
+    @Body() body: { usernames: string[] },
+  ) {
+    return this.messaging.addGroupMembers(req.user.sub, conversationId, body.usernames ?? []);
+  }
+
+  @Post('groups/:conversationId/members/remove')
+  removeGroupMember(
+    @Req() req: AuthenticatedRequest,
+    @Param('conversationId', ParseUUIDPipe) conversationId: string,
+    @Body() body: { username: string },
+  ) {
+    return this.messaging.removeGroupMember(req.user.sub, conversationId, body.username ?? '');
+  }
+
+  @Patch('groups/:conversationId/admin')
+  setGroupAdmin(
+    @Req() req: AuthenticatedRequest,
+    @Param('conversationId', ParseUUIDPipe) conversationId: string,
+    @Body() body: { username: string; isAdmin: boolean },
+  ) {
+    return this.messaging.setGroupAdmin(req.user.sub, conversationId, body.username ?? '', body.isAdmin === true);
+  }
+
   @Get('conversations/:conversationId')
   listMessages(
     @Req() req: AuthenticatedRequest,
