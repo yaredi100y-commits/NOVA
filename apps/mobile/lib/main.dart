@@ -366,6 +366,21 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     super.dispose();
   }
 
+  Future<void> _handleAddStory() async {
+    var authenticated = false;
+    try {
+      authenticated = await _authService.hasSession();
+    } catch (_) {}
+    if (!mounted) return;
+    if (!authenticated) {
+      await _openAccount();
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Story publishing will be available in the next update.')),
+    );
+  }
+
   Future<void> _openAccount() async {
     final result = await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(
       builder: (_) => const WinnaAuthScreen(),
@@ -425,7 +440,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final pages = <Widget>[
-      _HomeTab(onOpenInbox: _openInbox),
+      _HomeTab(onOpenInbox: _openInbox, onAddStory: _handleAddStory),
       const _DiscoverTab(),
       const _WatchTab(),
       _ListenTab(isVisible: _selectedIndex == 3),
@@ -436,7 +451,15 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
       appBar: _selectedIndex == 0
           ? AppBar(
               automaticallyImplyLeading: false,
-              title: const SizedBox.shrink(),
+              title: const Text(
+                'Home',
+                style: TextStyle(
+                  color: Color(0xFF111827),
+                  fontSize: 21,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.3,
+                ),
+              ),
               actions: [
                 IconButton(
                   key: const ValueKey('open_inbox'),
@@ -495,8 +518,9 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
 }
 
 class _HomeTab extends StatefulWidget {
-  const _HomeTab({required this.onOpenInbox});
+  const _HomeTab({required this.onOpenInbox, required this.onAddStory});
   final VoidCallback onOpenInbox;
+  final VoidCallback onAddStory;
 
   @override
   State<_HomeTab> createState() => _HomeTabState();
@@ -607,10 +631,12 @@ class _HomeTabState extends State<_HomeTab> {
           children: [
             Text(l10n.welcome,
               style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text('Your world. Your interests. All in one place.',
               style: theme.textTheme.bodyLarge?.copyWith(color: Colors.black54)),
-            const SizedBox(height: 28),
+            const SizedBox(height: 22),
+            _HomeStoriesSection(onAddStory: widget.onAddStory),
+            const SizedBox(height: 24),
             Text('Explore WINNA',
               style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
             const SizedBox(height: 14),
@@ -646,6 +672,104 @@ class _HomeTabState extends State<_HomeTab> {
       ),
     );
   }
+}
+
+
+class _HomeStoriesSection extends StatelessWidget {
+  const _HomeStoriesSection({required this.onAddStory});
+
+  final VoidCallback onAddStory;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text('Stories',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.bold,
+            )),
+          const Text('Share a moment',
+            style: TextStyle(color: Colors.black45, fontSize: 12)),
+        ],
+      ),
+      const SizedBox(height: 13),
+      SizedBox(
+        height: 106,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: [
+            SizedBox(
+              width: 76,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: onAddStory,
+                child: Column(
+                  children: [
+                    Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Container(
+                          width: 66,
+                          height: 66,
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: _blue, width: 2),
+                          ),
+                          child: const CircleAvatar(
+                            backgroundColor: Color(0xFFEAF7FD),
+                            child: Icon(Icons.person_outline,
+                              color: _blue, size: 30),
+                          ),
+                        ),
+                        Positioned(
+                          right: 0,
+                          bottom: 0,
+                          child: Container(
+                            width: 24,
+                            height: 24,
+                            decoration: const BoxDecoration(
+                              color: _blue,
+                              shape: BoxShape.circle,
+                              border: Border.fromBorderSide(
+                                BorderSide(color: Colors.white, width: 2),
+                              ),
+                            ),
+                            child: const Icon(Icons.add,
+                              color: Colors.white, size: 17),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 7),
+                    const Text('Your story',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11,
+                        fontWeight: FontWeight.w600)),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            const SizedBox(
+              width: 230,
+              child: Padding(
+                padding: EdgeInsets.only(top: 12, left: 4),
+                child: Text(
+                  'Stories from people you follow will appear here.',
+                  style: TextStyle(color: Colors.black45, fontSize: 12),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
 }
 
 class _PublicPostCard extends StatelessWidget {
