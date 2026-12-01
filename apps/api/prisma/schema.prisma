@@ -648,6 +648,7 @@ model DirectMessage {
   @@index([conversationId, createdAt, id])
   @@index([senderId, createdAt])
   attachments MessageAttachment[]
+  receipts    MessageReceipt[]
 
   @@map("direct_messages")
 }
