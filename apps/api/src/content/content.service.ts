@@ -121,6 +121,47 @@ export class ContentService {
     return Promise.all(items.map((item) => this.presentContentItem(item)));
   }
 
+  async listUserContent(viewerId: string, authorId: string) {
+    const author = await this.prisma.user.findFirst({
+      where: { id: authorId, status: 'ACTIVE', deletedAt: null },
+      select: { id: true, profile: { select: { isPrivate: true } } },
+    });
+    if (!author?.profile) throw new NotFoundException('Profile not found');
+    if (!(await this.follows.canViewPrivateProfile(viewerId, authorId))) {
+      throw new ForbiddenException('Approval is required to view this profile content');
+    }
+    const candidates = await this.prisma.contentItem.findMany({
+      where: {
+        authorId,
+        status: ContentStatus.PUBLISHED,
+        visibility: { in: [ContentVisibility.PUBLIC, ContentVisibility.FOLLOWERS] },
+        publishedAt: { not: null },
+      },
+      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+      take: 50,
+      include: {
+        author: {
+          select: {
+            id: true,
+            status: true,
+            deletedAt: true,
+            profile: { select: { displayName: true, username: true, avatarObjectKey: true } },
+          },
+        },
+      },
+    });
+    const visible = [];
+    for (const item of candidates) {
+      try {
+        await this.assertCanView(viewerId, item);
+        visible.push(item);
+      } catch (error) {
+        if (!(error instanceof ForbiddenException) && !(error instanceof NotFoundException)) throw error;
+      }
+    }
+    return Promise.all(visible.map((item) => this.presentContentItem(item)));
+  }
+
   async getById(viewerId: string, contentId: string) {
     const item = await this.prisma.contentItem.findUnique({
       where: { id: contentId },
