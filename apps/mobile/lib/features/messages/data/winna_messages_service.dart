@@ -166,6 +166,40 @@ class WinnaMessagesService {
     }
   }
 
+  Stream<Map<String, dynamic>> messageEvents() async* {
+    final token = await _token();
+    final request = http.Request('GET', Uri.parse(_base + '/api/v1/notifications/stream'));
+    request.headers.addAll({'Accept': 'text/event-stream', 'Cache-Control': 'no-cache', 'Authorization': 'Bearer ' + token});
+    final response = await _client.send(request).timeout(const Duration(seconds: 20));
+    if (response.statusCode != 200) {
+      await response.stream.drain<void>();
+      throw WinnaMessageException('Live message connection failed (HTTP ${response.statusCode}).');
+    }
+    String eventType = 'message';
+    final dataLines = <String>[];
+    await for (final line in response.stream.transform(utf8.decoder).transform(const LineSplitter())) {
+      if (line.isEmpty) {
+        if (dataLines.isNotEmpty) {
+          final raw = dataLines.join('\n');
+          try {
+            final decoded = jsonDecode(raw);
+            if (decoded is Map) {
+              yield <String, dynamic>{'event': eventType, 'data': Map<String, dynamic>.from(decoded)};
+            }
+          } on FormatException {
+            // Ignore malformed SSE frames and keep the connection alive.
+          }
+        }
+        eventType = 'message';
+        dataLines.clear();
+      } else if (line.startsWith('event:')) {
+        eventType = line.substring(6).trim();
+      } else if (line.startsWith('data:')) {
+        dataLines.add(line.substring(5).trimLeft());
+      }
+    }
+  }
+
   Future<List<WinnaConversation>> fetchConversations() async {
     final raw = await _request('GET', '/conversations');
     if (raw is! List) throw const WinnaMessageException('The server returned an invalid conversation list.');
