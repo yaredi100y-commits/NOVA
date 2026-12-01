@@ -142,21 +142,26 @@ class _WinnaStoriesStripState extends State<WinnaStoriesStrip> {
                     : <String, dynamic>{};
                 final name = (profile['displayName'] ?? profile['username'] ?? 'WINNA user').toString();
                 final avatar = profile['avatarUrl']?.toString();
+                final hasUnseen = authorStories.any((story) => story['hasViewed'] != true);
                 return SizedBox(
                   width: 78,
                   child: InkWell(
                     borderRadius: BorderRadius.circular(14),
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                      builder: (_) => WinnaStoryViewerScreen(
-                        storyGroups: _storiesByAuthor,
-                        initialGroupIndex: _storiesByAuthor.indexOf(authorStories),
-                        initialStoryIndex: 0,
-                      ),
-                    )),
+                    onTap: () async {
+                      await Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => WinnaStoryViewerScreen(
+                          storyGroups: _storiesByAuthor,
+                          initialGroupIndex: _storiesByAuthor.indexOf(authorStories),
+                          initialStoryIndex: 0,
+                        ),
+                      ));
+                      if (mounted) await _load();
+                    },
                     child: Column(children: [
                       Container(
                         width: 66, height: 66, padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _storiesBlue, width: 2.5)),
+                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(
+                          color: hasUnseen ? _storiesBlue : Colors.black26, width: 2.5)),
                         child: CircleAvatar(
                           backgroundColor: const Color(0xFFEAF7FD),
                           backgroundImage: avatar != null && avatar.isNotEmpty ? NetworkImage(avatar) : null,
@@ -378,6 +383,7 @@ class _WinnaStoryViewerScreenState extends State<WinnaStoryViewerScreen> {
   static const Duration _tickDuration = Duration(milliseconds: 100);
 
   VideoPlayerController? _video;
+  final WinnaStoriesService _viewService = WinnaStoriesService();
   Timer? _timer;
   int _groupIndex = 0;
   int _storyIndex = 0;
@@ -404,6 +410,10 @@ class _WinnaStoryViewerScreenState extends State<WinnaStoryViewerScreen> {
 
   void _loadCurrentStory() {
     _timer?.cancel();
+    final storyId = _story['id']?.toString();
+    if (storyId != null && storyId.isNotEmpty) {
+      unawaited(_viewService.markViewed(storyId).catchError((_) {}));
+    }
     final oldVideo = _video;
     _video = null;
     oldVideo?.dispose();
@@ -510,6 +520,7 @@ class _WinnaStoryViewerScreenState extends State<WinnaStoryViewerScreen> {
   void dispose() {
     _timer?.cancel();
     _video?.dispose();
+    _viewService.close();
     super.dispose();
   }
 
