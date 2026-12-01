@@ -274,5 +274,96 @@ class WinnaProfileService {
         'Image is still being checked. Please try again shortly.');
   }
 
+
+  Uri _playlistsUri(String path) {
+    if (_base.isEmpty) {
+      throw const WinnaProfileException('WINNA server is not connected yet.');
+    }
+    return Uri.parse(_base + '/api/v1/playlists' + path);
+  }
+
+  Future<dynamic> _playlistRequest(
+    String method, {
+    String path = '',
+    Map<String, dynamic>? body,
+  }) async {
+    final token = await _token();
+    final uri = _playlistsUri(path);
+    final headers = <String, String>{
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer ' + token,
+    };
+    late http.Response response;
+    if (method == 'GET') {
+      response = await _client.get(uri, headers: headers)
+          .timeout(const Duration(seconds: 20));
+    } else if (method == 'POST') {
+      response = await _client.post(uri, headers: headers,
+          body: jsonEncode(body ?? {})).timeout(const Duration(seconds: 20));
+    } else if (method == 'PATCH') {
+      response = await _client.patch(uri, headers: headers,
+          body: jsonEncode(body ?? {})).timeout(const Duration(seconds: 20));
+    } else {
+      response = await _client.delete(uri, headers: headers)
+          .timeout(const Duration(seconds: 20));
+    }
+    final decoded = response.body.isEmpty ? <String, dynamic>{} : jsonDecode(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final message = decoded is Map ? decoded['message'] : null;
+      throw WinnaProfileException(
+        message is List ? message.join(', ') :
+        message?.toString() ?? 'Playlist request failed (HTTP ${response.statusCode}).',
+      );
+    }
+    return decoded;
+  }
+
+  Future<List<Map<String, dynamic>>> fetchMyPlaylists() async {
+    final value = await _playlistRequest('GET');
+    if (value is! List) {
+      throw const WinnaProfileException('WINNA returned invalid playlist data.');
+    }
+    return value.whereType<Map>().map((item) =>
+        Map<String, dynamic>.from(item)).toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> createPlaylist({
+    required String name,
+    String description = '',
+    String visibility = 'PRIVATE',
+  }) async {
+    final value = await _playlistRequest('POST', body: {
+      'name': name.trim(),
+      'description': description.trim(),
+      'visibility': visibility,
+    });
+    if (value is! Map<String, dynamic>) {
+      throw const WinnaProfileException('WINNA returned an invalid playlist.');
+    }
+    return value;
+  }
+
+  Future<Map<String, dynamic>> fetchPlaylist(String playlistId) async {
+    final value = await _playlistRequest('GET', path: '/' + playlistId);
+    if (value is! Map<String, dynamic>) {
+      throw const WinnaProfileException('WINNA returned an invalid playlist.');
+    }
+    return value;
+  }
+
+  Future<void> addContentToPlaylist(String playlistId, String contentId) async {
+    await _playlistRequest('POST', path: '/$playlistId/items',
+        body: {'contentId': contentId});
+  }
+
+  Future<void> removeContentFromPlaylist(String playlistId, String contentId) async {
+    await _playlistRequest('DELETE', path: '/$playlistId/items/$contentId');
+  }
+
+  Future<void> deletePlaylist(String playlistId) async {
+    await _playlistRequest('DELETE', path: '/' + playlistId);
+  }
+
   void close() => _client.close();
 }
