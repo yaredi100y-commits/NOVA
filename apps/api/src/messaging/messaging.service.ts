@@ -1,49 +1,67 @@
 import {
-  ForbiddenException, Injectable, NotFoundException, BadRequestException,
+  BadRequestException, ForbiddenException, Injectable, NotFoundException,
 } from '@nestjs/common';
+import { ConversationType, MediaAssetStatus, MediaPurpose, MessageAttachmentKind } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { MediaStorageService } from '../media/media-storage.service';
 
 @Injectable()
 export class MessagingService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly media: MediaStorageService,
+  ) {}
 
   private async assertNotBlocked(userA: string, userB: string) {
     const block = await this.prisma.block.findFirst({
-      where: {
-        OR: [
-          { blockerId: userA, blockedId: userB },
-          { blockerId: userB, blockedId: userA },
-        ],
-      },
+      where: { OR: [{ blockerId: userA, blockedId: userB }, { blockerId: userB, blockedId: userA }] },
       select: { id: true },
     });
-    if (block) throw new ForbiddenException('Messaging is unavailable for this user.');
+    if (block) throw new ForbiddenException('Messaging is unavailable for one of these users.');
   }
 
   async startConversation(userId: string, username: string) {
     const normalized = username.trim().replace(/^@/, '').toLowerCase();
     const target = await this.prisma.profile.findFirst({
-      where: {
-        usernameNormalized: normalized,
-        user: { status: 'ACTIVE', deletedAt: null },
-      },
+      where: { usernameNormalized: normalized, user: { status: 'ACTIVE', deletedAt: null } },
       select: { userId: true },
     });
     if (!target) throw new NotFoundException('User not found.');
     if (target.userId === userId) throw new BadRequestException('You cannot message yourself.');
     await this.assertNotBlocked(userId, target.userId);
-
     const [first, second] = [userId, target.userId].sort();
-    const directKey = `${first}:${second}`;
     const conversation = await this.prisma.conversation.upsert({
-      where: { directKey },
+      where: { directKey: `${first}:${second}` },
       create: {
-        directKey,
-        participants: {
-          create: [{ userId }, { userId: target.userId }],
-        },
+        type: ConversationType.DIRECT,
+        directKey: `${first}:${second}`,
+        participants: { create: [{ userId }, { userId: target.userId }] },
       },
       update: {},
+      select: { id: true },
+    });
+    return { conversationId: conversation.id };
+  }
+
+  async createGroupConversation(userId: string, title: string, usernames: string[]) {
+    const normalized = [...new Set(usernames.map((name) => name.trim().replace(/^@/, '').toLowerCase()))];
+    if (normalized.length < 2) throw new BadRequestException('A group needs at least two other members.');
+    if (title.trim().length < 2) throw new BadRequestException('Group name must contain at least 2 characters.');
+    const profiles = await this.prisma.profile.findMany({
+      where: {
+        usernameNormalized: { in: normalized },
+        user: { status: 'ACTIVE', deletedAt: null },
+      },
+      select: { userId: true, usernameNormalized: true },
+    });
+    if (profiles.length !== normalized.length) throw new NotFoundException('One or more group members could not be found.');
+    for (const profile of profiles) await this.assertNotBlocked(userId, profile.userId);
+    const conversation = await this.prisma.conversation.create({
+      data: {
+        type: ConversationType.GROUP,
+        title: title.trim(),
+        participants: { create: [{ userId }, ...profiles.map((profile) => ({ userId: profile.userId }))] },
+      },
       select: { id: true },
     });
     return { conversationId: conversation.id };
@@ -55,41 +73,64 @@ export class MessagingService {
       orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
       take: 50,
       select: {
-        id: true,
-        updatedAt: true,
+        id: true, type: true, title: true, updatedAt: true,
         participants: {
-          where: { userId: { not: userId } },
           select: {
-            userId: true,
-            user: {
-              select: {
-                profile: { select: { displayName: true, username: true, avatarObjectKey: true } },
-              },
-            },
+            userId: true, lastReadAt: true,
+            user: { select: { profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } },
           },
         },
         messages: {
-          where: { deletedAt: null },
-          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-          take: 1,
+          where: { deletedAt: null }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 1,
           select: { id: true, senderId: true, body: true, createdAt: true },
         },
       },
     });
-    return rows.map((row) => ({
-      id: row.id,
-      updatedAt: row.updatedAt,
-      otherParticipant: row.participants[0] ?? null,
-      lastMessage: row.messages[0] ?? null,
-    }));
+    return rows.map((row) => {
+      const me = row.participants.find((p) => p.userId === userId);
+      const others = row.participants.filter((p) => p.userId !== userId);
+      const unreadCount = me?.lastReadAt
+        ? 0
+        : 0;
+      return {
+        id: row.id,
+        type: row.type,
+        title: row.type === ConversationType.GROUP ? row.title : null,
+        updatedAt: row.updatedAt,
+        otherParticipant: row.type === ConversationType.DIRECT ? others[0] ?? null : null,
+        members: row.type === ConversationType.GROUP ? others.map((p) => ({
+          userId: p.userId, profile: p.user.profile,
+        })) : [],
+        memberCount: row.participants.length,
+        lastMessage: row.messages[0] ?? null,
+        unreadCount,
+      };
+    });
   }
 
-  async listMessages(userId: string, conversationId: string) {
+  private async assertParticipant(userId: string, conversationId: string) {
     const participant = await this.prisma.conversationParticipant.findUnique({
       where: { conversationId_userId: { conversationId, userId } },
       select: { id: true },
     });
     if (!participant) throw new NotFoundException('Conversation not found.');
+  }
+
+  private async withAttachmentUrls<T extends { attachments?: Array<{ id: string; assetId: string; kind: MessageAttachmentKind; fileName: string; mimeType: string; sizeBytes: bigint }> }>(message: T) {
+    const attachments = await Promise.all((message.attachments ?? []).map(async (item) => ({
+      id: item.id,
+      assetId: item.assetId,
+      kind: item.kind,
+      fileName: item.fileName,
+      mimeType: item.mimeType,
+      sizeBytes: item.sizeBytes.toString(),
+      downloadUrl: await this.media.createMessageAttachmentDownloadUrl(item.assetId),
+    })));
+    return { ...message, attachments };
+  }
+
+  async listMessages(userId: string, conversationId: string) {
+    await this.assertParticipant(userId, conversationId);
     const [messages] = await Promise.all([
       this.prisma.directMessage.findMany({
         where: { conversationId, deletedAt: null },
@@ -98,44 +139,63 @@ export class MessagingService {
         select: {
           id: true, senderId: true, body: true, createdAt: true, editedAt: true,
           sender: { select: { profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } },
+          attachments: { select: { id: true, assetId: true, kind: true, fileName: true, mimeType: true, sizeBytes: true } },
         },
       }),
       this.markRead(userId, conversationId),
     ]);
-    return messages.reverse();
+    return Promise.all(messages.reverse().map((message) => this.withAttachmentUrls(message)));
   }
 
-  async sendMessage(userId: string, conversationId: string, body: string) {
-    const text = body.trim();
-    if (!text) throw new BadRequestException('Message cannot be empty.');
-    const participants = await this.prisma.conversationParticipant.findMany({
-      where: { conversationId },
-      select: { userId: true },
+  async sendMessage(userId: string, conversationId: string, body?: string, attachmentAssetIds: string[] = []) {
+    const text = body?.trim() ?? '';
+    const ids = [...new Set(attachmentAssetIds)];
+    if (!text && ids.length === 0) throw new BadRequestException('A message must contain text or an attachment.');
+    if (text.length > 4000) throw new BadRequestException('Message text is too long.');
+    const conversation = await this.prisma.conversation.findFirst({
+      where: { id: conversationId, participants: { some: { userId } } },
+      select: { type: true, participants: { select: { userId: true } } },
     });
-    if (!participants.some((participant) => participant.userId === userId)) {
-      throw new NotFoundException('Conversation not found.');
+    if (!conversation) throw new NotFoundException('Conversation not found.');
+    for (const participant of conversation.participants) {
+      if (participant.userId !== userId) await this.assertNotBlocked(userId, participant.userId);
     }
-    const recipient = participants.find((participant) => participant.userId !== userId);
-    if (!recipient) throw new NotFoundException('Conversation not found.');
-    await this.assertNotBlocked(userId, recipient.userId);
+
+    const assets = ids.length ? await this.prisma.mediaAsset.findMany({
+      where: { id: { in: ids }, ownerId: userId, purpose: MediaPurpose.CONTENT, status: MediaAssetStatus.READY },
+      select: { id: true, mimeType: true, processedMimeType: true, originalFilename: true, sizeBytes: true },
+    }) : [];
+    if (assets.length !== ids.length) throw new BadRequestException('Every attachment must be uploaded by you and finish security processing first.');
+
     const message = await this.prisma.directMessage.create({
-      data: { conversationId, senderId: userId, body: text },
+      data: {
+        conversationId, senderId: userId, body: text,
+        attachments: {
+          create: assets.map((asset) => {
+            const mime = asset.processedMimeType ?? asset.mimeType;
+            const kind = mime.startsWith('image/') ? MessageAttachmentKind.IMAGE
+              : mime.startsWith('video/') ? MessageAttachmentKind.VIDEO
+              : mime.startsWith('audio/') ? MessageAttachmentKind.AUDIO
+              : MessageAttachmentKind.DOCUMENT;
+            return {
+              assetId: asset.id, kind, fileName: asset.originalFilename ?? 'Attachment',
+              mimeType: mime, sizeBytes: asset.sizeBytes,
+            };
+          }),
+        },
+      },
       select: {
         id: true, senderId: true, body: true, createdAt: true,
-        sender: { select: { profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } },
+        attachments: { select: { id: true, assetId: true, kind: true, fileName: true, mimeType: true, sizeBytes: true } },
       },
     });
-    await this.prisma.conversation.update({
-      where: { id: conversationId },
-      data: { updatedAt: new Date() },
-    });
-    return message;
+    await this.prisma.conversation.update({ where: { id: conversationId }, data: { updatedAt: new Date() } });
+    return this.withAttachmentUrls(message);
   }
 
   async markRead(userId: string, conversationId: string) {
     const result = await this.prisma.conversationParticipant.updateMany({
-      where: { conversationId, userId },
-      data: { lastReadAt: new Date() },
+      where: { conversationId, userId }, data: { lastReadAt: new Date() },
     });
     if (result.count === 0) throw new NotFoundException('Conversation not found.');
     return { success: true };
