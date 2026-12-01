@@ -238,6 +238,8 @@ model User {
   adDeliveryEvents AdDeliveryEvent[] @relation("AdViewerEvents")
   pushTokens DevicePushToken[]
   messageReceipts MessageReceipt[]
+  presence UserPresence?
+  typingIndicators TypingIndicator[]
 
   @@index([status, createdAt])
   @@map("users")
@@ -769,4 +771,26 @@ model MessageReceipt {
   @@unique([messageId, recipientId])
   @@index([recipientId, deliveredAt, readAt])
   @@map("message_receipts")
+}
+
+
+model UserPresence {
+  userId String @id @map("user_id") @db.Uuid
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([lastSeenAt])
+  @@map("user_presence")
+}
+
+model TypingIndicator {
+  id String @id @default(uuid()) @db.Uuid
+  conversationId String @map("conversation_id") @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([conversationId, userId])
+  @@index([conversationId, expiresAt])
+  @@map("typing_indicators")
 }
