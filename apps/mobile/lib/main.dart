@@ -14,6 +14,8 @@ import 'package:nova_mobile/features/auth/presentation/winna_auth_screen.dart';
 import 'package:nova_mobile/features/notifications/presentation/winna_notifications_screen.dart';
 import 'package:nova_mobile/features/content/presentation/winna_content_detail_screen.dart';
 import 'package:nova_mobile/features/notifications/data/winna_notifications_service.dart';
+import 'package:nova_mobile/features/profile/data/winna_profile_service.dart';
+import 'package:nova_mobile/features/profile/presentation/winna_edit_profile_screen.dart';
 import 'package:nova_mobile/l10n/app_localizations.dart';
 
 const _panel = Color(0xFFF3F6FA);
@@ -159,6 +161,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
   StreamSubscription<RemoteMessage>? _foregroundPushSubscription;
   final WinnaAuthService _authService = WinnaAuthService();
   final WinnaNotificationsService _notificationsService = WinnaNotificationsService();
+  int _profileRefreshKey = 0;
 
   @override
   void initState() {
@@ -243,7 +246,14 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     final result = await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(
       builder: (_) => const WinnaAuthScreen(),
     ));
-    if (result == true) await _registerPushIfReady();
+    if (result == true && mounted) {
+      setState(() => _profileRefreshKey++);
+      await _registerPushIfReady();
+    }
+  }
+
+  void _profileSessionChanged() {
+    if (mounted) setState(() => _profileRefreshKey++);
   }
 
   static const _languageNames = <String, String>{
@@ -294,7 +304,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
       const _DiscoverTab(),
       const _WatchTab(),
       _ListenTab(isVisible: _selectedIndex == 3),
-      _ProfileTab(locale: widget.locale, onLocaleChanged: widget.onLocaleChanged, onOpenAccount: _openAccount),
+      _ProfileTab(key: ValueKey(_profileRefreshKey), locale: widget.locale, onLocaleChanged: widget.onLocaleChanged, onOpenAccount: _openAccount, authService: _authService, onSessionChanged: _profileSessionChanged),
     ];
 
     return Scaffold(
@@ -1251,60 +1261,234 @@ class _WinnaInboxHubScreen extends StatelessWidget {
   );
 }
 
-class _ProfileTab extends StatelessWidget {
-  const _ProfileTab({required this.locale, required this.onLocaleChanged, required this.onOpenAccount});
+class _ProfileTab extends StatefulWidget {
+  const _ProfileTab({super.key, required this.locale, required this.onLocaleChanged, required this.onOpenAccount, required this.authService, required this.onSessionChanged});
   final Locale locale;
   final ValueChanged<Locale> onLocaleChanged;
   final VoidCallback onOpenAccount;
+  final WinnaAuthService authService;
+  final VoidCallback onSessionChanged;
+
+  @override
+  State<_ProfileTab> createState() => _ProfileTabState();
+}
+
+class _ProfileTabState extends State<_ProfileTab> {
+  late final WinnaProfileService _profileService;
+  Map<String, dynamic>? _profile;
+  bool _loading = true;
+  bool _signedIn = false;
+  String? _error;
+
   static const names = <String, String>{
     'en': 'English', 'sw': 'Kiswahili', 'fr': 'Français', 'ar': 'العربية', 'es': 'Español',
   };
+
+  @override
+  void initState() {
+    super.initState();
+    _profileService = WinnaProfileService(auth: widget.authService);
+    _loadProfile();
+  }
+
+  @override
+  void dispose() {
+    _profileService.close();
+    super.dispose();
+  }
+
+  Future<void> _loadProfile() async {
+    if (mounted) setState(() { _loading = true; _error = null; });
+    try {
+      final active = await widget.authService.hasSession();
+      if (!mounted) return;
+      if (!active) {
+        setState(() { _signedIn = false; _profile = null; _loading = false; });
+        return;
+      }
+      final value = await _profileService.fetchMyProfile();
+      if (!mounted) return;
+      setState(() { _signedIn = true; _profile = value; _loading = false; });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() { _signedIn = true; _error = error.toString(); _loading = false; });
+    }
+  }
+
+  Future<void> _editProfile() async {
+    final current = _profile;
+    if (current == null) return;
+    final updated = await Navigator.of(context).push<Map<String, dynamic>>(
+      MaterialPageRoute(builder: (_) => WinnaEditProfileScreen(profileService: _profileService, profile: current)),
+    );
+    if (!mounted || updated == null) return;
+    setState(() => _profile = updated);
+    final code = updated['preferredLanguage']?.toString();
+    if (code != null) {
+      final locale = NovaApp.supportedLocales.where((item) => item.languageCode == code).firstOrNull;
+      if (locale != null) widget.onLocaleChanged(locale);
+    }
+  }
+
+  Future<void> _logout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Sign out of WINNA?'),
+        content: const Text('You can continue browsing public content as a guest.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Sign out')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await widget.authService.logout();
+    if (!mounted) return;
+    setState(() { _signedIn = false; _profile = null; });
+    widget.onSessionChanged();
+  }
+
   @override
   Widget build(BuildContext context) => SafeArea(
-    child: ListView(padding: const EdgeInsets.all(20), children: [
-      Container(
-        padding: const EdgeInsets.all(22),
-        decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(20)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const CircleAvatar(radius: 34, backgroundColor: Color(0xFFE1F5FE),
-            child: Icon(Icons.person_outline, color: _blue, size: 38)),
-          const SizedBox(height: 14),
-          Text('Your WINNA profile', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 6),
-          const Text('Sign in or create an account to set up your profile and manage your activity.',
-            style: TextStyle(color: Colors.black54)),
-          const SizedBox(height: 16),
-          SizedBox(width: double.infinity, child: FilledButton.icon(
-            onPressed: onOpenAccount, icon: const Icon(Icons.login),
-            label: const Text('Sign in or create account'),
-            style: FilledButton.styleFrom(backgroundColor: _blue, foregroundColor: Colors.white),
+    child: RefreshIndicator(
+      onRefresh: _loadProfile,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+        children: [
+          if (_loading)
+            const Padding(padding: EdgeInsets.symmetric(vertical: 48), child: Center(child: CircularProgressIndicator()))
+          else if (!_signedIn)
+            _guestCard()
+          else if (_profile != null)
+            _signedInProfile()
+          else
+            _profileError(),
+          const SizedBox(height: 22),
+          Text('Preferences', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          Card(color: _panel, child: ListTile(
+            leading: const Icon(Icons.language, color: _blue),
+            title: const Text('App language'),
+            subtitle: Text(names[widget.locale.languageCode] ?? 'English'),
+            trailing: DropdownButton<Locale>(
+              value: widget.locale, underline: const SizedBox.shrink(),
+              onChanged: (value) { if (value != null) widget.onLocaleChanged(value); },
+              items: NovaApp.supportedLocales.map((item) => DropdownMenuItem(
+                value: item, child: Text(names[item.languageCode] ?? item.languageCode),
+              )).toList(),
+            ),
           )),
-        ]),
+          const SizedBox(height: 10),
+          Card(color: _panel, child: const ListTile(
+            leading: Icon(Icons.info_outline, color: _blue),
+            title: Text('About WINNA'),
+            subtitle: Text('Your space for content, creators and community.'),
+          )),
+        ],
       ),
-      const SizedBox(height: 22),
-      Text('Preferences', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-      const SizedBox(height: 8),
-      Card(color: _panel, child: ListTile(
-        leading: const Icon(Icons.language, color: _blue),
-        title: const Text('App language'),
-        subtitle: Text(names[locale.languageCode] ?? 'English'),
-        trailing: DropdownButton<Locale>(
-          value: locale, underline: const SizedBox.shrink(),
-          onChanged: (value) { if (value != null) onLocaleChanged(value); },
-          items: NovaApp.supportedLocales.map((item) => DropdownMenuItem(
-            value: item, child: Text(names[item.languageCode] ?? item.languageCode),
-          )).toList(),
-        ),
-      )),
-      const SizedBox(height: 10),
-      Card(color: _panel, child: const ListTile(
-        leading: Icon(Icons.info_outline, color: _blue),
-        title: Text('About WINNA'),
-        subtitle: Text('Your space for content, creators and community.'),
+    ),
+  );
+
+  Widget _guestCard() => Container(
+    padding: const EdgeInsets.all(22),
+    decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(20)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const CircleAvatar(radius: 34, backgroundColor: Color(0xFFE1F5FE),
+        child: Icon(Icons.person_outline, color: _blue, size: 38)),
+      const SizedBox(height: 14),
+      Text('Your WINNA profile', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+      const SizedBox(height: 6),
+      const Text('Browse WINNA as a guest. Sign in or create an account to publish, follow creators and manage your profile.',
+        style: TextStyle(color: Colors.black54)),
+      const SizedBox(height: 16),
+      SizedBox(width: double.infinity, child: FilledButton.icon(
+        onPressed: widget.onOpenAccount, icon: const Icon(Icons.login),
+        label: const Text('Sign in or create account'),
+        style: FilledButton.styleFrom(backgroundColor: _blue, foregroundColor: Colors.white),
       )),
     ]),
   );
+
+  Widget _signedInProfile() {
+    final profile = _profile!;
+    final name = profile['displayName']?.toString() ?? 'WINNA user';
+    final username = profile['username']?.toString() ?? '';
+    final bio = profile['bio']?.toString() ?? '';
+    final avatarUrl = profile['avatarUrl']?.toString() ?? '';
+    final coverUrl = profile['coverUrl']?.toString() ?? '';
+    final accountType = profile['accountType']?.toString() ?? 'PERSONAL';
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Stack(children: [
+          Container(
+            height: 142, width: double.infinity,
+            decoration: BoxDecoration(color: const Color(0xFFE7F6FD),
+              image: coverUrl.isNotEmpty ? DecorationImage(image: NetworkImage(coverUrl), fit: BoxFit.cover) : null),
+            child: coverUrl.isEmpty ? const Center(child: Icon(Icons.landscape_outlined, color: _blue, size: 42)) : null,
+          ),
+          Positioned(left: 14, bottom: 12, child: CircleAvatar(
+            radius: 43, backgroundColor: Colors.white,
+            child: CircleAvatar(
+              radius: 39, backgroundColor: const Color(0xFFE1F5FE),
+              backgroundImage: avatarUrl.isNotEmpty ? NetworkImage(avatarUrl) : null,
+              child: avatarUrl.isEmpty ? const Icon(Icons.person, color: _blue, size: 42) : null,
+            ),
+          )),
+        ]),
+      ),
+      const SizedBox(height: 14),
+      Text(name, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+      if (username.isNotEmpty) Padding(
+        padding: const EdgeInsets.only(top: 3),
+        child: Text('@$username', style: const TextStyle(color: Colors.black54)),
+      ),
+      if (bio.isNotEmpty) Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Text(bio, style: const TextStyle(fontSize: 14)),
+      ),
+      const SizedBox(height: 8),
+      Align(alignment: Alignment.centerLeft, child: Chip(
+        label: Text(accountType[0] + accountType.substring(1).toLowerCase()),
+        backgroundColor: const Color(0xFFE7F6FD),
+        side: BorderSide.none,
+      )),
+      const SizedBox(height: 8),
+      Row(children: [
+        Expanded(child: FilledButton.icon(
+          onPressed: _editProfile, icon: const Icon(Icons.edit_outlined),
+          label: const Text('Edit profile'),
+          style: FilledButton.styleFrom(backgroundColor: _blue, foregroundColor: Colors.white),
+        )),
+        const SizedBox(width: 10),
+        OutlinedButton(onPressed: _logout, child: const Text('Sign out')),
+      ]),
+      const SizedBox(height: 14),
+      Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(14)),
+        child: const Text('Your posts, clips and playlists will appear here as you publish content.',
+          style: TextStyle(color: Colors.black54)),
+      ),
+    ]);
+  }
+
+  Widget _profileError() => Container(
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(16)),
+    child: Column(children: [
+      const Icon(Icons.cloud_off_outlined, color: _blue, size: 34),
+      const SizedBox(height: 8),
+      const Text('Could not load your profile', style: TextStyle(fontWeight: FontWeight.bold)),
+      const SizedBox(height: 6),
+      Text(_error ?? 'Please try again.', textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54)),
+      TextButton(onPressed: _loadProfile, child: const Text('Try again')),
+    ]),
+  );
 }
+
 class _SectionTab extends StatelessWidget {
   const _SectionTab({
     required this.title,
