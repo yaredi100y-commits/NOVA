@@ -159,23 +159,6 @@ class _WinnaContentDetailScreenState extends State<WinnaContentDetailScreen> {
     } catch (_) {}
   }
 
-  Future<void> _copyForSharing(Map<String, dynamic> item) async {
-    final title = item['title']?.toString() ?? '';
-    final body = item['body']?.toString() ?? '';
-    final text = [
-      if (title.isNotEmpty) title,
-      if (body.isNotEmpty) body,
-      'Shared from WINNA',
-      'Content ID: ${widget.contentId}',
-    ].join('\n\n');
-    await Clipboard.setData(ClipboardData(text: text));
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Post copied. You can paste it into a message or another app.')),
-      );
-    }
-  }
-
   Future<void> _toggleAudio(String url) async {
     try {
       if (_audioPlaying) {
