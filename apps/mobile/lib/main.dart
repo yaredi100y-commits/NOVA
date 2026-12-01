@@ -251,9 +251,33 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
   Future<void> _refreshUnreadNotificationCount() async {
     if (!WinnaApiConfig.isConfigured) return;
     try {
-      if (!await _authService.hasSession()) return;
-      final count = await _notificationsService.fetchUnreadCount();
-      if (mounted) setState(() => _unreadNotificationCount = count);
+      if (!await _authService.hasSession()) {
+        if (mounted && _unreadNotificationCount != 0) {
+          setState(() => _unreadNotificationCount = 0);
+        }
+        return;
+      }
+
+      // The Home Inbox badge includes unread social/system notifications
+      // and unread private/group messages.
+      var notificationCount = _unreadNotificationCount;
+      var messageCount = 0;
+      try {
+        notificationCount = await _notificationsService.fetchUnreadCount();
+      } catch (_) {
+        // Preserve the last known notification count during a temporary outage.
+      }
+      try {
+        final conversations = await _realtimeService.fetchConversations();
+        messageCount = conversations.fold<int>(
+          0,
+          (total, conversation) => total + conversation.unreadCount,
+        );
+      } catch (_) {
+        // A message-list outage must not hide the notification count.
+      }
+      final total = notificationCount + messageCount;
+      if (mounted) setState(() => _unreadNotificationCount = total);
     } catch (_) {
       // Keep the last known count when the server is temporarily unavailable.
     }
