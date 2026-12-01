@@ -287,13 +287,6 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final titles = <String>[
-      l10n.appName,
-      l10n.discover,
-      l10n.watch,
-      l10n.listen,
-      l10n.profile,
-    ];
     final pages = <Widget>[
       _HomeTab(onOpenInbox: _openInbox),
       const _DiscoverTab(),
@@ -303,29 +296,48 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     ];
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(titles[_selectedIndex], style: const TextStyle(fontWeight: FontWeight.bold)),
-        actions: [
-          IconButton(
-            key: const ValueKey('open_inbox'),
-            tooltip: 'Inbox and notifications',
-            onPressed: () => _openInbox(),
-            icon: Stack(clipBehavior: Clip.none, children: [
-              const Icon(Icons.chat_bubble_outline),
-              if (_unreadNotificationCount > 0)
-                Positioned(right: -7, top: -6, child: Container(
-                  constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                  decoration: const BoxDecoration(color: Color(0xFFE53935), shape: BoxShape.circle),
-                  alignment: Alignment.center,
-                  child: Text(_unreadNotificationCount > 99 ? '99+' : '$_unreadNotificationCount',
-                    style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)),
-                )),
-            ]),
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
+      appBar: _selectedIndex == 0
+          ? AppBar(
+              automaticallyImplyLeading: false,
+              title: const SizedBox.shrink(),
+              actions: [
+                IconButton(
+                  key: const ValueKey('open_inbox'),
+                  tooltip: 'Inbox and notifications',
+                  onPressed: () => _openInbox(),
+                  icon: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      const Icon(Icons.forum_rounded, size: 27, color: _blue),
+                      if (_unreadNotificationCount > 0)
+                        Positioned(
+                          right: -7,
+                          top: -6,
+                          child: Container(
+                            constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
+                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                            decoration: const BoxDecoration(
+                              color: Color(0xFFE53935),
+                              shape: BoxShape.circle,
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              _unreadNotificationCount > 99 ? '99+' : '$_unreadNotificationCount',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 9,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+            )
+          : null,
       body: IndexedStack(index: _selectedIndex, children: pages),
       bottomNavigationBar: NavigationBar(
         key: const ValueKey('main_bottom_navigation'),
@@ -634,11 +646,6 @@ class _DiscoverTabState extends State<_DiscoverTab> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
         children: [
-          Text('Discover', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 6),
-          const Text('Explore public posts, articles, videos and audio on WINNA.',
-            style: TextStyle(color: Colors.black54)),
-          const SizedBox(height: 18),
           TextField(
             controller: _search,
             decoration: InputDecoration(
@@ -898,11 +905,6 @@ class _ListenTabState extends State<_ListenTab> {
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: [
-            Text('Listen on WINNA',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 6),
-            const Text('Music, podcasts and audio stories',
-              style: TextStyle(color: Colors.black54)),
             if (_playbackError != null) ...[
               const SizedBox(height: 12),
               Text(_playbackError!, style: const TextStyle(color: Colors.red)),
