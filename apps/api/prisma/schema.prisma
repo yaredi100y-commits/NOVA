@@ -612,6 +612,7 @@ model Conversation {
 
   participants ConversationParticipant[]
   messages     DirectMessage[]
+  typingIndicators TypingIndicator[]
 
   @@index([type, updatedAt])
   @@map("conversations")
