@@ -268,6 +268,11 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
       return;
     }
 
+    if (resourceType == 'FOLLOW_REQUEST' || resourceType == 'FOLLOW-REQUEST') {
+      await _openFollowRequestsFromInbox();
+      return;
+    }
+
     await _openInbox(initialTab: 1);
   }
 
@@ -336,6 +341,18 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     _refreshUnreadNotificationCount();
   }
 
+  Future<void> _openFollowRequestsFromInbox() async {
+    final service = WinnaProfileService();
+    try {
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => WinnaFollowRequestsScreen(profileService: service),
+      ));
+    } finally {
+      service.close();
+      if (mounted) _refreshUnreadNotificationCount();
+    }
+  }
+
   Future<void> _openInbox({int initialTab = 0, String? initialConversationId}) async {
     var authenticated = false;
     if (WinnaApiConfig.isConfigured) {
@@ -357,7 +374,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     await _startRealtimeEvents();
     await _refreshUnreadNotificationCount();
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => _WinnaInboxHubScreen(initialTab: initialTab, initialConversationId: initialConversationId),
+      builder: (_) => _WinnaInboxHubScreen(initialTab: initialTab, initialConversationId: initialConversationId, onOpenFollowRequests: _openFollowRequestsFromInbox),
     ));
   }
 
@@ -1313,9 +1330,10 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
 }
 
 class _WinnaInboxHubScreen extends StatelessWidget {
-  const _WinnaInboxHubScreen({this.initialTab = 0, this.initialConversationId});
+  const _WinnaInboxHubScreen({this.initialTab = 0, this.initialConversationId, required this.onOpenFollowRequests});
   final int initialTab;
   final String? initialConversationId;
+  final VoidCallback onOpenFollowRequests;
   @override
   Widget build(BuildContext context) => DefaultTabController(
     length: 2,
@@ -1330,7 +1348,7 @@ class _WinnaInboxHubScreen extends StatelessWidget {
       ),
       body: TabBarView(children: [
         WinnaInboxScreen(embedded: true, initialConversationId: initialConversationId),
-        const WinnaNotificationsScreen(embedded: true),
+        WinnaNotificationsScreen(embedded: true, onOpenFollowRequests: onOpenFollowRequests),
       ]),
     ),
   );
