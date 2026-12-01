@@ -1228,6 +1228,83 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
   }
 }
 
+class _WinnaInboxHubScreen extends StatelessWidget {
+  const _WinnaInboxHubScreen({this.initialTab = 0});
+  final int initialTab;
+  @override
+  Widget build(BuildContext context) => DefaultTabController(
+    length: 2,
+    initialIndex: initialTab.clamp(0, 1).toInt(),
+    child: Scaffold(
+      appBar: AppBar(
+        title: const Text('Inbox', style: TextStyle(fontWeight: FontWeight.bold)),
+        bottom: const TabBar(tabs: [
+          Tab(text: 'Messages', icon: Icon(Icons.chat_bubble_outline)),
+          Tab(text: 'Notifications', icon: Icon(Icons.notifications_none)),
+        ]),
+      ),
+      body: const TabBarView(children: [
+        WinnaInboxScreen(embedded: true),
+        WinnaNotificationsScreen(embedded: true),
+      ]),
+    ),
+  );
+}
+
+class _ProfileTab extends StatelessWidget {
+  const _ProfileTab({required this.locale, required this.onLocaleChanged, required this.onOpenAccount});
+  final Locale locale;
+  final ValueChanged<Locale> onLocaleChanged;
+  final VoidCallback onOpenAccount;
+  static const names = <String, String>{
+    'en': 'English', 'sw': 'Kiswahili', 'fr': 'Français', 'ar': 'العربية', 'es': 'Español',
+  };
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: ListView(padding: const EdgeInsets.all(20), children: [
+      Container(
+        padding: const EdgeInsets.all(22),
+        decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(20)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const CircleAvatar(radius: 34, backgroundColor: Color(0xFFE1F5FE),
+            child: Icon(Icons.person_outline, color: _blue, size: 38)),
+          const SizedBox(height: 14),
+          Text('Your WINNA profile', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          const Text('Sign in or create an account to set up your profile and manage your activity.',
+            style: TextStyle(color: Colors.black54)),
+          const SizedBox(height: 16),
+          SizedBox(width: double.infinity, child: FilledButton.icon(
+            onPressed: onOpenAccount, icon: const Icon(Icons.login),
+            label: const Text('Sign in or create account'),
+            style: FilledButton.styleFrom(backgroundColor: _blue, foregroundColor: Colors.white),
+          )),
+        ]),
+      ),
+      const SizedBox(height: 22),
+      Text('Preferences', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+      const SizedBox(height: 8),
+      Card(color: _panel, child: ListTile(
+        leading: const Icon(Icons.language, color: _blue),
+        title: const Text('App language'),
+        subtitle: Text(names[locale.languageCode] ?? 'English'),
+        trailing: DropdownButton<Locale>(
+          value: locale, underline: const SizedBox.shrink(),
+          onChanged: (value) { if (value != null) onLocaleChanged(value); },
+          items: NovaApp.supportedLocales.map((item) => DropdownMenuItem(
+            value: item, child: Text(names[item.languageCode] ?? item.languageCode),
+          )).toList(),
+        ),
+      )),
+      const SizedBox(height: 10),
+      Card(color: _panel, child: const ListTile(
+        leading: Icon(Icons.info_outline, color: _blue),
+        title: Text('About WINNA'),
+        subtitle: Text('Your space for content, creators and community.'),
+      )),
+    ]),
+  );
+}
 class _SectionTab extends StatelessWidget {
   const _SectionTab({
     required this.title,
