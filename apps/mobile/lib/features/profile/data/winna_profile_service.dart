@@ -167,6 +167,34 @@ class WinnaProfileService {
     }).where((user) => user['id'] != null && user['profile'] is Map).toList(growable: false);
   }
 
+  Future<List<Map<String, dynamic>>> fetchFollowRequests() async {
+    final token = await _token();
+    final response = await _client.get(
+      Uri.parse(_base + '/api/v1/users/me/follow-requests'),
+      headers: {'Accept': 'application/json', 'Authorization': 'Bearer ' + token},
+    ).timeout(const Duration(seconds: 20));
+    final decoded = response.body.isEmpty ? null : jsonDecode(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300 || decoded is! List) {
+      throw WinnaProfileException('Could not load follow requests (HTTP ${response.statusCode}).');
+    }
+    return decoded.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList(growable: false);
+  }
+
+  Future<void> respondToFollowRequest(String requestId, {required bool accept}) async {
+    final token = await _token();
+    final action = accept ? 'accept' : 'decline';
+    final response = await _client.post(
+      Uri.parse(_base + '/api/v1/users/me/follow-requests/' + requestId + '/' + action),
+      headers: {'Accept': 'application/json', 'Authorization': 'Bearer ' + token},
+    ).timeout(const Duration(seconds: 20));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final decoded = response.body.isEmpty ? null : jsonDecode(response.body);
+      final message = decoded is Map ? decoded['message'] : null;
+      throw WinnaProfileException(message is List ? message.join(', ') :
+        message?.toString() ?? 'Could not update follow request (HTTP ${response.statusCode}).');
+    }
+  }
+
   Future<Map<String, dynamic>> fetchPublicProfile(String username) =>
       _request('GET', path: '/${Uri.encodeComponent(username)}');
 
