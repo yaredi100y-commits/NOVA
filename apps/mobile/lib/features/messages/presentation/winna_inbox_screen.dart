@@ -230,7 +230,9 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
   }
 
   Future<void> _pickAttachment() async {
+    var uploading = false;
     try {
+      if (_sending) return;
       final result = await FilePicker.platform.pickFiles(type: FileType.any);
       if (result == null || result.files.single.path == null) return;
       final picked = result.files.single;
@@ -238,15 +240,20 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
       const mimeByExtension = <String,String>{'jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png','webp':'image/webp','mp4':'video/mp4','webm':'video/webm','mp3':'audio/mpeg','m4a':'audio/mp4','ogg':'audio/ogg','wav':'audio/wav','pdf':'application/pdf'};
       final mime = mimeByExtension[ext];
       if (mime == null) throw const WinnaMessageException('This file format is not supported in WINNA chat yet.');
+      setState(() => _sending = true);
+      uploading = true;
       final assetId = await _service.uploadAttachment(File(picked.path!), fileName: picked.name, mimeType: mime);
       await _service.sendMessage(widget.conversationId, '', attachmentAssetIds: [assetId]);
       await _load(silent: true);
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    } finally {
+      if (uploading && mounted) setState(() => _sending = false);
     }
   }
 
   Future<void> _toggleVoiceRecording() async {
+    var uploading = false;
     try {
       if (!_recording) {
         if (!await _recorder.hasPermission()) throw const WinnaMessageException('Microphone permission is required to record a voice message.');
@@ -256,7 +263,8 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
         return;
       }
       final path = await _recorder.stop();
-      if (mounted) setState(() => _recording = false);
+      if (mounted) setState(() { _recording = false; _sending = true; });
+      uploading = true;
       if (path == null) return;
       final file = File(path);
       final assetId = await _service.uploadAttachment(file, fileName: 'Voice message.m4a', mimeType: 'audio/mp4');
@@ -267,6 +275,8 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
         setState(() => _recording = false);
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
       }
+    } finally {
+      if (uploading && mounted) setState(() => _sending = false);
     }
   }
 
