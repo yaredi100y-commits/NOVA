@@ -23,6 +23,9 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
   bool _loading = true;
   bool _actionBusy = false;
   String? _error;
+  List<Map<String, dynamic>> _content = [];
+  bool _contentLoading = false;
+  String? _contentError;
 
   @override
   void initState() {
@@ -40,8 +43,24 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
         final value = await widget.profileService.fetchFollowStatus(userId);
         status = value['status']?.toString() ?? 'NONE';
       }
+      final canViewContent = profile['canViewContent'] == true;
+      List<Map<String, dynamic>> content = [];
+      String? contentError;
+      if (userId.isNotEmpty && canViewContent) {
+        try {
+          content = await widget.profileService.fetchPublicProfileContent(userId);
+        } catch (error) {
+          contentError = error.toString();
+        }
+      }
       if (!mounted) return;
-      setState(() { _profile = profile; _followStatus = status; _loading = false; });
+      setState(() {
+        _profile = profile;
+        _followStatus = status;
+        _content = content;
+        _contentError = contentError;
+        _loading = false;
+      });
     } catch (error) {
       if (!mounted) return;
       setState(() { _error = error.toString(); _loading = false; });
@@ -91,6 +110,46 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
                   ]),
                 ))
               : _buildProfile(_profile!),
+    );
+  }
+
+  Widget _contentCard(Map<String, dynamic> item) {
+    final type = item['type']?.toString() ?? 'POST';
+    final title = item['title']?.toString() ?? '';
+    final body = item['body']?.toString() ?? '';
+    final media = item['media'] is Map
+        ? Map<String, dynamic>.from(item['media'] as Map) : <String, dynamic>{};
+    final thumbnail = media['thumbnailUrl']?.toString() ?? '';
+    final isVideo = type == 'VIDEO';
+    final isAudio = type == 'AUDIO';
+    final heading = title.isNotEmpty ? title : type[0] + type.substring(1).toLowerCase();
+    return Card(
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 12),
+      color: const Color(0xFFF7FAFC),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(isVideo ? Icons.play_circle_outline : isAudio ? Icons.music_note : Icons.article_outlined,
+              color: _publicBlue),
+            const SizedBox(width: 8),
+            Expanded(child: Text(heading, style: const TextStyle(fontWeight: FontWeight.w700))),
+            Text(type, style: const TextStyle(color: Colors.black45, fontSize: 11)),
+          ]),
+          if (thumbnail.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            ClipRRect(borderRadius: BorderRadius.circular(10),
+              child: Image.network(thumbnail, height: 170, width: double.infinity, fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+          ],
+          if (body.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(body, maxLines: 5, overflow: TextOverflow.ellipsis),
+          ],
+        ]),
+      ),
     );
   }
 
@@ -154,9 +213,25 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
         ),
       ),
       const SizedBox(height: 22),
-      if (isPrivate && !canViewContent) const _PrivateProfileNotice()
-      else const Center(child: Text('Profile content will appear here when available.',
-        style: TextStyle(color: Colors.black54))),
+      if (isPrivate && !canViewContent)
+        const _PrivateProfileNotice()
+      else ...[
+        const Text('Posts & Clips', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 10),
+        if (_contentError != null)
+          Column(children: [
+            Text(_contentError!, style: const TextStyle(color: Colors.redAccent)),
+            TextButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Retry')),
+          ])
+        else if (_content.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 34),
+            child: Center(child: Text('No published posts or clips yet.',
+              style: TextStyle(color: Colors.black54))),
+          )
+        else
+          ..._content.map(_contentCard),
+      ],
     ]);
   }
 }
