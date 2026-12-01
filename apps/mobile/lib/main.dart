@@ -13,6 +13,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:nova_mobile/core/network/winna_api_config.dart';
 import 'package:nova_mobile/features/feed/data/public_feed_service.dart';
 import 'package:nova_mobile/features/feed/presentation/winna_public_content_detail_screen.dart';
+import 'package:nova_mobile/features/feed/presentation/winna_home_feed_video.dart';
 import 'package:nova_mobile/features/auth/data/winna_auth_service.dart';
 import 'package:nova_mobile/features/auth/presentation/winna_auth_screen.dart';
 import 'package:nova_mobile/features/notifications/presentation/winna_notifications_screen.dart';
@@ -659,7 +660,7 @@ class _HomeTabState extends State<_HomeTab> {
       ));
     }
     return Column(children: [
-      ..._feedItems.map((item) => _PublicPostCard(item: item)),
+      ..._feedItems.map((item) => _PublicPostCard(item: item, scrollController: _scrollController)),
       if (_isLoadingMore)
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 18),
@@ -745,20 +746,21 @@ class _HomeTabState extends State<_HomeTab> {
 }
 
 class _PublicPostCard extends StatelessWidget {
-  const _PublicPostCard({required this.item});
+  const _PublicPostCard({required this.item, this.scrollController});
   final PublicContentItem item;
+  final ScrollController? scrollController;
 
   void _open(BuildContext context) {
+    WinnaHomeFeedVideo.pauseAll();
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => WinnaPublicContentDetailScreen(item: item),
     ));
   }
 
-  Widget _mediaPreview() {
+  Widget _mediaPreview(BuildContext context) {
     final mediaUrl = item.mediaUrl;
     final thumbnailUrl = item.thumbnailUrl;
     final isVideo = item.type == 'VIDEO';
-    final previewUrl = isVideo ? thumbnailUrl : mediaUrl;
     if (item.type == 'AUDIO') {
       return Container(
         height: 86,
@@ -773,11 +775,18 @@ class _PublicPostCard extends StatelessWidget {
         ]),
       );
     }
+    if (isVideo && mediaUrl?.isNotEmpty == true && scrollController != null) {
+      return WinnaHomeFeedVideo(item: item, scrollController: scrollController!);
+    }
+    final previewUrl = isVideo ? thumbnailUrl : mediaUrl;
     if (previewUrl == null || previewUrl.isEmpty) {
       if (!isVideo) return const SizedBox.shrink();
       return Container(
         height: 160,
-        decoration: BoxDecoration(color: const Color(0xFFEAF8FF), borderRadius: BorderRadius.circular(12)),
+        decoration: BoxDecoration(
+          color: const Color(0xFFEAF8FF),
+          borderRadius: BorderRadius.circular(12),
+        ),
         child: const Center(child: Icon(Icons.play_circle_outline, color: _blue, size: 48)),
       );
     }
@@ -812,7 +821,9 @@ class _PublicPostCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final author = item.authorName?.trim().isNotEmpty == true ? item.authorName! : 'WINNA member';
+    final author = item.authorName?.trim().isNotEmpty == true
+        ? item.authorName!
+        : 'WINNA member';
     final username = item.username;
     final heading = item.title?.trim();
     return Card(
@@ -836,11 +847,15 @@ class _PublicPostCard extends StatelessWidget {
                 if (username != null && username.isNotEmpty)
                   Text('@$username', style: const TextStyle(color: Colors.black54, fontSize: 12)),
               ])),
-              Text(item.type, style: const TextStyle(color: _blue, fontSize: 11, fontWeight: FontWeight.bold)),
+              Text(item.type, style: const TextStyle(
+                color: _blue, fontSize: 11, fontWeight: FontWeight.bold,
+              )),
             ]),
             if (heading != null && heading.isNotEmpty) ...[
               const SizedBox(height: 12),
-              Text(heading, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+              Text(heading, style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              )),
             ],
             if (item.body?.isNotEmpty == true) ...[
               const SizedBox(height: 10),
@@ -848,12 +863,14 @@ class _PublicPostCard extends StatelessWidget {
             ],
             if ((item.mediaUrl?.isNotEmpty == true) || item.type == 'AUDIO') ...[
               const SizedBox(height: 12),
-              _mediaPreview(),
+              _mediaPreview(context),
             ],
             const SizedBox(height: 10),
             const Row(children: [
               Spacer(),
-              Text('Open post', style: TextStyle(color: _blue, fontWeight: FontWeight.w600, fontSize: 12)),
+              Text('Open post', style: TextStyle(
+                color: _blue, fontWeight: FontWeight.w600, fontSize: 12,
+              )),
               SizedBox(width: 4),
               Icon(Icons.arrow_forward, color: _blue, size: 15),
             ]),
