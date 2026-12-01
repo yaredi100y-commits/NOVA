@@ -1558,6 +1558,14 @@ class _ProfileTabState extends State<_ProfileTab> {
           Text('Preferences', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           Card(color: _panel, child: ListTile(
+            leading: const Icon(Icons.notifications_active_outlined, color: _blue),
+            title: const Text('Notification settings'),
+            subtitle: const Text('Manage social, message and system push alerts'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => showWinnaNotificationPreferences(context),
+          )),
+          const SizedBox(height: 10),
+          Card(color: _panel, child: ListTile(
             leading: const Icon(Icons.language, color: _blue),
             title: const Text('App language'),
             subtitle: Text(names[widget.locale.languageCode] ?? 'English'),
