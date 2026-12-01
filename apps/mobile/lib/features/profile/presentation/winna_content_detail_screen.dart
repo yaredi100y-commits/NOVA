@@ -13,11 +13,13 @@ class WinnaContentDetailScreen extends StatefulWidget {
     required this.profileService,
     required this.contentId,
     this.openCommentsOnLoad = false,
+    this.focusCommentId,
   });
 
   final WinnaProfileService profileService;
   final String contentId;
   final bool openCommentsOnLoad;
+  final String? focusCommentId;
 
   @override
   State<WinnaContentDetailScreen> createState() => _WinnaContentDetailScreenState();
@@ -157,6 +159,7 @@ class _WinnaContentDetailScreenState extends State<WinnaContentDetailScreen> {
       builder: (_) => _WinnaCommentsSheet(
         profileService: widget.profileService,
         contentId: widget.contentId,
+        focusCommentId: widget.focusCommentId,
       ),
     );
     if (!mounted) return;
@@ -374,10 +377,12 @@ class _WinnaCommentsSheet extends StatefulWidget {
   const _WinnaCommentsSheet({
     required this.profileService,
     required this.contentId,
+    this.focusCommentId,
   });
 
   final WinnaProfileService profileService;
   final String contentId;
+  final String? focusCommentId;
 
   @override
   State<_WinnaCommentsSheet> createState() => _WinnaCommentsSheetState();
@@ -385,6 +390,7 @@ class _WinnaCommentsSheet extends StatefulWidget {
 
 class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
   final TextEditingController _controller = TextEditingController();
+  final ScrollController _commentsScrollController = ScrollController();
   List<Map<String, dynamic>> _comments = [];
   bool _loading = true;
   bool _sending = false;
@@ -402,6 +408,21 @@ class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
       final comments = await widget.profileService.fetchContentComments(widget.contentId);
       if (!mounted) return;
       setState(() { _comments = comments; _loading = false; });
+      final focusId = widget.focusCommentId;
+      if (focusId != null) {
+        final index = comments.indexWhere((item) => item['id']?.toString() == focusId);
+        if (index >= 0) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _commentsScrollController.hasClients) {
+              _commentsScrollController.animateTo(
+                (index * 92.0).clamp(0.0, _commentsScrollController.position.maxScrollExtent),
+                duration: const Duration(milliseconds: 350),
+                curve: Curves.easeOut,
+              );
+            }
+          });
+        }
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() { _error = error.toString(); _loading = false; });
@@ -430,6 +451,7 @@ class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
   @override
   void dispose() {
     _controller.dispose();
+    _commentsScrollController.dispose();
     super.dispose();
   }
 
@@ -461,6 +483,7 @@ class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
                       : _comments.isEmpty
                           ? const Center(child: Text('No comments yet. Start the conversation.'))
                           : ListView.separated(
+                              controller: _commentsScrollController,
                               padding: const EdgeInsets.all(16),
                               itemCount: _comments.length,
                               separatorBuilder: (_, __) => const Divider(height: 18),
@@ -474,13 +497,22 @@ class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
                                     : <String, dynamic>{};
                                 final name = profile['displayName']?.toString() ??
                                     profile['username']?.toString() ?? 'WINNA user';
-                                return Column(
+                                final isFocused = comment['id']?.toString() == widget.focusCommentId;
+                                return Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: isFocused ? const Color(0xFFEAF6FF) : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: isFocused ? Border.all(color: _detailBlue) : null,
+                                  ),
+                                  child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
                                     const SizedBox(height: 4),
                                     Text(comment['body']?.toString() ?? ''),
                                   ],
+                                  ),
                                 );
                               },
                             ),
