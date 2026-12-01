@@ -55,16 +55,17 @@ class _WinnaInboxScreenState extends State<WinnaInboxScreen> {
         );
         return;
       }
+      final conversation = target;
       await Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => WinnaChatScreen(
-          conversationId: target!.id,
-          title: target.title,
-          isGroup: target.isGroup,
-          canManageGroup: target.canManageGroup,
-          membersCanSendMessages: target.membersCanSendMessages,
-          membersCanAddMembers: target.membersCanAddMembers,
-          memberCount: target.memberCount,
-          groupMembers: target.members,
+          conversationId: conversation.id,
+          title: conversation.title,
+          isGroup: conversation.isGroup,
+          canManageGroup: conversation.canManageGroup,
+          membersCanSendMessages: conversation.membersCanSendMessages,
+          membersCanAddMembers: conversation.membersCanAddMembers,
+          memberCount: conversation.memberCount,
+          groupMembers: conversation.members,
         ),
       ));
       if (mounted) _refresh();
