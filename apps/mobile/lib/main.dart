@@ -22,6 +22,7 @@ import 'package:nova_mobile/features/profile/presentation/winna_edit_profile_scr
 import 'package:nova_mobile/features/profile/presentation/winna_playlist_detail_screen.dart';
 import 'package:nova_mobile/features/profile/presentation/winna_follow_list_screen.dart';
 import 'package:nova_mobile/features/profile/presentation/winna_follow_requests_screen.dart';
+import 'package:nova_mobile/features/profile/presentation/winna_saved_content_screen.dart';
 import 'package:nova_mobile/l10n/app_localizations.dart';
 
 const _panel = Color(0xFFF3F6FA);
@@ -1609,11 +1610,18 @@ class _ProfileTabState extends State<_ProfileTab> {
       ]),
       Align(
         alignment: Alignment.centerLeft,
-        child: TextButton.icon(
-          onPressed: _openFollowRequests,
-          icon: const Icon(Icons.person_add_alt_1_outlined, color: _blue),
-          label: const Text('Follow requests', style: TextStyle(color: _blue)),
-        ),
+        child: Wrap(spacing: 12, children: [
+          TextButton.icon(
+            onPressed: _openFollowRequests,
+            icon: const Icon(Icons.person_add_alt_1_outlined, color: _blue),
+            label: const Text('Follow requests', style: TextStyle(color: _blue)),
+          ),
+          TextButton.icon(
+            onPressed: _openSavedContent,
+            icon: const Icon(Icons.bookmarks_outlined, color: _blue),
+            label: const Text('Saved', style: TextStyle(color: _blue)),
+          ),
+        ]),
       ),
       const SizedBox(height: 10),
       _profileStats(),
@@ -1623,6 +1631,12 @@ class _ProfileTabState extends State<_ProfileTab> {
     ]);
   }
 
+
+  Future<void> _openSavedContent() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => WinnaSavedContentScreen(profileService: _profileService),
+    ));
+  }
 
   Future<void> _openFollowRequests() async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
