@@ -216,6 +216,24 @@ class WinnaProfileService {
     return decoded.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList(growable: false);
   }
 
+  Future<Map<String, dynamic>> fetchContentDetail(String contentId) async {
+    final token = await _token();
+    if (_base.isEmpty) {
+      throw const WinnaProfileException('WINNA server is not connected yet.');
+    }
+    final response = await _client.get(
+      Uri.parse(_base + '/api/v1/content/' + Uri.encodeComponent(contentId)),
+      headers: {'Accept': 'application/json', 'Authorization': 'Bearer ' + token},
+    ).timeout(const Duration(seconds: 25));
+    final decoded = response.body.isEmpty ? null : jsonDecode(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300 || decoded is! Map) {
+      final message = decoded is Map ? decoded['message'] : null;
+      throw WinnaProfileException(message is List ? message.join(', ') :
+        message?.toString() ?? 'Could not load content (HTTP ${response.statusCode}).');
+    }
+    return Map<String, dynamic>.from(decoded);
+  }
+
   Future<Map<String, dynamic>> fetchFollowStatus(String userId) async {
     final token = await _token();
     final response = await _client.get(
