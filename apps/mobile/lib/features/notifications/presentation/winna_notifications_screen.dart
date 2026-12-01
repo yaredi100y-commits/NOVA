@@ -10,9 +10,10 @@ const _blue = Color(0xFF20BFFF);
 const _panel = Color(0xFFF3F6FA);
 
 class WinnaNotificationsScreen extends StatefulWidget {
-  const WinnaNotificationsScreen({super.key, this.onOpenContent, this.embedded = false});
+  const WinnaNotificationsScreen({super.key, this.onOpenContent, this.onOpenFollowRequests, this.embedded = false});
   final bool embedded;
   final ValueChanged<String>? onOpenContent;
+  final VoidCallback? onOpenFollowRequests;
   @override
   State<WinnaNotificationsScreen> createState() => _WinnaNotificationsScreenState();
 }
@@ -97,9 +98,9 @@ class _WinnaNotificationsScreenState extends State<WinnaNotificationsScreen> {
       Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => WinnaChatScreen(conversationId: n.resourceId!, title: 'WINNA conversation'),
       ));
-    } else if (n.resourceType == 'follow_request') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Follow-request and profile destination will be connected with the Profile screen.')));
+    } else if ((n.resourceType ?? '').toLowerCase() == 'follow_request' ||
+        (n.resourceType ?? '').toLowerCase() == 'follow-request') {
+      widget.onOpenFollowRequests?.call();
     } else if (n.resourceType == 'COMMENT') {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('This comment is no longer available.')));
