@@ -65,17 +65,31 @@ class WinnaMessageAttachment {
 class WinnaChatMessage {
   const WinnaChatMessage({
     required this.id, required this.body, required this.createdAt,
-    required this.senderId, required this.attachments,
+    required this.senderId, required this.attachments, required this.isMine,
+    required this.receiptTotal, required this.deliveredCount, required this.readCount,
   });
   final String id, body, senderId;
   final DateTime? createdAt;
   final List<WinnaMessageAttachment> attachments;
+  final bool isMine;
+  final int receiptTotal, deliveredCount, readCount;
+  String get receiptLabel {
+    if (!isMine || receiptTotal == 0) return '';
+    if (readCount == receiptTotal) return 'Read';
+    if (deliveredCount == receiptTotal) return 'Delivered';
+    if (deliveredCount > 0) return 'Delivered $deliveredCount/$receiptTotal';
+    return 'Sent';
+  }
 
   factory WinnaChatMessage.fromJson(Map<String, dynamic> json) => WinnaChatMessage(
     id: json['id']?.toString() ?? '',
     body: json['body']?.toString() ?? '',
     createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? ''),
     senderId: json['senderId']?.toString() ?? '',
+    isMine: json['isMine'] == true,
+    receiptTotal: ((json['receiptSummary'] is Map ? (json['receiptSummary'] as Map)['total'] : 0) as num?)?.toInt() ?? 0,
+    deliveredCount: ((json['receiptSummary'] is Map ? (json['receiptSummary'] as Map)['delivered'] : 0) as num?)?.toInt() ?? 0,
+    readCount: ((json['receiptSummary'] is Map ? (json['receiptSummary'] as Map)['read'] : 0) as num?)?.toInt() ?? 0,
     attachments: json['attachments'] is List
         ? (json['attachments'] as List).whereType<Map>()
             .map((e) => WinnaMessageAttachment.fromJson(Map<String, dynamic>.from(e))).toList()
