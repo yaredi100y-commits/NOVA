@@ -1,4 +1,4 @@
-CREATE TYPE "StoryExpiry" AS ENUM ('ONE_DAY', 'ONE_WEEK', 'THREE_MONTHS');
+CREATE TYPE "StoryExpiry" AS ENUM ('ONE_DAY', 'THREE_DAYS', 'ONE_WEEK');
 
 CREATE TABLE "stories" (
   "id" UUID NOT NULL,
