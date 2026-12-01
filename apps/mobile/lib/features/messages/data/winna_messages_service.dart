@@ -96,7 +96,7 @@ class WinnaMessagesService {
   Future<String> createGroup(String title, List<String> usernames) async {
     final token = await _auth.accessToken();
     if (token == null || token.isEmpty) throw const WinnaMessageException('Please sign in to create a group.');
-    final response = await _client.post(_mediaUri('/../messages/groups'), headers: {'Authorization':'Bearer $token','Content-Type':'application/json','Accept':'application/json'}, body: jsonEncode({'title':title.trim(),'usernames':usernames}));
+    final response = await _client.post(_uri('/groups'), headers: {'Authorization':'Bearer $token','Content-Type':'application/json','Accept':'application/json'}, body: jsonEncode({'title':title.trim(),'usernames':usernames}));
     final data = jsonDecode(response.body);
     if (response.statusCode < 200 || response.statusCode >= 300 || data is! Map) {
       final message = data is Map ? data['message'] : null;
