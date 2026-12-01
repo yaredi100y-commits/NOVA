@@ -167,7 +167,7 @@ class _WinnaInboxScreenState extends State<WinnaInboxScreen> {
                     : const Icon(Icons.chevron_right, color: Colors.black38),
                 onTap: () async {
                   await Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => WinnaChatScreen(conversationId: item.id, title: item.title, isGroup: item.isGroup, canManageGroup: item.canManageGroup, groupMembers: item.members),
+                    builder: (_) => WinnaChatScreen(conversationId: item.id, title: item.title, isGroup: item.isGroup, canManageGroup: item.canManageGroup, membersCanSendMessages: item.membersCanSendMessages, membersCanAddMembers: item.membersCanAddMembers, groupMembers: item.members),
                   ));
                   if (mounted) _refresh();
                 },
@@ -188,10 +188,11 @@ class _WinnaInboxScreenState extends State<WinnaInboxScreen> {
 }
 
 class WinnaChatScreen extends StatefulWidget {
-  const WinnaChatScreen({super.key, required this.conversationId, required this.title, this.isGroup = false, this.canManageGroup = false, this.groupMembers = const []});
+  const WinnaChatScreen({super.key, required this.conversationId, required this.title, this.isGroup = false, this.canManageGroup = false, this.membersCanSendMessages = true, this.membersCanAddMembers = false, this.groupMembers = const []});
   final String conversationId;
   final String title;
   final bool isGroup, canManageGroup;
+  final bool membersCanSendMessages, membersCanAddMembers;
   final List<Map<String, dynamic>> groupMembers;
   @override
   State<WinnaChatScreen> createState() => _WinnaChatScreenState();
@@ -212,6 +213,8 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
   List<WinnaChatMessage> _messages = const [];
   bool _loading = true;
   bool _sending = false;
+  late bool _membersCanSendMessages = widget.membersCanSendMessages;
+  late bool _membersCanAddMembers = widget.membersCanAddMembers;
   String? _error;
 
   @override
@@ -403,6 +406,61 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
     }
   }
 
+  Future<void> _editGroupPermissions() async {
+    if (!widget.isGroup || !widget.canManageGroup) return;
+    var allowMessages = _membersCanSendMessages;
+    var allowAdding = _membersCanAddMembers;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Group permissions'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('All members can send messages'),
+                subtitle: const Text('Turn off to let admins send messages only.'),
+                value: allowMessages,
+                activeColor: _winnaBlue,
+                onChanged: (value) => setDialogState(() => allowMessages = value),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('All members can add people'),
+                subtitle: const Text('Turn off to restrict adding members to admins.'),
+                value: allowAdding,
+                activeColor: _winnaBlue,
+                onChanged: (value) => setDialogState(() => allowAdding = value),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Save')),
+          ],
+        ),
+      ),
+    );
+    if (saved != true || !mounted) return;
+    try {
+      await _service.updateGroupSettings(
+        widget.conversationId,
+        membersCanSendMessages: allowMessages,
+        membersCanAddMembers: allowAdding,
+      );
+      if (!mounted) return;
+      setState(() {
+        _membersCanSendMessages = allowMessages;
+        _membersCanAddMembers = allowAdding;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Group permissions updated.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
   Future<void> _leaveGroup() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -523,6 +581,8 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
                 _leaveGroup();
               } else if (value == 'transfer') {
                 _manageGroup('transfer');
+              } else if (value == 'permissions') {
+                _editGroupPermissions();
               } else {
                 _manageGroup(value);
               }
@@ -535,6 +595,7 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
                 PopupMenuItem(value: 'promote', child: Text('Make administrator')),
                 PopupMenuItem(value: 'demote', child: Text('Remove administrator')),
                 PopupMenuItem(value: 'transfer', child: Text('Transfer admin ownership')),
+                PopupMenuItem(value: 'permissions', child: Text('Group permissions')),
               ],
               const PopupMenuItem(value: 'leave', child: Text('Leave group')),
             ],
