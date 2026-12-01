@@ -284,6 +284,8 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
 
   void _profileSessionChanged() {
     if (mounted) setState(() => _profileRefreshKey++);
+    _startRealtimeEvents();
+    _refreshUnreadNotificationCount();
   }
 
   Future<void> _openNotifications() async => _openInbox(initialTab: 1);
@@ -306,6 +308,8 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     }
     if (!mounted || !authenticated) return;
     await _registerPushIfReady();
+    await _startRealtimeEvents();
+    await _refreshUnreadNotificationCount();
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => _WinnaInboxHubScreen(initialTab: initialTab),
     ));
