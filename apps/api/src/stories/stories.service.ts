@@ -40,7 +40,7 @@ export class StoriesService {
     expiresAt: Date;
     mediaAsset: { processedObjectKey: string | null; thumbnailObjectKey: string | null };
     user: { profile: { displayName: string; username: string; avatarObjectKey: string | null } | null };
-  }, hasViewed = false, isOwner = false) {
+  }, hasViewed = false, isOwner = false, viewCount = 0) {
     if (!story.mediaAsset.processedObjectKey) throw new NotFoundException('Story media is unavailable');
     const delivery = await this.media.createContentDeliveryUrls(
       story.userId,
@@ -59,6 +59,7 @@ export class StoriesService {
       userId: story.userId,
       hasViewed,
       isOwner,
+      viewCount,
       caption: story.caption,
       expiry: story.expiry,
       publishedAt: story.publishedAt,
@@ -124,7 +125,15 @@ export class StoriesService {
         user: { select: { profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } },
       },
     });
-    return Promise.all(stories.map((story) => this.present(story, false, true)));
+    const counts = await this.prisma.storyView.groupBy({
+      by: ['storyId'],
+      where: { storyId: { in: stories.map((story) => story.id) } },
+      _count: { _all: true },
+    });
+    const countByStory = new Map(counts.map((item) => [item.storyId, item._count._all]));
+    return Promise.all(stories.map((story) =>
+      this.present(story, false, true, countByStory.get(story.id) ?? 0),
+    ));
   }
 
   async feed(viewerId: string) {
@@ -154,12 +163,17 @@ export class StoriesService {
         user: { select: { profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } },
       },
     });
-    const viewed = await this.prisma.storyView.findMany({
+    const [viewed, counts] = await Promise.all([this.prisma.storyView.findMany({
       where: { viewerId, storyId: { in: stories.map((story) => story.id) } },
       select: { storyId: true },
-    });
+    }), this.prisma.storyView.groupBy({
+      by: ['storyId'],
+      where: { storyId: { in: stories.map((story) => story.id) } },
+      _count: { _all: true },
+    })]);
+    const countByStory = new Map(counts.map((item) => [item.storyId, item._count._all]));
     const viewedIds = new Set(viewed.map((item) => item.storyId));
-    return Promise.all(stories.map((story) => this.present(story, viewedIds.has(story.id), story.userId === viewerId)));
+    return Promise.all(stories.map((story) => this.present(story, viewedIds.has(story.id), story.userId === viewerId, countByStory.get(story.id) ?? 0)));
   }
 
   async viewers(ownerId: string, storyId: string) {
