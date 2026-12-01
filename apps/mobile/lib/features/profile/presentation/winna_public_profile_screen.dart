@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../data/winna_profile_service.dart';
+import 'winna_follow_list_screen.dart';
 
 const _publicBlue = Color(0xFF20BFFF);
 
@@ -26,6 +27,8 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
   List<Map<String, dynamic>> _content = [];
   bool _contentLoading = false;
   String? _contentError;
+  Map<String, dynamic> _stats = {};
+  String? _statsError;
 
   @override
   void initState() {
@@ -46,11 +49,18 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
       final canViewContent = profile['canViewContent'] == true;
       List<Map<String, dynamic>> content = [];
       String? contentError;
+      Map<String, dynamic> stats = {};
+      String? statsError;
       if (userId.isNotEmpty && canViewContent) {
         try {
           content = await widget.profileService.fetchPublicProfileContent(userId);
         } catch (error) {
           contentError = error.toString();
+        }
+        try {
+          stats = await widget.profileService.fetchPublicProfileStats(widget.username);
+        } catch (error) {
+          statsError = error.toString();
         }
       }
       if (!mounted) return;
@@ -59,6 +69,8 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
         _followStatus = status;
         _content = content;
         _contentError = contentError;
+        _stats = stats;
+        _statsError = statsError;
         _loading = false;
       });
     } catch (error) {
@@ -110,6 +122,66 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
                   ]),
                 ))
               : _buildProfile(_profile!),
+    );
+  }
+
+  Widget _statItem(String label, String key, {bool navigable = false}) {
+    final raw = _stats[key];
+    final value = raw is num ? raw.toString() : '0';
+    return Expanded(
+      child: InkWell(
+        onTap: !navigable ? null : () {
+          final userId = _profile?['userId']?.toString() ?? '';
+          if (userId.isEmpty) return;
+          Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => WinnaFollowListScreen(
+              profileService: widget.profileService,
+              userId: userId,
+              relation: key,
+            ),
+          ));
+        },
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
+          child: Column(children: [
+            Text(value, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.black87)),
+            const SizedBox(height: 3),
+            Text(label, style: TextStyle(
+              fontSize: 11,
+              color: navigable ? _publicBlue : Colors.black54,
+              fontWeight: navigable ? FontWeight.w600 : FontWeight.normal,
+            )),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _profileStats() {
+    if (_statsError != null) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: _load,
+          icon: const Icon(Icons.refresh, size: 16),
+          label: const Text('Statistics unavailable — retry'),
+        ),
+      );
+    }
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 14),
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      decoration: BoxDecoration(
+        border: Border.symmetric(horizontal: BorderSide(color: Colors.grey.shade200)),
+      ),
+      child: Row(children: [
+        _statItem('Posts', 'posts'),
+        _statItem('Clips', 'clips'),
+        _statItem('Followers', 'followers', navigable: true),
+        _statItem('Following', 'following', navigable: true),
+        _statItem('Likes', 'likes'),
+      ]),
     );
   }
 
@@ -198,6 +270,7 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
         padding: const EdgeInsets.only(top: 12),
         child: Text(bio, style: const TextStyle(fontSize: 14, height: 1.4)),
       ),
+      if (!isPrivate || canViewContent) _profileStats(),
       const SizedBox(height: 16),
       if (!isSelf) SizedBox(
         height: 46,
