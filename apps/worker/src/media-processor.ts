@@ -27,6 +27,7 @@ const signatures: Record<string, string[]> = {
   'video/mp4': ['video/mp4'], 'video/webm': ['video/webm'],
   'audio/mpeg': ['audio/mpeg'], 'audio/mp4': ['audio/mp4', 'video/mp4'],
   'audio/ogg': ['audio/ogg'], 'audio/wav': ['audio/wav', 'audio/x-wav'],
+  'application/pdf': ['application/pdf'],
 };
 
 function run(command: string, args: string[], timeout = 1800000): Promise<void> {
@@ -154,7 +155,11 @@ export class MediaProcessor {
       let output: string; let outputMime: string; let thumbnail: string | null = null;
       let width: number | null = null; let height: number | null = null; let duration: number | null = null;
 
-      if (asset.mime_type.startsWith('image/')) {
+      if (asset.mime_type === 'application/pdf') {
+        // PDF documents are signature-checked and scanned by ClamAV above, then stored privately unchanged.
+        output = source;
+        outputMime = 'application/pdf';
+      } else if (asset.mime_type.startsWith('image/')) {
         const limit = Number(process.env.MEDIA_MAX_DIMENSION ?? 8192);
         try {
           const meta = await sharp(source, { failOn: 'error', limitInputPixels: 80000000 }).rotate().metadata();
