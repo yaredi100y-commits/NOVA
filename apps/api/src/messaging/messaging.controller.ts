@@ -5,6 +5,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { MessagingService } from './messaging.service';
 import { SendMessageDto } from './dto/send-message.dto';
 import { StartConversationDto } from './dto/start-conversation.dto';
+import { CreateGroupConversationDto } from './dto/create-group-conversation.dto';
 
 type AuthenticatedRequest = { user: { sub: string } };
 
@@ -26,6 +27,14 @@ export class MessagingController {
     return this.messaging.startConversation(req.user.sub, dto.username);
   }
 
+  @Post('groups')
+  createGroup(
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: CreateGroupConversationDto,
+  ) {
+    return this.messaging.createGroupConversation(req.user.sub, dto.title, dto.usernames);
+  }
+
   @Get('conversations/:conversationId')
   listMessages(
     @Req() req: AuthenticatedRequest,
@@ -40,7 +49,7 @@ export class MessagingController {
     @Param('conversationId', ParseUUIDPipe) conversationId: string,
     @Body() dto: SendMessageDto,
   ) {
-    return this.messaging.sendMessage(req.user.sub, conversationId, dto.body);
+    return this.messaging.sendMessage(req.user.sub, conversationId, dto.body, dto.attachmentAssetIds ?? []);
   }
 
   @Patch('conversations/:conversationId/read')
