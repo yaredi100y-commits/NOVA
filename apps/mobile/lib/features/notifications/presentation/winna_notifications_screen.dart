@@ -72,7 +72,7 @@ class _WinnaNotificationsScreenState extends State<WinnaNotificationsScreen> {
   Widget build(BuildContext context) {
     const filters = ['All','Social','Messages','System'];
     return Scaffold(
-      appBar: widget.embedded ? null : AppBar(title: const Text('Notifications', style: TextStyle(fontWeight: FontWeight.bold)),
+      appBar: AppBar(automaticallyImplyLeading: !widget.embedded, toolbarHeight: widget.embedded ? 48 : null, title: widget.embedded ? const Text('Activity', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)) : const Text('Notifications', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [TextButton(onPressed: _markAll, child: const Text('Mark all read'))]),
       body: SafeArea(child: Column(children: [
         SizedBox(height: 54, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal:16, vertical:8),
