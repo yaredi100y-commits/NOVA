@@ -82,10 +82,9 @@ export class ProfileService {
       },
     });
     if (!profile) throw new NotFoundException('Profile not found');
-    if (!(await access.canViewPrivateProfile(viewerId, profile.userId))) {
-      throw new ForbiddenException('Follow request approval is required to view this private profile');
-    }
-    return this.presentProfile(profile);
+    const canViewContent = await access.canViewPrivateProfile(viewerId, profile.userId);
+    const presented = await this.presentProfile(profile);
+    return { ...presented, canViewContent };
   }
 
   async updateMyProfile(userId: string, dto: UpdateProfileDto) {
