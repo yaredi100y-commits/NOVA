@@ -59,7 +59,6 @@ describe('MessagingService', () => {
       .rejects.toBeInstanceOf(ForbiddenException);
     expect(prisma.directMessage.create).not.toHaveBeenCalled();
   });
-});
 
   it('creates a group conversation with the creator and resolved usernames', async () => {
     prisma.profile.findMany.mockResolvedValue([{ userId: 'user-b' }, { userId: 'user-c' }]);
@@ -82,3 +81,4 @@ describe('MessagingService', () => {
       .rejects.toBeInstanceOf(NotFoundException);
     expect(prisma.conversation.create).not.toHaveBeenCalled();
   });
+});
