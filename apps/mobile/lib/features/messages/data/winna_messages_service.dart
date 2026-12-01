@@ -15,12 +15,12 @@ class WinnaConversation {
   const WinnaConversation({
     required this.id, required this.title, required this.subtitle,
     required this.lastMessage, required this.updatedAt, required this.unreadCount,
-    required this.isGroup, required this.memberCount,
+    required this.isGroup, required this.memberCount, required this.canManageGroup,
   });
   final String id, title, subtitle, lastMessage;
   final DateTime? updatedAt;
   final int unreadCount, memberCount;
-  final bool isGroup;
+  final bool isGroup, canManageGroup;
 
   factory WinnaConversation.fromJson(Map<String, dynamic> json) {
     final other = json['otherParticipant'] is Map
@@ -42,6 +42,7 @@ class WinnaConversation {
       updatedAt: DateTime.tryParse(json['updatedAt']?.toString() ?? last['createdAt']?.toString() ?? ''),
       unreadCount: (json['unreadCount'] as num?)?.toInt() ?? 0,
       isGroup: group,
+      canManageGroup: json['canManageGroup'] == true,
       memberCount: (json['memberCount'] as num?)?.toInt() ?? 2,
     );
   }
