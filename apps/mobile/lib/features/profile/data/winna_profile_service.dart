@@ -136,6 +136,37 @@ class WinnaProfileService {
     return value.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList(growable: false);
   }
 
+  Future<List<Map<String, dynamic>>> fetchFollowUsers({
+    required String userId,
+    required String relation,
+  }) async {
+    if (relation != 'followers' && relation != 'following') {
+      throw const WinnaProfileException('Unsupported follow list.');
+    }
+    final token = await _token();
+    final response = await _client.get(
+      Uri.parse(_base + '/api/v1/users/' + userId + '/' + relation),
+      headers: {'Accept': 'application/json', 'Authorization': 'Bearer ' + token},
+    ).timeout(const Duration(seconds: 20));
+    final decoded = response.body.isEmpty ? null : jsonDecode(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final message = decoded is Map ? decoded['message'] : null;
+      throw WinnaProfileException(
+        message is List ? message.join(', ') :
+        message?.toString() ?? 'Could not load $relation (HTTP ${response.statusCode}).',
+      );
+    }
+    if (decoded is! List) {
+      throw const WinnaProfileException('WINNA returned an invalid follow list.');
+    }
+    return decoded.whereType<Map>().map((entry) {
+      final value = Map<String, dynamic>.from(entry);
+      final key = relation == 'followers' ? 'sender' : 'recipient';
+      final user = value[key];
+      return user is Map ? Map<String, dynamic>.from(user) : <String, dynamic>{};
+    }).where((user) => user['id'] != null && user['profile'] is Map).toList(growable: false);
+  }
+
   Future<Map<String, dynamic>> fetchMyProfile() => _request('GET');
 
   Future<Map<String, dynamic>> updateMyProfile({
