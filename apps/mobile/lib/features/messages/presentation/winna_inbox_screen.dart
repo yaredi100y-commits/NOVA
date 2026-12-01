@@ -199,6 +199,7 @@ class WinnaChatScreen extends StatefulWidget {
 }
 
 class _WinnaChatScreenState extends State<WinnaChatScreen> {
+  bool get _canSendMessages => !widget.isGroup || _membersCanSendMessages || widget.canManageGroup;
   final _service = WinnaMessagesService();
   final _controller = TextEditingController();
   final _scrollController = ScrollController();
@@ -286,6 +287,7 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
   }
 
   void _onTypingChanged(String value) {
+    if (!_canSendMessages) return;
     if (value.trim().isEmpty) {
       _typingStopTimer?.cancel();
       _updateTyping(false);
@@ -485,6 +487,7 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
   }
 
   Future<void> _pickAttachment() async {
+    if (!_canSendMessages) return;
     var uploading = false;
     try {
       if (_sending) return;
@@ -508,7 +511,7 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
   }
 
   Future<void> _toggleVoiceRecording() async {
-    if (_sending) return;
+    if (_sending || !_canSendMessages) return;
     var uploading = false;
     try {
       if (!_recording) {
@@ -538,7 +541,7 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
 
   Future<void> _send() async {
     final text = _controller.text.trim();
-    if (text.isEmpty || _sending) return;
+    if (text.isEmpty || _sending || !_canSendMessages) return;
     setState(() => _sending = true);
     try {
       _typingStopTimer?.cancel();
@@ -670,14 +673,21 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
                         },
                       ),
       ),
+      if (!_canSendMessages)
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          color: const Color(0xFFFFF7E6),
+          child: const Text('Only group administrators can send messages in this group.', style: TextStyle(color: Color(0xFF8A5A00), fontSize: 12)),
+        ),
       SafeArea(
         top: false,
         child: Container(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
           decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: Color(0xFFE5E7EB)))),
           child: Row(children: [
-            IconButton(tooltip: 'Attach file', onPressed: _sending ? null : _pickAttachment, icon: const Icon(Icons.attach_file, color: _winnaBlue)),
-            IconButton(tooltip: _recording ? 'Stop and send voice message' : 'Record voice message', onPressed: _toggleVoiceRecording, icon: Icon(_recording ? Icons.stop_circle : Icons.mic, color: _recording ? Colors.red : _winnaBlue)),
+            IconButton(tooltip: 'Attach file', onPressed: _sending || !_canSendMessages ? null : _pickAttachment, icon: const Icon(Icons.attach_file, color: _winnaBlue)),
+            IconButton(tooltip: _recording ? 'Stop and send voice message' : 'Record voice message', onPressed: _canSendMessages ? _toggleVoiceRecording : null, icon: Icon(_recording ? Icons.stop_circle : Icons.mic, color: _recording ? Colors.red : _winnaBlue)),
             Expanded(
               child: TextField(
                 controller: _controller,
@@ -685,19 +695,20 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
                 maxLines: 5,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: InputDecoration(
-                  hintText: _recording ? 'Recording voice message...' : 'Message...',
+                  hintText: !_canSendMessages ? 'Messaging is restricted to admins' : _recording ? 'Recording voice message...' : 'Message...',
                   filled: true,
                   fillColor: _winnaPanel,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
                 ),
+                enabled: _canSendMessages,
                 onChanged: _onTypingChanged,
                 onSubmitted: (_) => _send(),
               ),
             ),
             const SizedBox(width: 8),
             IconButton.filled(
-              onPressed: _sending || _recording ? null : _send,
+              onPressed: _sending || _recording || !_canSendMessages ? null : _send,
               style: IconButton.styleFrom(backgroundColor: _winnaBlue, foregroundColor: Colors.white),
               icon: _sending
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
