@@ -94,6 +94,23 @@ export class MessagingController {
     return this.messaging.setGroupAdmin(req.user.sub, conversationId, body.username ?? '', body.isAdmin === true);
   }
 
+  @Post('groups/:conversationId/leave')
+  leaveGroup(
+    @Req() req: AuthenticatedRequest,
+    @Param('conversationId', ParseUUIDPipe) conversationId: string,
+  ) {
+    return this.messaging.leaveGroup(req.user.sub, conversationId);
+  }
+
+  @Post('groups/:conversationId/transfer-admin')
+  transferGroupAdmin(
+    @Req() req: AuthenticatedRequest,
+    @Param('conversationId', ParseUUIDPipe) conversationId: string,
+    @Body() body: { username: string },
+  ) {
+    return this.messaging.transferGroupAdmin(req.user.sub, conversationId, body.username ?? '');
+  }
+
   @Get('conversations/:conversationId')
   listMessages(
     @Req() req: AuthenticatedRequest,
