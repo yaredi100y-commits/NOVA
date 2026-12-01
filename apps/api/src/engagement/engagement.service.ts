@@ -39,6 +39,20 @@ export class EngagementService {
     if (block) throw new ForbiddenException('This interaction is unavailable');
   }
 
+  async getCommentContext(viewerId: string, commentId: string) {
+    const comment = await this.prisma.comment.findFirst({
+      where: { id: commentId, status: CommentStatus.ACTIVE },
+      select: { id: true, contentId: true, parentId: true },
+    });
+    if (!comment) throw new NotFoundException('Comment not found');
+    await this.content.getById(viewerId, comment.contentId);
+    return {
+      contentId: comment.contentId,
+      commentId: comment.id,
+      rootCommentId: comment.parentId ?? comment.id,
+    };
+  }
+
   async listComments(viewerId: string, contentId: string, cursor?: string, requestedLimit?: string) {
     this.validateCursor(cursor);
     const limit = requestedLimit === undefined ? 20 : Number(requestedLimit);
@@ -109,8 +123,8 @@ export class EngagementService {
       type: NotificationType.COMMENT,
       title: 'New comment',
       body: 'Someone commented on your content.',
-      resourceType: 'CONTENT',
-      resourceId: contentId,
+      resourceType: 'COMMENT',
+      resourceId: comment.id,
     });
     return comment;
   }
@@ -137,8 +151,8 @@ export class EngagementService {
       type: NotificationType.REPLY,
       title: 'New reply',
       body: 'Someone replied to your comment on a post or clip.',
-      resourceType: 'CONTENT',
-      resourceId: parent.contentId,
+      resourceType: 'COMMENT',
+      resourceId: reply.id,
     });
     return reply;
   }
@@ -220,8 +234,8 @@ export class EngagementService {
         type: NotificationType.COMMENT_REACTION,
         title: 'New comment reaction',
         body: 'Someone reacted to your comment.',
-        resourceType: 'CONTENT',
-        resourceId: comment.contentId,
+        resourceType: 'COMMENT',
+        resourceId: commentId,
       });
     }
     return reaction;
