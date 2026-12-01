@@ -1,7 +1,7 @@
 import {
   BadRequestException, ForbiddenException, Injectable, NotFoundException,
 } from '@nestjs/common';
-import { ConversationType, MediaAssetStatus, MediaPurpose, MessageAttachmentKind } from '@prisma/client';
+import { ConversationRole, ConversationType, MediaAssetStatus, MediaPurpose, MessageAttachmentKind } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { MediaStorageService } from '../media/media-storage.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -120,11 +120,95 @@ export class MessagingService {
       data: {
         type: ConversationType.GROUP,
         title: title.trim(),
-        participants: { create: [{ userId }, ...profiles.map((profile) => ({ userId: profile.userId }))] },
+        participants: { create: [{ userId, role: ConversationRole.ADMIN }, ...profiles.map((profile) => ({ userId: profile.userId, role: ConversationRole.MEMBER }))] },
       },
       select: { id: true },
     });
     return { conversationId: conversation.id };
+  }
+
+  private async assertGroupAdmin(userId: string, conversationId: string) {
+    const participant = await this.prisma.conversationParticipant.findFirst({
+      where: { conversationId, userId, role: ConversationRole.ADMIN, conversation: { type: ConversationType.GROUP } },
+      select: { id: true },
+    });
+    if (!participant) throw new ForbiddenException('Only group administrators can manage this group.');
+  }
+
+  async renameGroup(userId: string, conversationId: string, title: string) {
+    const clean = title.trim();
+    if (clean.length < 2 || clean.length > 80) throw new BadRequestException('Group name must contain 2 to 80 characters.');
+    await this.assertGroupAdmin(userId, conversationId);
+    await this.prisma.conversation.update({ where: { id: conversationId }, data: { title: clean } });
+    return { success: true, title: clean };
+  }
+
+  async addGroupMembers(userId: string, conversationId: string, usernames: string[]) {
+    await this.assertGroupAdmin(userId, conversationId);
+    const normalized = [...new Set(usernames.map((name) => name.trim().replace(/^@/, '').toLowerCase()).filter(Boolean))];
+    if (normalized.length < 1 || normalized.length > 20) throw new BadRequestException('Choose between 1 and 20 members.');
+    const profiles = await this.prisma.profile.findMany({
+      where: { usernameNormalized: { in: normalized }, user: { status: 'ACTIVE', deletedAt: null } },
+      select: { userId: true, usernameNormalized: true },
+    });
+    if (profiles.length !== normalized.length) throw new NotFoundException('One or more users could not be found.');
+    const existing = await this.prisma.conversationParticipant.findMany({
+      where: { conversationId }, select: { userId: true },
+    });
+    const existingIds = new Set(existing.map((item) => item.userId));
+    const toAdd = profiles.filter((profile) => !existingIds.has(profile.userId));
+    if (!toAdd.length) throw new BadRequestException('Those users are already group members.');
+    for (const member of existing) {
+      for (const profile of toAdd) await this.assertNotBlocked(member.userId, profile.userId);
+    }
+    await this.prisma.conversationParticipant.createMany({
+      data: toAdd.map((profile) => ({ conversationId, userId: profile.userId, role: ConversationRole.MEMBER })),
+      skipDuplicates: true,
+    });
+    await this.prisma.conversation.update({ where: { id: conversationId }, data: { updatedAt: new Date() } });
+    return { success: true, added: toAdd.length };
+  }
+
+  async removeGroupMember(userId: string, conversationId: string, username: string) {
+    await this.assertGroupAdmin(userId, conversationId);
+    const normalized = username.trim().replace(/^@/, '').toLowerCase();
+    const target = await this.prisma.profile.findFirst({
+      where: { usernameNormalized: normalized }, select: { userId: true },
+    });
+    if (!target) throw new NotFoundException('Group member not found.');
+    if (target.userId === userId) throw new BadRequestException('An administrator cannot remove themselves. Assign another administrator first.');
+    const result = await this.prisma.conversationParticipant.deleteMany({
+      where: { conversationId, userId: target.userId },
+    });
+    if (!result.count) throw new NotFoundException('That user is not a member of this group.');
+    return { success: true };
+  }
+
+  async setGroupAdmin(userId: string, conversationId: string, username: string, isAdmin: boolean) {
+    await this.assertGroupAdmin(userId, conversationId);
+    const normalized = username.trim().replace(/^@/, '').toLowerCase();
+    const target = await this.prisma.profile.findFirst({
+      where: { usernameNormalized: normalized }, select: { userId: true },
+    });
+    if (!target) throw new NotFoundException('Group member not found.');
+    const result = await this.prisma.conversationParticipant.updateMany({
+      where: { conversationId, userId: target.userId },
+      data: { role: isAdmin ? ConversationRole.ADMIN : ConversationRole.MEMBER },
+    });
+    if (!result.count) throw new NotFoundException('That user is not a member of this group.');
+    if (!isAdmin && target.userId === userId) {
+      const admins = await this.prisma.conversationParticipant.count({
+        where: { conversationId, role: ConversationRole.ADMIN },
+      });
+      if (admins === 0) {
+        await this.prisma.conversationParticipant.update({
+          where: { conversationId_userId: { conversationId, userId } },
+          data: { role: ConversationRole.ADMIN },
+        });
+        throw new BadRequestException('A group must always have at least one administrator.');
+      }
+    }
+    return { success: true, role: isAdmin ? 'ADMIN' : 'MEMBER' };
   }
 
   async listConversations(userId: string) {
@@ -136,7 +220,7 @@ export class MessagingService {
         id: true, type: true, title: true, updatedAt: true,
         participants: {
           select: {
-            userId: true, lastReadAt: true,
+            userId: true, lastReadAt: true, role: true,
             user: { select: { profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } },
           },
         },
@@ -164,7 +248,7 @@ export class MessagingService {
         updatedAt: row.updatedAt,
         otherParticipant: row.type === ConversationType.DIRECT ? others[0] ?? null : null,
         members: row.type === ConversationType.GROUP ? others.map((p) => ({
-          userId: p.userId, profile: p.user.profile,
+          userId: p.userId, role: p.role, profile: p.user.profile,
         })) : [],
         memberCount: row.participants.length,
         lastMessage: row.messages[0] ?? null,
