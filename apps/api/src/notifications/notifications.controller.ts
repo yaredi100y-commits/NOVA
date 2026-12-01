@@ -22,7 +22,7 @@ export class NotificationsController {
   ) {}
 
   @Post('system-announcements')
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(RolesGuard)
   @Roles('ADMIN', 'SUPER_ADMIN')
   broadcastSystemAnnouncement(@Body() dto: CreateAnnouncementDto) {
     return this.notifications.broadcastSystemAnnouncement(dto);
