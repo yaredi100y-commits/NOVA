@@ -21,6 +21,7 @@ import 'package:nova_mobile/features/profile/data/winna_profile_service.dart';
 import 'package:nova_mobile/features/profile/presentation/winna_edit_profile_screen.dart';
 import 'package:nova_mobile/features/profile/presentation/winna_playlist_detail_screen.dart';
 import 'package:nova_mobile/features/profile/presentation/winna_follow_list_screen.dart';
+import 'package:nova_mobile/features/profile/presentation/winna_follow_requests_screen.dart';
 import 'package:nova_mobile/l10n/app_localizations.dart';
 
 const _panel = Color(0xFFF3F6FA);
@@ -1606,7 +1607,15 @@ class _ProfileTabState extends State<_ProfileTab> {
         ),
         OutlinedButton(onPressed: _logout, child: const Text('Sign out')),
       ]),
-      const SizedBox(height: 18),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: _openFollowRequests,
+          icon: const Icon(Icons.person_add_alt_1_outlined, color: _blue),
+          label: const Text('Follow requests', style: TextStyle(color: _blue)),
+        ),
+      ),
+      const SizedBox(height: 10),
       _profileStats(),
       const SizedBox(height: 18),
       _profileContent(),
@@ -1614,6 +1623,13 @@ class _ProfileTabState extends State<_ProfileTab> {
     ]);
   }
 
+
+  Future<void> _openFollowRequests() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => WinnaFollowRequestsScreen(profileService: _profileService),
+    ));
+    if (mounted) _loadProfileContent();
+  }
 
   Future<void> _openFollowList(String relation) async {
     final userId = _profile?['userId']?.toString();
