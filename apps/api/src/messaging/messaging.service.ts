@@ -211,6 +211,53 @@ export class MessagingService {
     return { success: true, role: isAdmin ? 'ADMIN' : 'MEMBER' };
   }
 
+  async transferGroupAdmin(userId: string, conversationId: string, username: string) {
+    await this.assertGroupAdmin(userId, conversationId);
+    const normalized = username.trim().replace(/^@/, '').toLowerCase();
+    const target = await this.prisma.profile.findFirst({
+      where: { usernameNormalized: normalized }, select: { userId: true },
+    });
+    if (!target || target.userId === userId) throw new NotFoundException('Choose another group member.');
+    const targetMembership = await this.prisma.conversationParticipant.findUnique({
+      where: { conversationId_userId: { conversationId, userId: target.userId } },
+      select: { id: true },
+    });
+    if (!targetMembership) throw new NotFoundException('That user is not a member of this group.');
+    await this.prisma.$transaction([
+      this.prisma.conversationParticipant.update({
+        where: { conversationId_userId: { conversationId, userId: target.userId } },
+        data: { role: ConversationRole.ADMIN },
+      }),
+      this.prisma.conversationParticipant.update({
+        where: { conversationId_userId: { conversationId, userId } },
+        data: { role: ConversationRole.MEMBER },
+      }),
+    ]);
+    return { success: true, transferredTo: target.userId };
+  }
+
+  async leaveGroup(userId: string, conversationId: string) {
+    const participant = await this.prisma.conversationParticipant.findUnique({
+      where: { conversationId_userId: { conversationId, userId } },
+      select: { role: true, conversation: { select: { type: true } } },
+    });
+    if (!participant || participant.conversation.type !== ConversationType.GROUP) {
+      throw new NotFoundException('Group not found.');
+    }
+    if (participant.role === ConversationRole.ADMIN) {
+      const otherAdmins = await this.prisma.conversationParticipant.count({
+        where: { conversationId, userId: { not: userId }, role: ConversationRole.ADMIN },
+      });
+      if (otherAdmins === 0) {
+        throw new BadRequestException('Transfer administrator role to another member before leaving.');
+      }
+    }
+    await this.prisma.conversationParticipant.delete({
+      where: { conversationId_userId: { conversationId, userId } },
+    });
+    return { success: true };
+  }
+
   async listConversations(userId: string) {
     const rows = await this.prisma.conversation.findMany({
       where: { participants: { some: { userId } } },
