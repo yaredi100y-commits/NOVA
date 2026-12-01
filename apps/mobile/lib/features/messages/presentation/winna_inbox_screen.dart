@@ -167,7 +167,7 @@ class _WinnaInboxScreenState extends State<WinnaInboxScreen> {
                     : const Icon(Icons.chevron_right, color: Colors.black38),
                 onTap: () async {
                   await Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => WinnaChatScreen(conversationId: item.id, title: item.title, isGroup: item.isGroup, canManageGroup: item.canManageGroup),
+                    builder: (_) => WinnaChatScreen(conversationId: item.id, title: item.title, isGroup: item.isGroup, canManageGroup: item.canManageGroup, groupMembers: item.members),
                   ));
                   if (mounted) _refresh();
                 },
@@ -188,10 +188,11 @@ class _WinnaInboxScreenState extends State<WinnaInboxScreen> {
 }
 
 class WinnaChatScreen extends StatefulWidget {
-  const WinnaChatScreen({super.key, required this.conversationId, required this.title, this.isGroup = false, this.canManageGroup = false});
+  const WinnaChatScreen({super.key, required this.conversationId, required this.title, this.isGroup = false, this.canManageGroup = false, this.groupMembers = const []});
   final String conversationId;
   final String title;
   final bool isGroup, canManageGroup;
+  final List<Map<String, dynamic>> groupMembers;
   @override
   State<WinnaChatScreen> createState() => _WinnaChatScreenState();
 }
@@ -290,6 +291,63 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
     _typingStopTimer = Timer(const Duration(seconds: 3), () {
       _service.setTyping(widget.conversationId, false);
     });
+  }
+
+  void _showGroupInfo() {
+    if (!widget.isGroup) return;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.black12, borderRadius: BorderRadius.circular(8)))),
+              const SizedBox(height: 16),
+              Text(widget.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 4),
+              Text('${widget.groupMembers.length} members', style: const TextStyle(color: Colors.black54)),
+              const SizedBox(height: 16),
+              const Text('Members', style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              if (widget.groupMembers.isEmpty)
+                const Padding(padding: EdgeInsets.all(16), child: Text('Member details are not available yet.')),
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: widget.groupMembers.length,
+                  itemBuilder: (context, index) {
+                    final member = widget.groupMembers[index];
+                    final profile = member['profile'] is Map ? Map<String, dynamic>.from(member['profile'] as Map) : <String, dynamic>{};
+                    final name = profile['displayName']?.toString().trim().isNotEmpty == true
+                        ? profile['displayName'].toString() : (profile['username']?.toString() ?? 'WINNA member');
+                    final username = profile['username']?.toString() ?? '';
+                    final role = member['role']?.toString() ?? 'MEMBER';
+                    final initials = name.trim().isEmpty ? 'W' : name.trim().substring(0, 1).toUpperCase();
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: CircleAvatar(
+                        backgroundColor: const Color(0xFFE2F4FF),
+                        child: Text(initials, style: const TextStyle(color: _winnaBlue, fontWeight: FontWeight.bold)),
+                      ),
+                      title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: username.isEmpty ? null : Text('@$username'),
+                      trailing: Text(role == 'ADMIN' ? 'Admin' : 'Member',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: role == 'ADMIN' ? _winnaBlue : Colors.black54)),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _manageGroup(String action) async {
@@ -429,7 +487,7 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(widget.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+        GestureDetector(onTap: widget.isGroup ? _showGroupInfo : null, child: Text(widget.title, style: const TextStyle(fontWeight: FontWeight.bold))),
         Text(_typingLabel.isNotEmpty ? _typingLabel : _presenceLabel,
           style: TextStyle(fontSize: 11, color: _typingLabel.isNotEmpty ? _winnaBlue : Colors.black54)),
       ]),
