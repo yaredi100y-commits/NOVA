@@ -181,6 +181,22 @@ class WinnaMessagesService {
     return id;
   }
 
+  Future<void> renameGroup(String conversationId, String title) async {
+    await _request('PATCH', '/groups/' + conversationId, body: {'title': title.trim()});
+  }
+
+  Future<void> addGroupMembers(String conversationId, List<String> usernames) async {
+    await _request('POST', '/groups/' + conversationId + '/members', body: {'usernames': usernames});
+  }
+
+  Future<void> removeGroupMember(String conversationId, String username) async {
+    await _request('POST', '/groups/' + conversationId + '/members/remove', body: {'username': username});
+  }
+
+  Future<void> setGroupAdmin(String conversationId, String username, bool isAdmin) async {
+    await _request('PATCH', '/groups/' + conversationId + '/admin', body: {'username': username, 'isAdmin': isAdmin});
+  }
+
   Future<String> uploadAttachment(File file, {required String fileName, required String mimeType}) async {
     final size = await file.length();
     if (size <= 0 || size > 20 * 1024 * 1024) {
