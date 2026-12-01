@@ -758,9 +758,7 @@ class _PublicPostCard extends StatelessWidget {
     final mediaUrl = item.mediaUrl;
     final thumbnailUrl = item.thumbnailUrl;
     final isVideo = item.type == 'VIDEO';
-    final previewUrl = isVideo && thumbnailUrl?.isNotEmpty == true
-        ? thumbnailUrl
-        : mediaUrl;
+    final previewUrl = isVideo ? thumbnailUrl : mediaUrl;
     if (item.type == 'AUDIO') {
       return Container(
         height: 86,
@@ -775,7 +773,14 @@ class _PublicPostCard extends StatelessWidget {
         ]),
       );
     }
-    if (previewUrl == null || previewUrl.isEmpty) return const SizedBox.shrink();
+    if (previewUrl == null || previewUrl.isEmpty) {
+      if (!isVideo) return const SizedBox.shrink();
+      return Container(
+        height: 160,
+        decoration: BoxDecoration(color: const Color(0xFFEAF8FF), borderRadius: BorderRadius.circular(12)),
+        child: const Center(child: Icon(Icons.play_circle_outline, color: _blue, size: 48)),
+      );
+    }
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: Stack(alignment: Alignment.center, children: [
