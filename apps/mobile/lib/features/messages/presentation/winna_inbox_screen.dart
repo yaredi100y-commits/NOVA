@@ -292,6 +292,57 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
     });
   }
 
+  Future<void> _manageGroup(String action) async {
+    if (!widget.isGroup) return;
+    final controller = TextEditingController();
+    final isRename = action == 'rename';
+    final isAdd = action == 'add';
+    final isPromote = action == 'promote';
+    final title = isRename ? 'Rename group'
+        : isAdd ? 'Add members'
+        : action == 'remove' ? 'Remove member'
+        : isPromote ? 'Make administrator' : 'Remove administrator';
+    final hint = isRename ? 'New group name'
+        : isAdd ? 'Usernames separated by commas' : 'Member username';
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: InputDecoration(hintText: hint),
+          textCapitalization: isRename ? TextCapitalization.words : TextCapitalization.none,
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('Save')),
+        ],
+      ),
+    );
+    final input = value?.trim() ?? '';
+    controller.dispose();
+    if (input.isEmpty || !mounted) return;
+    try {
+      if (isRename) {
+        await _service.renameGroup(widget.conversationId, input);
+      } else if (isAdd) {
+        final names = input.split(',').map((name) => name.trim()).where((name) => name.isNotEmpty).toList();
+        await _service.addGroupMembers(widget.conversationId, names);
+      } else if (action == 'remove') {
+        await _service.removeGroupMember(widget.conversationId, input);
+      } else {
+        await _service.setGroupAdmin(widget.conversationId, input, isPromote);
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$title successful.')));
+      await _load();
+      await _loadPresence();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
   Future<void> _pickAttachment() async {
     var uploading = false;
     try {
@@ -382,6 +433,20 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
         Text(_typingLabel.isNotEmpty ? _typingLabel : _presenceLabel,
           style: TextStyle(fontSize: 11, color: _typingLabel.isNotEmpty ? _winnaBlue : Colors.black54)),
       ]),
+      actions: [
+        if (widget.isGroup)
+          PopupMenuButton<String>(
+            tooltip: 'Group settings',
+            onSelected: _manageGroup,
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'rename', child: Text('Rename group')),
+              PopupMenuItem(value: 'add', child: Text('Add members')),
+              PopupMenuItem(value: 'remove', child: Text('Remove member')),
+              PopupMenuItem(value: 'promote', child: Text('Make administrator')),
+              PopupMenuItem(value: 'demote', child: Text('Remove administrator')),
+            ],
+          ),
+      ],
     ),
     body: Column(children: [
       Expanded(
