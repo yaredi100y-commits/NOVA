@@ -4,12 +4,14 @@ import {
 import { ConversationType, MediaAssetStatus, MediaPurpose, MessageAttachmentKind } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { MediaStorageService } from '../media/media-storage.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class MessagingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly media: MediaStorageService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   private async assertNotBlocked(userA: string, userB: string) {
@@ -195,6 +197,17 @@ export class MessagingService {
       },
     });
     await this.prisma.conversation.update({ where: { id: conversationId }, data: { updatedAt: new Date() } });
+    await Promise.all(conversation.participants
+      .filter((participant) => participant.userId !== userId)
+      .map((participant) => this.notifications.create({
+        recipientId: participant.userId,
+        actorId: userId,
+        type: 'SYSTEM',
+        title: 'New WINNA message',
+        body: text ? text.slice(0, 120) : 'You received a media attachment.',
+        resourceType: 'MESSAGE',
+        resourceId: conversationId,
+      })));
     return this.withAttachmentUrls(message);
   }
 
