@@ -1360,37 +1360,3 @@ class _SectionTab extends StatelessWidget {
     ),
   );
 }
-
-class _InboxScreen extends StatelessWidget {
-  const _InboxScreen();
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Inbox')),
-    body: SafeArea(
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.mark_chat_unread_outlined, size: 54, color: _blue),
-              const SizedBox(height: 16),
-              Text('Your Inbox', style: Theme.of(context).textTheme.headlineSmall),
-              const SizedBox(height: 8),
-              const Text(
-                'Your messages and conversations will appear here.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.black54),
-              ),
-              const SizedBox(height: 18),
-              const Text('Messaging is coming in a later development stage.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.black45)),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-}
