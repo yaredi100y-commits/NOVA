@@ -270,7 +270,7 @@ export class EngagementService {
         return null;
       }
     }));
-    return visible.filter((item) => item !== null);
+    return { items: visible.filter((item) => item !== null) };
   }
 
   async getEngagement(viewerId: string, contentId: string) {
