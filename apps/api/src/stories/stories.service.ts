@@ -40,7 +40,7 @@ export class StoriesService {
     expiresAt: Date;
     mediaAsset: { processedObjectKey: string | null; thumbnailObjectKey: string | null };
     user: { profile: { displayName: string; username: string; avatarObjectKey: string | null } | null };
-  }, hasViewed = false) {
+  }, hasViewed = false, isOwner = false) {
     if (!story.mediaAsset.processedObjectKey) throw new NotFoundException('Story media is unavailable');
     const delivery = await this.media.createContentDeliveryUrls(
       story.userId,
@@ -58,6 +58,7 @@ export class StoriesService {
       id: story.id,
       userId: story.userId,
       hasViewed,
+      isOwner,
       caption: story.caption,
       expiry: story.expiry,
       publishedAt: story.publishedAt,
@@ -123,7 +124,7 @@ export class StoriesService {
         user: { select: { profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } },
       },
     });
-    return Promise.all(stories.map((story) => this.present(story)));
+    return Promise.all(stories.map((story) => this.present(story, false, true)));
   }
 
   async feed(viewerId: string) {
@@ -158,7 +159,57 @@ export class StoriesService {
       select: { storyId: true },
     });
     const viewedIds = new Set(viewed.map((item) => item.storyId));
-    return Promise.all(stories.map((story) => this.present(story, viewedIds.has(story.id))));
+    return Promise.all(stories.map((story) => this.present(story, viewedIds.has(story.id), story.userId === viewerId)));
+  }
+
+  async viewers(ownerId: string, storyId: string) {
+    const story = await this.prisma.story.findFirst({
+      where: { id: storyId, userId: ownerId, expiresAt: { gt: new Date() } },
+      select: { id: true },
+    });
+    if (!story) throw new NotFoundException('Story not found or you are not its owner');
+
+    const views = await this.prisma.storyView.findMany({
+      where: {
+        storyId,
+        viewer: { status: 'ACTIVE', deletedAt: null },
+      },
+      orderBy: { viewedAt: 'desc' },
+      take: 100,
+      include: {
+        viewer: {
+          select: {
+            id: true,
+            profile: { select: { displayName: true, username: true, avatarObjectKey: true } },
+          },
+        },
+      },
+    });
+    const blocked = await this.prisma.block.findMany({
+      where: {
+        OR: [
+          { blockerId: ownerId, blockedId: { in: views.map((view) => view.viewer.id) } },
+          { blockedId: ownerId, blockerId: { in: views.map((view) => view.viewer.id) } },
+        ],
+      },
+      select: { blockerId: true, blockedId: true },
+    });
+    const blockedIds = new Set(blocked.flatMap((item) => [item.blockerId, item.blockedId]));
+    const visible = views.filter((view) => !blockedIds.has(view.viewer.id));
+    const viewers = await Promise.all(visible.map(async (view) => ({
+      userId: view.viewer.id,
+      displayName: view.viewer.profile?.displayName ?? 'WINNA user',
+      username: view.viewer.profile?.username ?? '',
+      avatarUrl: view.viewer.profile?.avatarObjectKey
+        ? await this.media.createProfileImageDeliveryUrl(
+            view.viewer.id,
+            view.viewer.profile.avatarObjectKey,
+            MediaPurpose.AVATAR,
+          )
+        : null,
+      viewedAt: view.viewedAt,
+    })));
+    return { storyId, totalViews: visible.length, viewers };
   }
 
   async markViewed(viewerId: string, storyId: string) {
