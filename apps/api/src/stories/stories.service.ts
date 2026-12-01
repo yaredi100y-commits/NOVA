@@ -25,12 +25,7 @@ export class StoriesService {
     } else if (expiry === StoryExpiry.ONE_WEEK) {
       result.setTime(result.getTime() + 7 * 24 * 60 * 60 * 1000);
     } else {
-      const originalDay = result.getUTCDate();
-      const targetMonth = result.getUTCMonth() + 3;
-      result.setUTCDate(1);
-      result.setUTCMonth(targetMonth);
-      const lastDay = new Date(Date.UTC(result.getUTCFullYear(), result.getUTCMonth() + 1, 0)).getUTCDate();
-      result.setUTCDate(Math.min(originalDay, lastDay));
+      throw new BadRequestException('Unsupported Story expiry period');
     }
     return result;
   }
@@ -52,6 +47,13 @@ export class StoriesService {
       story.mediaAsset.processedObjectKey,
       story.mediaAsset.thumbnailObjectKey,
     );
+    const avatarUrl = story.user.profile?.avatarObjectKey
+      ? await this.media.createProfileImageDeliveryUrl(
+          story.userId,
+          story.user.profile.avatarObjectKey,
+          MediaPurpose.AVATAR,
+        )
+      : null;
     return {
       id: story.id,
       userId: story.userId,
@@ -67,7 +69,7 @@ export class StoriesService {
         ? {
             displayName: story.user.profile.displayName,
             username: story.user.profile.username,
-            avatarObjectKey: story.user.profile.avatarObjectKey,
+            avatarUrl,
           }
         : null,
     };
