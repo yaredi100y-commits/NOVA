@@ -493,6 +493,7 @@ model ContentItem {
   comments Comment[]
   reactions ContentReaction[]
   playlistItems PlaylistItem[]
+  savedBy        SavedContent[]
 
   @@index([authorId, status, createdAt])
   @@index([status, visibility, publishedAt, id])
@@ -500,6 +501,21 @@ model ContentItem {
   @@map("content_items")
 }
 
+
+
+model SavedContent {
+  id        String      @id @default(uuid()) @db.Uuid
+  userId    String      @map("user_id") @db.Uuid
+  contentId String      @map("content_id") @db.Uuid
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content ContentItem @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, contentId])
+  @@index([userId, createdAt])
+  @@map("saved_content")
+}
 
 model Comment {
   id        String        @id @default(uuid()) @db.Uuid
