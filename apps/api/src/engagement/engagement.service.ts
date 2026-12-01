@@ -220,8 +220,8 @@ export class EngagementService {
         type: NotificationType.COMMENT_REACTION,
         title: 'New comment reaction',
         body: 'Someone reacted to your comment.',
-        resourceType: 'COMMENT',
-        resourceId: commentId,
+        resourceType: 'CONTENT',
+        resourceId: comment.contentId,
       });
     }
     return reaction;
