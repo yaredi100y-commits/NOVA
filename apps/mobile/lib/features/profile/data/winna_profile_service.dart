@@ -198,6 +198,9 @@ class WinnaProfileService {
   Future<Map<String, dynamic>> fetchPublicProfile(String username) =>
       _request('GET', path: '/${Uri.encodeComponent(username)}');
 
+  Future<Map<String, dynamic>> fetchPublicProfileStats(String username) =>
+      _request('GET', path: '/${Uri.encodeComponent(username)}/stats');
+
   Future<List<Map<String, dynamic>>> fetchPublicProfileContent(String userId) async {
     final token = await _token();
     final response = await _client.get(
