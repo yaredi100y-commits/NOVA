@@ -86,12 +86,17 @@ export class MessagingService {
         },
       },
     });
-    return rows.map((row) => {
+    return Promise.all(rows.map(async (row) => {
       const me = row.participants.find((p) => p.userId === userId);
       const others = row.participants.filter((p) => p.userId !== userId);
-      const unreadCount = me?.lastReadAt
-        ? 0
-        : 0;
+      const unreadCount = await this.prisma.directMessage.count({
+        where: {
+          conversationId: row.id,
+          senderId: { not: userId },
+          deletedAt: null,
+          createdAt: { gt: me?.lastReadAt ?? new Date(0) },
+        },
+      });
       return {
         id: row.id,
         type: row.type,
@@ -105,7 +110,7 @@ export class MessagingService {
         lastMessage: row.messages[0] ?? null,
         unreadCount,
       };
-    });
+    }));
   }
 
   private async assertParticipant(userId: string, conversationId: string) {
