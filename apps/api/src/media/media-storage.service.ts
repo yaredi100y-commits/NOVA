@@ -26,6 +26,7 @@ const MIME_RULES: Record<string, { purpose: MediaPurpose[]; maxBytes: number; ex
   'audio/mp4': { purpose: [MediaPurpose.CONTENT], maxBytes: 100 * 1024 * 1024, extension: 'm4a' },
   'audio/ogg': { purpose: [MediaPurpose.CONTENT], maxBytes: 100 * 1024 * 1024, extension: 'ogg' },
   'audio/wav': { purpose: [MediaPurpose.CONTENT], maxBytes: 100 * 1024 * 1024, extension: 'wav' },
+  'application/pdf': { purpose: [MediaPurpose.CONTENT], maxBytes: 20 * 1024 * 1024, extension: 'pdf' },
 };
 
 @Injectable()
