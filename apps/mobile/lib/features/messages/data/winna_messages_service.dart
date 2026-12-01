@@ -166,36 +166,51 @@ class WinnaMessagesService {
     }
   }
 
+  bool _closed = false;
+
   Stream<Map<String, dynamic>> messageEvents() async* {
-    final token = await _token();
-    final request = http.Request('GET', Uri.parse(_base + '/api/v1/notifications/stream'));
-    request.headers.addAll({'Accept': 'text/event-stream', 'Cache-Control': 'no-cache', 'Authorization': 'Bearer ' + token});
-    final response = await _client.send(request).timeout(const Duration(seconds: 20));
-    if (response.statusCode != 200) {
-      await response.stream.drain<void>();
-      throw WinnaMessageException('Live message connection failed (HTTP ${response.statusCode}).');
-    }
-    String eventType = 'message';
-    final dataLines = <String>[];
-    await for (final line in response.stream.transform(utf8.decoder).transform(const LineSplitter())) {
-      if (line.isEmpty) {
-        if (dataLines.isNotEmpty) {
-          final raw = dataLines.join('\n');
-          try {
-            final decoded = jsonDecode(raw);
-            if (decoded is Map) {
-              yield <String, dynamic>{'event': eventType, 'data': Map<String, dynamic>.from(decoded)};
+    var retryDelay = 2;
+    while (!_closed) {
+      try {
+        final token = await _token();
+        final request = http.Request('GET', Uri.parse(_base + '/api/v1/notifications/stream'));
+        request.headers.addAll({'Accept': 'text/event-stream', 'Cache-Control': 'no-cache', 'Authorization': 'Bearer ' + token});
+        final response = await _client.send(request).timeout(const Duration(seconds: 20));
+        if (response.statusCode != 200) {
+          await response.stream.drain<void>();
+          throw WinnaMessageException('Live message connection failed (HTTP ${response.statusCode}).');
+        }
+        String eventType = 'message';
+        final dataLines = <String>[];
+        await for (final line in response.stream.transform(utf8.decoder).transform(const LineSplitter())) {
+          if (_closed) break;
+          if (line.isEmpty) {
+            if (dataLines.isNotEmpty) {
+              final raw = dataLines.join('\\n');
+              try {
+                final decoded = jsonDecode(raw);
+                if (decoded is Map) {
+                  yield <String, dynamic>{'event': eventType, 'data': Map<String, dynamic>.from(decoded)};
+                }
+              } on FormatException {
+                // Ignore malformed SSE frames and keep the connection alive.
+              }
             }
-          } on FormatException {
-            // Ignore malformed SSE frames and keep the connection alive.
+            eventType = 'message';
+            dataLines.clear();
+          } else if (line.startsWith('event:')) {
+            eventType = line.substring(6).trim();
+          } else if (line.startsWith('data:')) {
+            dataLines.add(line.substring(5).trimLeft());
           }
         }
-        eventType = 'message';
-        dataLines.clear();
-      } else if (line.startsWith('event:')) {
-        eventType = line.substring(6).trim();
-      } else if (line.startsWith('data:')) {
-        dataLines.add(line.substring(5).trimLeft());
+        retryDelay = 2;
+      } catch (_) {
+        // Keep Inbox usable offline; reconnect below and retain HTTP polling as fallback.
+      }
+      if (!_closed) {
+        await Future<void>.delayed(Duration(seconds: retryDelay));
+        retryDelay = (retryDelay * 2).clamp(2, 30);
       }
     }
   }
@@ -336,6 +351,7 @@ class WinnaMessagesService {
   }
 
   void close() {
+    _closed = true;
     _client.close();
     _auth.close();
   }
