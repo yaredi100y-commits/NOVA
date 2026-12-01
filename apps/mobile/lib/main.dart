@@ -259,6 +259,30 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
       return;
     }
 
+    if (resourceType == 'COMMENT') {
+      final profileService = WinnaProfileService();
+      try {
+        final target = await profileService.fetchCommentContext(resourceId);
+        await Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => profile_detail.WinnaContentDetailScreen(
+            profileService: profileService,
+            contentId: target['contentId'].toString(),
+            openCommentsOnLoad: true,
+            focusCommentId: target['rootCommentId']?.toString(),
+          ),
+        ));
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('This comment is unavailable: $error')),
+          );
+        }
+      } finally {
+        profileService.close();
+      }
+      return;
+    }
+
     if (resourceType == 'CONTENT') {
       if (notificationType == 'COMMENT' || notificationType == 'REPLY' ||
           notificationType == 'COMMENT_REACTION') {
