@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
+import 'package:record/record.dart';
 import 'package:flutter/material.dart';
 import '../data/winna_messages_service.dart';
 
@@ -22,6 +25,35 @@ class _WinnaInboxScreenState extends State<WinnaInboxScreen> {
   }
 
   void _refresh() => setState(() => _future = _service.fetchConversations());
+
+  Future<void> _newGroup() async {
+    final title = TextEditingController();
+    final members = TextEditingController();
+    final result = await showDialog<List<String>>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Create group chat'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: title, decoration: const InputDecoration(labelText: 'Group name', hintText: 'e.g. Music team')),
+          const SizedBox(height: 10),
+          TextField(controller: members, maxLines: 3, decoration: const InputDecoration(labelText: 'Member usernames', hintText: 'alex, sam, maria', helperText: 'Enter at least two usernames separated by commas.')),
+        ]),
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(context, [title.text, members.text]), child: const Text('Create'))],
+      ),
+    );
+    final groupTitle = title.text.trim();
+    final usernames = members.text.split(',').map((e) => e.trim().replaceFirst(RegExp(r'^@'), '')).where((e) => e.isNotEmpty).toList();
+    title.dispose(); members.dispose();
+    if (!mounted || result == null) return;
+    try {
+      final id = await _service.createGroup(groupTitle, usernames);
+      if (!mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WinnaChatScreen(conversationId: id, title: groupTitle)));
+      _refresh();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
 
   Future<void> _newChat() async {
     final controller = TextEditingController();
@@ -72,6 +104,7 @@ class _WinnaInboxScreenState extends State<WinnaInboxScreen> {
     appBar: AppBar(
       title: const Text('Inbox', style: TextStyle(fontWeight: FontWeight.bold)),
       actions: [
+        IconButton(tooltip: 'Create group', onPressed: _newGroup, icon: const Icon(Icons.group_add_outlined, color: _winnaBlue)),
         IconButton(tooltip: 'New message', onPressed: _newChat, icon: const Icon(Icons.edit_square, color: _winnaBlue)),
       ],
     ),
@@ -121,7 +154,9 @@ class _WinnaInboxScreenState extends State<WinnaInboxScreen> {
                 ),
                 title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text(item.lastMessage.isEmpty ? item.subtitle : item.lastMessage, maxLines: 1, overflow: TextOverflow.ellipsis),
-                trailing: item.unreadCount > 0
+                trailing: item.isGroup
+                    ? const Icon(Icons.groups_outlined, color: _winnaBlue)
+                    : item.unreadCount > 0
                     ? CircleAvatar(radius: 11, backgroundColor: _winnaBlue, child: Text('${item.unreadCount}', style: const TextStyle(color: Colors.white, fontSize: 11)))
                     : const Icon(Icons.chevron_right, color: Colors.black38),
                 onTap: () async {
@@ -158,6 +193,9 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
   final _service = WinnaMessagesService();
   final _controller = TextEditingController();
   final _scrollController = ScrollController();
+  final _recorder = AudioRecorder();
+  bool _recording = false;
+  String? _recordingPath;
   Timer? _refreshTimer;
   List<WinnaChatMessage> _messages = const [];
   bool _loading = true;
@@ -189,6 +227,48 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
     }
   }
 
+  Future<void> _pickAttachment() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(type: FileType.any);
+      if (result == null || result.files.single.path == null) return;
+      final picked = result.files.single;
+      final ext = (picked.extension ?? '').toLowerCase();
+      const mimeByExtension = <String,String>{'jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png','webp':'image/webp','mp4':'video/mp4','webm':'video/webm','mp3':'audio/mpeg','m4a':'audio/mp4','ogg':'audio/ogg','wav':'audio/wav','pdf':'application/pdf','txt':'text/plain','doc':'application/msword','docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document'};
+      final mime = mimeByExtension[ext];
+      if (mime == null) throw const WinnaMessageException('This file format is not supported in WINNA chat yet.');
+      final assetId = await _service.uploadAttachment(File(picked.path!), fileName: picked.name, mimeType: mime);
+      await _service.sendMessage(widget.conversationId, '', attachmentAssetIds: [assetId]);
+      await _load(silent: true);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
+  Future<void> _toggleVoiceRecording() async {
+    try {
+      if (!_recording) {
+        if (!await _recorder.hasPermission()) throw const WinnaMessageException('Microphone permission is required to record a voice message.');
+        final path = '${Directory.systemTemp.path}/winna_voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+        await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc), path: path);
+        if (mounted) setState(() { _recording = true; _recordingPath = path; });
+        return;
+      }
+      final path = await _recorder.stop();
+      if (mounted) setState(() => _recording = false);
+      if (path == null) return;
+      final file = File(path);
+      final assetId = await _service.uploadAttachment(file, fileName: 'Voice message.m4a', mimeType: 'audio/mp4');
+      await _service.sendMessage(widget.conversationId, '', attachmentAssetIds: [assetId]);
+      await _load(silent: true);
+      _recordingPath = null;
+    } catch (error) {
+      if (mounted) {
+        setState(() => _recording = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    }
+  }
+
   Future<void> _send() async {
     final text = _controller.text.trim();
     if (text.isEmpty || _sending) return;
@@ -209,6 +289,7 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
     _refreshTimer?.cancel();
     _controller.dispose();
     _scrollController.dispose();
+    _recorder.dispose();
     _service.close();
     super.dispose();
   }
@@ -254,6 +335,8 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
           decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: Color(0xFFE5E7EB)))),
           child: Row(children: [
+            IconButton(tooltip: 'Attach file', onPressed: _sending ? null : _pickAttachment, icon: const Icon(Icons.attach_file, color: _winnaBlue)),
+            IconButton(tooltip: _recording ? 'Stop and send voice message' : 'Record voice message', onPressed: _toggleVoiceRecording, icon: Icon(_recording ? Icons.stop_circle : Icons.mic, color: _recording ? Colors.red : _winnaBlue)),
             Expanded(
               child: TextField(
                 controller: _controller,
@@ -261,7 +344,7 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
                 maxLines: 5,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: InputDecoration(
-                  hintText: 'Message...',
+                  hintText: _recording ? 'Recording voice message...' : 'Message...',
                   filled: true,
                   fillColor: _winnaPanel,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
@@ -272,7 +355,7 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
             ),
             const SizedBox(width: 8),
             IconButton.filled(
-              onPressed: _sending ? null : _send,
+              onPressed: _sending || _recording ? null : _send,
               style: IconButton.styleFrom(backgroundColor: _winnaBlue, foregroundColor: Colors.white),
               icon: _sending
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
