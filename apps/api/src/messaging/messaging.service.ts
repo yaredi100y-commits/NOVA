@@ -157,7 +157,15 @@ export class MessagingService {
       }),
       this.markRead(userId, conversationId),
     ]);
-    return Promise.all(messages.reverse().map((message) => this.withAttachmentUrls(message)));
+    return Promise.all(messages.reverse().map(async (message) => ({
+      ...await this.withAttachmentUrls(message),
+      isMine: message.senderId === userId,
+      receiptSummary: message.senderId === userId ? {
+        total: message.receipts.length,
+        delivered: message.receipts.filter((receipt) => receipt.deliveredAt !== null).length,
+        read: message.receipts.filter((receipt) => receipt.readAt !== null).length,
+      } : null,
+    })));
   }
 
   async sendMessage(userId: string, conversationId: string, body?: string, attachmentAssetIds: string[] = []) {
