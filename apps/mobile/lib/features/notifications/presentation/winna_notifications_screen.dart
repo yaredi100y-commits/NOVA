@@ -84,13 +84,15 @@ class _WinnaNotificationsScreenState extends State<WinnaNotificationsScreen> {
     }
     if (!mounted) return;
     if (n.resourceType == 'CONTENT' && n.resourceId != null) {
-      if (widget.onOpenContent != null) {
+      final isCommentActivity = n.type == 'COMMENT' || n.type == 'REPLY';
+      if (widget.onOpenContent != null && !isCommentActivity) {
         widget.onOpenContent!(n.resourceId!);
       } else {
         await Navigator.of(context).push(MaterialPageRoute<void>(
           builder: (_) => WinnaContentDetailScreen(
             profileService: _profileService,
             contentId: n.resourceId!,
+            openCommentsOnLoad: isCommentActivity,
           ),
         ));
       }
