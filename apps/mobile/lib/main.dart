@@ -12,6 +12,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:nova_mobile/core/network/winna_api_config.dart';
 import 'package:nova_mobile/features/feed/data/public_feed_service.dart';
+import 'package:nova_mobile/features/feed/presentation/winna_public_content_detail_screen.dart';
 import 'package:nova_mobile/features/auth/data/winna_auth_service.dart';
 import 'package:nova_mobile/features/auth/presentation/winna_auth_screen.dart';
 import 'package:nova_mobile/features/notifications/presentation/winna_notifications_screen.dart';
@@ -747,6 +748,63 @@ class _PublicPostCard extends StatelessWidget {
   const _PublicPostCard({required this.item});
   final PublicContentItem item;
 
+  void _open(BuildContext context) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => WinnaPublicContentDetailScreen(item: item),
+    ));
+  }
+
+  Widget _mediaPreview() {
+    final mediaUrl = item.mediaUrl;
+    final thumbnailUrl = item.thumbnailUrl;
+    final isVideo = item.type == 'VIDEO';
+    final previewUrl = isVideo && thumbnailUrl?.isNotEmpty == true
+        ? thumbnailUrl
+        : mediaUrl;
+    if (item.type == 'AUDIO') {
+      return Container(
+        height: 86,
+        decoration: BoxDecoration(
+          color: const Color(0xFFEAF8FF),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(Icons.headphones, color: _blue, size: 30),
+          SizedBox(width: 10),
+          Text('Audio post', style: TextStyle(fontWeight: FontWeight.w600)),
+        ]),
+      );
+    }
+    if (previewUrl == null || previewUrl.isEmpty) return const SizedBox.shrink();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Stack(alignment: Alignment.center, children: [
+        Image.network(
+          previewUrl,
+          width: double.infinity,
+          height: 220,
+          fit: BoxFit.cover,
+          loadingBuilder: (context, child, progress) => progress == null
+              ? child
+              : const SizedBox(
+                  height: 220,
+                  child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                ),
+          errorBuilder: (_, __, ___) => const SizedBox(
+            height: 160,
+            child: Center(child: Icon(Icons.broken_image_outlined, size: 38)),
+          ),
+        ),
+        if (isVideo)
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: const BoxDecoration(color: Color(0x99000000), shape: BoxShape.circle),
+            child: const Icon(Icons.play_arrow, color: Colors.white, size: 34),
+          ),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final author = item.authorName?.trim().isNotEmpty == true ? item.authorName! : 'WINNA member';
@@ -755,40 +813,47 @@ class _PublicPostCard extends StatelessWidget {
     return Card(
       color: _panel,
       margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            const CircleAvatar(
-              radius: 18,
-              backgroundColor: Color(0xFF243653),
-              child: Icon(Icons.person_outline, color: _blue, size: 20),
-            ),
-            const SizedBox(width: 10),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(author, style: const TextStyle(fontWeight: FontWeight.bold)),
-              if (username != null && username.isNotEmpty)
-                Text('@$username', style: const TextStyle(color: Colors.black54, fontSize: 12)),
-            ])),
-            Text(item.type, style: const TextStyle(color: _blue, fontSize: 11, fontWeight: FontWeight.bold)),
-          ]),
-          if (heading != null && heading.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(heading, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-          ],
-          if (item.body?.isNotEmpty == true) ...[
-            const SizedBox(height: 10),
-            Text(item.body!),
-          ],
-          if (item.mediaUrl?.isNotEmpty == true) ...[
-            const SizedBox(height: 12),
-            const Row(children: [
-              Icon(Icons.attach_file, color: _blue, size: 16),
-              SizedBox(width: 5),
-              Text('Media attached', style: TextStyle(color: Colors.black54, fontSize: 12)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _open(context),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const CircleAvatar(
+                radius: 18,
+                backgroundColor: Color(0xFF243653),
+                child: Icon(Icons.person_outline, color: _blue, size: 20),
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(author, style: const TextStyle(fontWeight: FontWeight.bold)),
+                if (username != null && username.isNotEmpty)
+                  Text('@$username', style: const TextStyle(color: Colors.black54, fontSize: 12)),
+              ])),
+              Text(item.type, style: const TextStyle(color: _blue, fontSize: 11, fontWeight: FontWeight.bold)),
             ]),
-          ],
-        ]),
+            if (heading != null && heading.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(heading, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+            ],
+            if (item.body?.isNotEmpty == true) ...[
+              const SizedBox(height: 10),
+              Text(item.body!, maxLines: 4, overflow: TextOverflow.ellipsis),
+            ],
+            if ((item.mediaUrl?.isNotEmpty == true) || item.type == 'AUDIO') ...[
+              const SizedBox(height: 12),
+              _mediaPreview(),
+            ],
+            const SizedBox(height: 10),
+            const Row(children: [
+              Spacer(),
+              Text('Open post', style: TextStyle(color: _blue, fontWeight: FontWeight.w600, fontSize: 12)),
+              SizedBox(width: 4),
+              Icon(Icons.arrow_forward, color: _blue, size: 15),
+            ]),
+          ]),
+        ),
       ),
     );
   }
