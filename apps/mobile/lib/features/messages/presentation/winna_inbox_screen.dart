@@ -332,19 +332,42 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
                         itemBuilder: (context, index) {
                           final message = _messages[index];
                           return Align(
-                            alignment: Alignment.centerLeft,
+                            alignment: message.isMine ? Alignment.centerRight : Alignment.centerLeft,
                             child: Container(
                               constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
                               margin: const EdgeInsets.only(bottom: 9),
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                              decoration: BoxDecoration(color: _winnaPanel, borderRadius: BorderRadius.circular(17)),
-                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                                if (message.body.isNotEmpty) Text(message.body, style: const TextStyle(color: Color(0xFF111827))),
-                                ...message.attachments.map((attachment) => Padding(
-                                  padding: const EdgeInsets.only(top: 6),
-                                  child: _WinnaAttachmentView(attachment: attachment),
-                                )),
-                              ]),
+                              decoration: BoxDecoration(
+                                color: message.isMine ? const Color(0xFFE2F4FF) : _winnaPanel,
+                                borderRadius: BorderRadius.circular(17),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (message.body.isNotEmpty) Text(message.body, style: const TextStyle(color: Color(0xFF111827))),
+                                  ...message.attachments.map((attachment) => Padding(
+                                    padding: const EdgeInsets.only(top: 6),
+                                    child: _WinnaAttachmentView(attachment: attachment),
+                                  )),
+                                  if (message.isMine && message.receiptLabel.isNotEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 5),
+                                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                        Icon(
+                                          message.readCount == message.receiptTotal && message.receiptTotal > 0
+                                              ? Icons.done_all
+                                              : message.deliveredCount > 0 ? Icons.done_all : Icons.done,
+                                          size: 14,
+                                          color: message.readCount == message.receiptTotal && message.receiptTotal > 0
+                                              ? _winnaBlue : Colors.black45,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(message.receiptLabel, style: const TextStyle(fontSize: 11, color: Colors.black54)),
+                                      ]),
+                                    ),
+                                ],
+                              ),
                             ),
                           );
                         },
