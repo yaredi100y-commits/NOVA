@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../data/winna_profile_service.dart';
 import 'winna_follow_list_screen.dart';
+import 'winna_content_detail_screen.dart';
 
 const _publicBlue = Color(0xFF20BFFF);
 
@@ -195,7 +196,19 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
     final isVideo = type == 'VIDEO';
     final isAudio = type == 'AUDIO';
     final heading = title.isNotEmpty ? title : type[0] + type.substring(1).toLowerCase();
-    return Card(
+    return InkWell(
+      onTap: () {
+        final contentId = item['id']?.toString() ?? '';
+        if (contentId.isEmpty) return;
+        Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => WinnaContentDetailScreen(
+            profileService: widget.profileService,
+            contentId: contentId,
+          ),
+        ));
+      },
+      borderRadius: BorderRadius.circular(14),
+      child: Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 12),
       color: const Color(0xFFF7FAFC),
@@ -221,6 +234,7 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
             Text(body, maxLines: 5, overflow: TextOverflow.ellipsis),
           ],
         ]),
+      ),
       ),
     );
   }
