@@ -17,7 +17,7 @@ void main() {
     expect(find.byType(NavigationDestination), findsNWidgets(5));
 
     await tester.drag(find.byType(ListView).first, const Offset(0, -900));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Public posts'), findsOneWidget);
     expect(find.text('Public feed is ready to connect'), findsOneWidget);
   });
@@ -28,12 +28,12 @@ void main() {
     await tester.pump();
 
     await tester.tap(find.byKey(const ValueKey('open_inbox')));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.byType(WinnaAuthScreen), findsOneWidget);
     expect(find.text('Sign in to access your account and Inbox.'), findsOneWidget);
     await tester.tap(find.text('Continue exploring as guest'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('Explore WINNA'), findsOneWidget);
     expect(find.byKey(const ValueKey('main_bottom_navigation')), findsOneWidget);
@@ -69,7 +69,7 @@ void main() {
     await tester.pump();
 
     await tester.tap(find.text('Watch').last);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('Watch is ready to connect'), findsOneWidget);
     expect(find.text('Public videos will appear here after the WINNA server and media storage are deployed and configured.'), findsOneWidget);
@@ -81,7 +81,7 @@ void main() {
     await tester.pump();
 
     await tester.tap(find.text('Listen').last);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('Listen is ready to connect'), findsOneWidget);
     expect(find.text('Public audio and podcasts will appear here after the WINNA server and media storage are deployed and configured.'), findsOneWidget);
@@ -93,7 +93,7 @@ void main() {
     await tester.pump();
 
     await tester.tap(find.text('Discover').last);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('Discover'), findsWidgets);
     expect(find.byType(TextField), findsOneWidget);
