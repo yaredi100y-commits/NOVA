@@ -67,6 +67,18 @@ export class MessagingController {
     return this.messaging.renameGroup(req.user.sub, conversationId, body.title ?? '');
   }
 
+  @Patch('groups/:conversationId/settings')
+  updateGroupSettings(
+    @Req() req: AuthenticatedRequest,
+    @Param('conversationId', ParseUUIDPipe) conversationId: string,
+    @Body() body: { membersCanSendMessages: boolean; membersCanAddMembers: boolean },
+  ) {
+    return this.messaging.updateGroupSettings(
+      req.user.sub, conversationId,
+      body.membersCanSendMessages, body.membersCanAddMembers,
+    );
+  }
+
   @Post('groups/:conversationId/members')
   addGroupMembers(
     @Req() req: AuthenticatedRequest,
