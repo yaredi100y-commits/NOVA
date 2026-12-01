@@ -213,7 +213,7 @@ export class StoriesService {
       },
       select: { blockerId: true, blockedId: true },
     });
-    const blockedIds = new Set(blocked.flatMap((item) => [item.blockerId, item.blockedId]));
+    const blockedIds = new Set(blocked.flatMap((item) => [item.blockerId, item.blockedId]).filter((id) => id !== ownerId));
     const visible = views.filter((view) => !blockedIds.has(view.viewer.id));
     const blockedViewCount = blockedIds.size
       ? await this.prisma.storyView.count({ where: { storyId, viewerId: { in: [...blockedIds] } } })
