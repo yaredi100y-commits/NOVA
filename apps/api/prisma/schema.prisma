@@ -248,6 +248,7 @@ model User {
   typingIndicators TypingIndicator[]
   playlists Playlist[]
   savedContent SavedContent[]
+  stories Story[]
 
   @@index([status, createdAt])
   @@map("users")
@@ -613,12 +614,37 @@ model MediaAsset {
 
   owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   messageAttachments MessageAttachment[]
+  story Story?
 
   @@index([ownerId, status, createdAt])
   @@index([status, expiresAt])
   @@map("media_assets")
 }
 
+
+enum StoryExpiry {
+  ONE_DAY
+  ONE_WEEK
+  THREE_MONTHS
+}
+
+model Story {
+  id           String      @id @default(uuid()) @db.Uuid
+  userId       String      @map("user_id") @db.Uuid
+  mediaAssetId String      @unique @map("media_asset_id") @db.Uuid
+  caption      String?     @db.VarChar(500)
+  expiry       StoryExpiry @default(ONE_DAY)
+  publishedAt  DateTime    @default(now()) @map("published_at") @db.Timestamptz(6)
+  expiresAt    DateTime    @map("expires_at") @db.Timestamptz(6)
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mediaAsset MediaAsset @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict)
+
+  @@index([userId, expiresAt, publishedAt])
+  @@index([expiresAt])
+  @@map("stories")
+}
 
 model SecurityAuditEvent {
   id          String   @id @default(uuid()) @db.Uuid
