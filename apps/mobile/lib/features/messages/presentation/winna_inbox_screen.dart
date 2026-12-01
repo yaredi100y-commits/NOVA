@@ -235,7 +235,7 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
       if (result == null || result.files.single.path == null) return;
       final picked = result.files.single;
       final ext = (picked.extension ?? '').toLowerCase();
-      const mimeByExtension = <String,String>{'jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png','webp':'image/webp','mp4':'video/mp4','webm':'video/webm','mp3':'audio/mpeg','m4a':'audio/mp4','ogg':'audio/ogg','wav':'audio/wav','pdf':'application/pdf','txt':'text/plain','doc':'application/msword','docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document'};
+      const mimeByExtension = <String,String>{'jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png','webp':'image/webp','mp4':'video/mp4','webm':'video/webm','mp3':'audio/mpeg','m4a':'audio/mp4','ogg':'audio/ogg','wav':'audio/wav','pdf':'application/pdf'};
       final mime = mimeByExtension[ext];
       if (mime == null) throw const WinnaMessageException('This file format is not supported in WINNA chat yet.');
       final assetId = await _service.uploadAttachment(File(picked.path!), fileName: picked.name, mimeType: mime);
