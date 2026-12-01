@@ -171,6 +171,18 @@ enum MediaAssetStatus {
   DELETED
 }
 
+enum ConversationType {
+  DIRECT
+  GROUP
+}
+
+enum MessageAttachmentKind {
+  IMAGE
+  VIDEO
+  AUDIO
+  DOCUMENT
+}
+
 enum VerificationPurpose {
   EMAIL_VERIFICATION
   PASSWORD_RESET
@@ -560,6 +572,7 @@ model MediaAsset {
   updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  messageAttachments MessageAttachment[]
 
   @@index([ownerId, status, createdAt])
   @@index([status, expiresAt])
@@ -587,15 +600,17 @@ model SecurityAuditEvent {
 
 
 model Conversation {
-  id        String   @id @default(uuid()) @db.Uuid
-  directKey String   @unique @map("direct_key") @db.VarChar(73)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id        String           @id @default(uuid()) @db.Uuid
+  type      ConversationType @default(DIRECT)
+  title     String?          @db.VarChar(80)
+  directKey String?          @unique @map("direct_key") @db.VarChar(73)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   participants ConversationParticipant[]
   messages     DirectMessage[]
 
-  @@index([updatedAt])
+  @@index([type, updatedAt])
   @@map("conversations")
 }
 
@@ -628,7 +643,27 @@ model DirectMessage {
 
   @@index([conversationId, createdAt, id])
   @@index([senderId, createdAt])
+  attachments MessageAttachment[]
+
   @@map("direct_messages")
+}
+
+model MessageAttachment {
+  id        String               @id @default(uuid()) @db.Uuid
+  messageId String               @map("message_id") @db.Uuid
+  assetId   String               @map("asset_id") @db.Uuid
+  kind      MessageAttachmentKind
+  fileName  String               @map("file_name") @db.VarChar(255)
+  mimeType  String               @map("mime_type") @db.VarChar(120)
+  sizeBytes BigInt               @map("size_bytes")
+  createdAt DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  message DirectMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  asset   MediaAsset    @relation(fields: [assetId], references: [id], onDelete: Restrict)
+
+  @@index([messageId, createdAt])
+  @@index([assetId])
+  @@map("message_attachments")
 }
 
 model AdCampaign {
