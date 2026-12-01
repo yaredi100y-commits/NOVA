@@ -56,6 +56,7 @@ class WinnaStoriesService {
     required File file,
     required String expiry,
     String caption = '',
+    void Function(double? progress, String stage)? onProgress,
   }) async {
     final filename = file.path.split(RegExp(r'[/\\]')).last;
     final extension = filename.contains('.')
@@ -79,6 +80,7 @@ class WinnaStoriesService {
           : 'Videos must be 500 MB or smaller.');
     }
 
+    onProgress?.call(0, 'Preparing upload…');
     final token = await _token();
     final headers = {
       'Authorization': 'Bearer $token',
@@ -111,15 +113,28 @@ class WinnaStoriesService {
       throw const WinnaStoriesException('Upload service returned incomplete details.');
     }
 
-    final put = await _client.put(
-      Uri.parse(uploadUrl),
-      headers: requiredHeaders.map((key, value) => MapEntry(key, value.toString())),
-      body: await file.readAsBytes(),
-    ).timeout(const Duration(minutes: 3));
+    onProgress?.call(0, 'Uploading…');
+    final uploadRequest = http.StreamedRequest('PUT', Uri.parse(uploadUrl))
+      ..contentLength = size;
+    uploadRequest.headers.addAll(
+      requiredHeaders.map((key, value) => MapEntry(key, value.toString())),
+    );
+    final uploadResponseFuture = _client.send(uploadRequest);
+    var sentBytes = 0;
+    await for (final chunk in file.openRead()) {
+      uploadRequest.sink.add(chunk);
+      sentBytes += chunk.length;
+      onProgress?.call((sentBytes / size).clamp(0.0, 1.0), 'Uploading…');
+    }
+    await uploadRequest.sink.close();
+    final put = await http.Response.fromStream(
+      await uploadResponseFuture.timeout(const Duration(minutes: 10)),
+    );
     if (put.statusCode < 200 || put.statusCode >= 300) {
       throw WinnaStoriesException('Media upload failed (HTTP ${put.statusCode}).');
     }
 
+    onProgress?.call(null, 'Processing and checking media…');
     final complete = await _client.post(
       _api('media/uploads/$assetId/complete'),
       headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'},
@@ -149,6 +164,7 @@ class WinnaStoriesService {
       throw const WinnaStoriesException('Media processing is taking too long. Please try again later.');
     }
 
+    onProgress?.call(1, 'Publishing Story…');
     final create = await _client.post(
       _api('stories'),
       headers: headers,
