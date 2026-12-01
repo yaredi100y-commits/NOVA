@@ -202,6 +202,11 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
   final _recorder = AudioRecorder();
   bool _recording = false;
   Timer? _refreshTimer;
+  Timer? _presenceTimer;
+  Timer? _heartbeatTimer;
+  Timer? _typingStopTimer;
+  String _presenceLabel = 'Checking status...';
+  String _typingLabel = '';
   List<WinnaChatMessage> _messages = const [];
   bool _loading = true;
   bool _sending = false;
@@ -212,6 +217,10 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
     super.initState();
     _load();
     _refreshTimer = Timer.periodic(const Duration(seconds: 8), (_) => _load(silent: true));
+    _presenceTimer = Timer.periodic(const Duration(seconds: 3), (_) => _loadPresence());
+    _heartbeatTimer = Timer.periodic(const Duration(seconds: 20), (_) => _sendHeartbeat());
+    _sendHeartbeat();
+    _loadPresence();
   }
 
   Future<void> _load({bool silent = false}) async {
@@ -230,6 +239,52 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
       if (!mounted) return;
       setState(() { _loading = false; if (!silent) _error = error.toString(); });
     }
+  }
+
+  Future<void> _sendHeartbeat() async {
+    try { await _service.heartbeat(); } catch (_) {}
+  }
+
+  Future<void> _loadPresence() async {
+    try {
+      final data = await _service.fetchPresence(widget.conversationId);
+      final members = data['members'] is List ? data['members'] as List : const [];
+      final typing = data['typing'] is List ? data['typing'] as List : const [];
+      final names = typing.whereType<Map>().map((item) => item['displayName']?.toString() ?? 'Someone').toList();
+      String label = 'Offline';
+      if (members.isNotEmpty && members.first is Map) {
+        final member = Map<String, dynamic>.from(members.first as Map);
+        if (member['online'] == true) {
+          label = 'Online';
+        } else {
+          final lastSeen = DateTime.tryParse(member['lastSeenAt']?.toString() ?? '');
+          if (lastSeen != null) {
+            final minutes = DateTime.now().difference(lastSeen.toLocal()).inMinutes;
+            label = minutes < 1 ? 'Last seen just now' : 'Last seen $minutes min ago';
+          } else {
+            label = 'Offline';
+          }
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _presenceLabel = label;
+        _typingLabel = names.isEmpty ? '' : names.length == 1 ? '${names.first} is typing...' : 'Several people are typing...';
+      });
+    } catch (_) {}
+  }
+
+  void _onTypingChanged(String value) {
+    if (value.trim().isEmpty) {
+      _typingStopTimer?.cancel();
+      _service.setTyping(widget.conversationId, false);
+      return;
+    }
+    _service.setTyping(widget.conversationId, true);
+    _typingStopTimer?.cancel();
+    _typingStopTimer = Timer(const Duration(seconds: 3), () {
+      _service.setTyping(widget.conversationId, false);
+    });
   }
 
   Future<void> _pickAttachment() async {
@@ -302,6 +357,10 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
   @override
   void dispose() {
     _refreshTimer?.cancel();
+    _presenceTimer?.cancel();
+    _heartbeatTimer?.cancel();
+    _typingStopTimer?.cancel();
+    _service.setTyping(widget.conversationId, false);
     _controller.dispose();
     _scrollController.dispose();
     unawaited(_recorder.dispose());
@@ -311,7 +370,13 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.title, style: const TextStyle(fontWeight: FontWeight.bold))),
+    appBar: AppBar(
+      title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(widget.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+        Text(_typingLabel.isNotEmpty ? _typingLabel : _presenceLabel,
+          style: TextStyle(fontSize: 11, color: _typingLabel.isNotEmpty ? _winnaBlue : Colors.black54)),
+      ]),
+    ),
     body: Column(children: [
       Expanded(
         child: _loading
@@ -394,6 +459,7 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
                 ),
+                onChanged: _onTypingChanged,
                 onSubmitted: (_) => _send(),
               ),
             ),
