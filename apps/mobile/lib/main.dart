@@ -260,7 +260,8 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     }
 
     if (resourceType == 'CONTENT') {
-      if (notificationType == 'COMMENT' || notificationType == 'REPLY') {
+      if (notificationType == 'COMMENT' || notificationType == 'REPLY' ||
+          notificationType == 'COMMENT_REACTION') {
         final profileService = WinnaProfileService();
         try {
           await Navigator.of(context).push(MaterialPageRoute<void>(
