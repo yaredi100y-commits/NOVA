@@ -52,7 +52,7 @@ class _WinnaInboxScreenState extends State<WinnaInboxScreen> {
     try {
       final id = await _service.createGroup(groupTitle, usernames);
       if (!mounted) return;
-      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WinnaChatScreen(conversationId: id, title: groupTitle, isGroup: true, canManageGroup: true)));
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WinnaChatScreen(conversationId: id, title: groupTitle, isGroup: true, canManageGroup: true, memberCount: usernames.length + 1)));
       _refresh();
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
@@ -167,7 +167,7 @@ class _WinnaInboxScreenState extends State<WinnaInboxScreen> {
                     : const Icon(Icons.chevron_right, color: Colors.black38),
                 onTap: () async {
                   await Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => WinnaChatScreen(conversationId: item.id, title: item.title, isGroup: item.isGroup, canManageGroup: item.canManageGroup, membersCanSendMessages: item.membersCanSendMessages, membersCanAddMembers: item.membersCanAddMembers, groupMembers: item.members),
+                    builder: (_) => WinnaChatScreen(conversationId: item.id, title: item.title, isGroup: item.isGroup, canManageGroup: item.canManageGroup, membersCanSendMessages: item.membersCanSendMessages, membersCanAddMembers: item.membersCanAddMembers, memberCount: item.memberCount, groupMembers: item.members),
                   ));
                   if (mounted) _refresh();
                 },
@@ -188,11 +188,12 @@ class _WinnaInboxScreenState extends State<WinnaInboxScreen> {
 }
 
 class WinnaChatScreen extends StatefulWidget {
-  const WinnaChatScreen({super.key, required this.conversationId, required this.title, this.isGroup = false, this.canManageGroup = false, this.membersCanSendMessages = true, this.membersCanAddMembers = false, this.groupMembers = const []});
+  const WinnaChatScreen({super.key, required this.conversationId, required this.title, this.isGroup = false, this.canManageGroup = false, this.membersCanSendMessages = true, this.membersCanAddMembers = false, this.memberCount = 0, this.groupMembers = const []});
   final String conversationId;
   final String title;
   final bool isGroup, canManageGroup;
   final bool membersCanSendMessages, membersCanAddMembers;
+  final int memberCount;
   final List<Map<String, dynamic>> groupMembers;
   @override
   State<WinnaChatScreen> createState() => _WinnaChatScreenState();
@@ -216,6 +217,9 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
   bool _sending = false;
   late bool _membersCanSendMessages;
   late bool _membersCanAddMembers;
+  late List<Map<String, dynamic>> _groupMembers;
+  late int _groupMemberCount;
+  late String _groupTitle;
   String? _error;
 
   @override
@@ -223,6 +227,9 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
     super.initState();
     _membersCanSendMessages = widget.membersCanSendMessages;
     _membersCanAddMembers = widget.membersCanAddMembers;
+    _groupMembers = List<Map<String, dynamic>>.from(widget.groupMembers);
+    _groupMemberCount = widget.memberCount > 0 ? widget.memberCount : widget.groupMembers.length;
+    _groupTitle = widget.title;
     _load();
     _refreshTimer = Timer.periodic(const Duration(seconds: 8), (_) => _load(silent: true));
     _presenceTimer = Timer.periodic(const Duration(seconds: 3), (_) => _loadPresence());
@@ -300,8 +307,25 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
     });
   }
 
-  void _showGroupInfo() {
+  Future<void> _refreshGroupDetails() async {
+    try {
+      final conversations = await _service.fetchConversations();
+      final group = conversations.where((item) => item.id == widget.conversationId).firstOrNull;
+      if (group == null || !mounted) return;
+      setState(() {
+        _groupMembers = List<Map<String, dynamic>>.from(group.members);
+        _groupMemberCount = group.memberCount;
+        _membersCanSendMessages = group.membersCanSendMessages;
+        _membersCanAddMembers = group.membersCanAddMembers;
+        _groupTitle = group.title;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _showGroupInfo() async {
     if (!widget.isGroup) return;
+    await _refreshGroupDetails();
+    if (!mounted) return;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -316,20 +340,20 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
             children: [
               Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.black12, borderRadius: BorderRadius.circular(8)))),
               const SizedBox(height: 16),
-              Text(widget.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              Text(_groupTitle, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
               const SizedBox(height: 4),
-              Text('${widget.groupMembers.length} members', style: const TextStyle(color: Colors.black54)),
+              Text('${_groupMemberCount} members', style: const TextStyle(color: Colors.black54)),
               const SizedBox(height: 16),
               const Text('Members', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
-              if (widget.groupMembers.isEmpty)
+              if (_groupMembers.isEmpty)
                 const Padding(padding: EdgeInsets.all(16), child: Text('Member details are not available yet.')),
               Flexible(
                 child: ListView.builder(
                   shrinkWrap: true,
-                  itemCount: widget.groupMembers.length,
+                  itemCount: _groupMembers.length,
                   itemBuilder: (context, index) {
-                    final member = widget.groupMembers[index];
+                    final member = _groupMembers[index];
                     final profile = member['profile'] is Map ? Map<String, dynamic>.from(member['profile'] as Map) : <String, dynamic>{};
                     final name = profile['displayName']?.toString().trim().isNotEmpty == true
                         ? profile['displayName'].toString() : (profile['username']?.toString() ?? 'WINNA member');
@@ -339,8 +363,13 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
                     return ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: CircleAvatar(
+                        radius: 23,
                         backgroundColor: const Color(0xFFE2F4FF),
-                        child: Text(initials, style: const TextStyle(color: _winnaBlue, fontWeight: FontWeight.bold)),
+                        backgroundImage: (profile['avatarUrl']?.toString().isNotEmpty == true)
+                            ? NetworkImage(profile['avatarUrl'].toString()) : null,
+                        child: profile['avatarUrl']?.toString().isNotEmpty == true
+                            ? null
+                            : Text(initials, style: const TextStyle(color: _winnaBlue, fontWeight: FontWeight.bold)),
                       ),
                       title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
                       subtitle: username.isEmpty ? null : Text('@$username'),
@@ -391,6 +420,7 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
     try {
       if (isRename) {
         await _service.renameGroup(widget.conversationId, input);
+        if (mounted) setState(() => _groupTitle = input);
       } else if (isAdd) {
         final names = input.split(',').map((name) => name.trim()).where((name) => name.isNotEmpty).toList();
         await _service.addGroupMembers(widget.conversationId, names);
@@ -601,7 +631,8 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
                 PopupMenuItem(value: 'demote', child: Text('Remove administrator')),
                 PopupMenuItem(value: 'transfer', child: Text('Transfer admin ownership')),
                 PopupMenuItem(value: 'permissions', child: Text('Group permissions')),
-              ],
+              ] else if (_membersCanAddMembers)
+                const PopupMenuItem(value: 'add', child: Text('Add members')),
               const PopupMenuItem(value: 'leave', child: Text('Leave group')),
             ],
           ),
