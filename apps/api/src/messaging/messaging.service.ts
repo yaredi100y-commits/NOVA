@@ -314,9 +314,21 @@ export class MessagingService {
         title: row.type === ConversationType.GROUP ? row.title : null,
         updatedAt: row.updatedAt,
         otherParticipant: row.type === ConversationType.DIRECT ? others[0] ?? null : null,
-        members: row.type === ConversationType.GROUP ? others.map((p) => ({
-          userId: p.userId, role: p.role, profile: p.user.profile,
-        })) : [],
+        members: row.type === ConversationType.GROUP
+          ? await Promise.all(row.participants.map(async (participant) => {
+            const { avatarObjectKey, ...safeProfile } = participant.user.profile ?? {
+              displayName: null, username: null, avatarObjectKey: null,
+            };
+            const avatarUrl = avatarObjectKey
+              ? await this.media.createProfileImageDeliveryUrl(participant.userId, avatarObjectKey, MediaPurpose.AVATAR)
+              : null;
+            return {
+              userId: participant.userId,
+              role: participant.role,
+              profile: { ...safeProfile, avatarUrl },
+            };
+          }))
+          : [],
         memberCount: row.participants.length,
         canManageGroup: me?.role === ConversationRole.ADMIN,
         membersCanSendMessages: row.membersCanSendMessages,
