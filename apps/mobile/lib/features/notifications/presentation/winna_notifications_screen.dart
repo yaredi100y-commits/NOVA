@@ -73,6 +73,81 @@ class _WinnaNotificationsScreenState extends State<WinnaNotificationsScreen> {
     if (age.inDays < 7) return '${age.inDays}d ago';
     return '${d.day}/${d.month}/${d.year}';
   }
+  Future<void> _openPreferences() async {
+    Map<String, bool> values;
+    try {
+      values = await _service.fetchPreferences();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString())));
+      return;
+    }
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          Future<void> change(String key, bool enabled) async {
+            final previous = Map<String, bool>.from(values);
+            setSheetState(() => values[key] = enabled);
+            try {
+              values = await _service.updatePreferences({key: enabled});
+              setSheetState(() {});
+            } catch (e) {
+              setSheetState(() => values = previous);
+              if (mounted) ScaffoldMessenger.of(this.context).showSnackBar(
+                SnackBar(content: Text(e.toString())));
+            }
+          }
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Notification preferences',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  const Text('Choose which push alerts WINNA sends to this device.'),
+                  const SizedBox(height: 12),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Social activity'),
+                    subtitle: const Text('Follows, likes, comments and replies'),
+                    value: values['pushSocial'] ?? true,
+                    onChanged: (v) => change('pushSocial', v),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Messages'),
+                    subtitle: const Text('New direct and group messages'),
+                    value: values['pushMessages'] ?? true,
+                    onChanged: (v) => change('pushMessages', v),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('System updates'),
+                    subtitle: const Text('Announcements and account updates'),
+                    value: values['pushSystem'] ?? true,
+                    onChanged: (v) => change('pushSystem', v),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Important security alerts cannot be turned off. In-app notifications remain available in your Inbox.',
+                    style: TextStyle(color: Colors.black54, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _markAll() async {
     try { await _service.markAllRead(); await _reload(); }
     catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()))); }
@@ -127,7 +202,7 @@ class _WinnaNotificationsScreenState extends State<WinnaNotificationsScreen> {
     const filters = ['All','Social','Messages','System'];
     return Scaffold(
       appBar: AppBar(automaticallyImplyLeading: !widget.embedded, toolbarHeight: widget.embedded ? 48 : null, title: widget.embedded ? const Text('Activity', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)) : const Text('Notifications', style: TextStyle(fontWeight: FontWeight.bold)),
-        actions: [TextButton(onPressed: _markAll, child: const Text('Mark all read'))]),
+        actions: [IconButton(tooltip: 'Notification preferences', onPressed: _openPreferences, icon: const Icon(Icons.tune)), TextButton(onPressed: _markAll, child: const Text('Mark all read'))]),
       body: SafeArea(child: Column(children: [
         SizedBox(height: 54, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal:16, vertical:8),
           children: filters.map((f) => Padding(padding: const EdgeInsets.only(right:8), child: ChoiceChip(
