@@ -253,6 +253,7 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
   }
 
   Future<void> _toggleVoiceRecording() async {
+    if (_sending) return;
     var uploading = false;
     try {
       if (!_recording) {
