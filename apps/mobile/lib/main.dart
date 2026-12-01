@@ -562,14 +562,14 @@ class _HomeTabState extends State<_HomeTab> {
     setState(() {
       _isLoadingInitial = true;
       _feedError = null;
-      _nextCursor = null;
-      _feedItems.clear();
     });
     try {
       final page = await _feedService.fetchPage(limit: 20);
       if (!mounted) return;
       setState(() {
-        _feedItems.addAll(page.items);
+        _feedItems
+          ..clear()
+          ..addAll(page.items);
         _nextCursor = page.nextCursor;
         _hasLoaded = true;
       });
