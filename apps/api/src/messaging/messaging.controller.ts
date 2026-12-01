@@ -14,6 +14,29 @@ type AuthenticatedRequest = { user: { sub: string } };
 export class MessagingController {
   constructor(private readonly messaging: MessagingService) {}
 
+
+  @Post('presence/heartbeat')
+  heartbeat(@Req() req: AuthenticatedRequest) {
+    return this.messaging.heartbeat(req.user.sub);
+  }
+
+  @Post('conversations/:conversationId/typing')
+  setTyping(
+    @Req() req: AuthenticatedRequest,
+    @Param('conversationId', ParseUUIDPipe) conversationId: string,
+    @Body() body: { isTyping?: boolean },
+  ) {
+    return this.messaging.setTyping(req.user.sub, conversationId, body.isTyping === true);
+  }
+
+  @Get('conversations/:conversationId/presence')
+  getPresence(
+    @Req() req: AuthenticatedRequest,
+    @Param('conversationId', ParseUUIDPipe) conversationId: string,
+  ) {
+    return this.messaging.getConversationPresence(req.user.sub, conversationId);
+  }
+
   @Get('conversations')
   listConversations(@Req() req: AuthenticatedRequest) {
     return this.messaging.listConversations(req.user.sub);
