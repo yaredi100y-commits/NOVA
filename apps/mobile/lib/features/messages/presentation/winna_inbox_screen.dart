@@ -359,7 +359,7 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
     final title = isRename ? 'Rename group'
         : isAdd ? 'Add members'
         : action == 'remove' ? 'Remove member'
-        : isPromote ? 'Make administrator' : 'Remove administrator';
+        : isPromote ? 'Make administrator' : action == 'transfer' ? 'Transfer admin ownership' : 'Remove administrator';
     final hint = isRename ? 'New group name'
         : isAdd ? 'Usernames separated by commas' : 'Member username';
     final value = await showDialog<String>(
@@ -389,6 +389,8 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
         await _service.addGroupMembers(widget.conversationId, names);
       } else if (action == 'remove') {
         await _service.removeGroupMember(widget.conversationId, input);
+      } else if (action == 'transfer') {
+        await _service.transferGroupAdmin(widget.conversationId, input);
       } else {
         await _service.setGroupAdmin(widget.conversationId, input, isPromote);
       }
@@ -396,6 +398,27 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$title successful.')));
       await _load();
       await _loadPresence();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
+  Future<void> _leaveGroup() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Leave group?'),
+        content: const Text('You will no longer receive messages from this group.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Leave group')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await _service.leaveGroup(widget.conversationId);
+      if (mounted) Navigator.of(context).pop();
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
     }
@@ -492,16 +515,28 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
           style: TextStyle(fontSize: 11, color: _typingLabel.isNotEmpty ? _winnaBlue : Colors.black54)),
       ]),
       actions: [
-        if (widget.isGroup && widget.canManageGroup)
+        if (widget.isGroup)
           PopupMenuButton<String>(
             tooltip: 'Group settings',
-            onSelected: _manageGroup,
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'rename', child: Text('Rename group')),
-              PopupMenuItem(value: 'add', child: Text('Add members')),
-              PopupMenuItem(value: 'remove', child: Text('Remove member')),
-              PopupMenuItem(value: 'promote', child: Text('Make administrator')),
-              PopupMenuItem(value: 'demote', child: Text('Remove administrator')),
+            onSelected: (value) {
+              if (value == 'leave') {
+                _leaveGroup();
+              } else if (value == 'transfer') {
+                _manageGroup('transfer');
+              } else {
+                _manageGroup(value);
+              }
+            },
+            itemBuilder: (_) => [
+              if (widget.canManageGroup) ...const [
+                PopupMenuItem(value: 'rename', child: Text('Rename group')),
+                PopupMenuItem(value: 'add', child: Text('Add members')),
+                PopupMenuItem(value: 'remove', child: Text('Remove member')),
+                PopupMenuItem(value: 'promote', child: Text('Make administrator')),
+                PopupMenuItem(value: 'demote', child: Text('Remove administrator')),
+                PopupMenuItem(value: 'transfer', child: Text('Transfer admin ownership')),
+              ],
+              const PopupMenuItem(value: 'leave', child: Text('Leave group')),
             ],
           ),
       ],
