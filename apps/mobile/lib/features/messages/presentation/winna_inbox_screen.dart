@@ -279,6 +279,9 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
   List<WinnaChatMessage> _messages = const [];
   bool _loading = true;
   bool _sending = false;
+  bool _uploadingMedia = false;
+  double? _uploadProgress;
+  String _uploadStage = 'Preparing upload…';
   late bool _membersCanSendMessages;
   late bool _membersCanAddMembers;
   late bool _canManageGroup;
@@ -619,15 +622,31 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
       const mimeByExtension = <String,String>{'jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png','webp':'image/webp','mp4':'video/mp4','webm':'video/webm','mp3':'audio/mpeg','m4a':'audio/mp4','ogg':'audio/ogg','wav':'audio/wav','pdf':'application/pdf'};
       final mime = mimeByExtension[ext];
       if (mime == null) throw const WinnaMessageException('This file format is not supported in WINNA chat yet.');
-      setState(() => _sending = true);
+      setState(() {
+        _sending = true;
+        _uploadingMedia = true;
+        _uploadProgress = 0;
+        _uploadStage = 'Preparing upload…';
+      });
       uploading = true;
-      final assetId = await _service.uploadAttachment(File(picked.path!), fileName: picked.name, mimeType: mime);
+      final assetId = await _service.uploadAttachment(
+        File(picked.path!),
+        fileName: picked.name,
+        mimeType: mime,
+        onProgress: (progress, stage) {
+          if (!mounted) return;
+          setState(() {
+            _uploadProgress = progress;
+            _uploadStage = stage;
+          });
+        },
+      );
       await _service.sendMessage(widget.conversationId, '', attachmentAssetIds: [assetId]);
       await _load(silent: true);
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
     } finally {
-      if (uploading && mounted) setState(() => _sending = false);
+      if (uploading && mounted) setState(() { _sending = false; _uploadingMedia = false; _uploadProgress = null; });
     }
   }
 
@@ -643,11 +662,22 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
         return;
       }
       final path = await _recorder.stop();
-      if (mounted) setState(() { _recording = false; _sending = true; });
+      if (mounted) setState(() { _recording = false; _sending = true; _uploadingMedia = true; _uploadProgress = 0; _uploadStage = 'Preparing upload…'; });
       uploading = true;
       if (path == null) return;
       final file = File(path);
-      final assetId = await _service.uploadAttachment(file, fileName: 'Voice message.m4a', mimeType: 'audio/mp4');
+      final assetId = await _service.uploadAttachment(
+        file,
+        fileName: 'Voice message.m4a',
+        mimeType: 'audio/mp4',
+        onProgress: (progress, stage) {
+          if (!mounted) return;
+          setState(() {
+            _uploadProgress = progress;
+            _uploadStage = stage;
+          });
+        },
+      );
       await _service.sendMessage(widget.conversationId, '', attachmentAssetIds: [assetId]);
       await _load(silent: true);
     } catch (error) {
@@ -802,6 +832,44 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           color: const Color(0xFFFFF7E6),
           child: const Text('Only group administrators can send messages in this group.', style: TextStyle(color: Color(0xFF8A5A00), fontSize: 12)),
+        ),
+      if (_uploadingMedia)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 38,
+                height: 38,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    SizedBox.expand(
+                      child: CircularProgressIndicator(
+                        value: _uploadProgress,
+                        strokeWidth: 4,
+                        backgroundColor: const Color(0xFFE5E7EB),
+                        valueColor: const AlwaysStoppedAnimation<Color>(_winnaBlue),
+                      ),
+                    ),
+                    Text(
+                      _uploadProgress == null
+                          ? '…'
+                          : '${(_uploadProgress! * 100).round()}%',
+                      style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  _uploadStage,
+                  style: const TextStyle(fontSize: 12, color: Colors.black54),
+                ),
+              ),
+            ],
+          ),
         ),
       SafeArea(
         top: false,
