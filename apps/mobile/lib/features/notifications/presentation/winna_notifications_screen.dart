@@ -83,9 +83,7 @@ Future<void> showWinnaNotificationPreferences(BuildContext context) async {
         },
       ),
     );
-  } finally {
-    service.close();
-  }
+  service.close();
 }
 
 
