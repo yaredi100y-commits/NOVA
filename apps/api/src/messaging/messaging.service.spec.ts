@@ -72,7 +72,7 @@ describe('MessagingService', () => {
       data: expect.objectContaining({
         type: 'GROUP',
         title: 'Music Team',
-        participants: { create: [{ userId: 'user-a' }, { userId: 'user-b' }, { userId: 'user-c' }] },
+        participants: { create: [{ userId: 'user-a', role: 'ADMIN' }, { userId: 'user-b', role: 'MEMBER' }, { userId: 'user-c', role: 'MEMBER' }] },
       }),
     }));
   });
