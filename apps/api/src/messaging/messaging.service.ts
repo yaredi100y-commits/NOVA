@@ -446,6 +446,14 @@ export class MessagingService {
       },
     });
     await this.prisma.conversation.update({ where: { id: conversationId }, data: { updatedAt: new Date() } });
+    for (const participant of conversation.participants) {
+      this.notifications.publishMessageEvent(participant.userId, {
+        conversationId,
+        messageId: message.id,
+        senderId: userId,
+        createdAt: message.createdAt,
+      });
+    }
     await Promise.all(conversation.participants
       .filter((participant) => participant.userId !== userId)
       .map((participant) => this.notifications.create({
