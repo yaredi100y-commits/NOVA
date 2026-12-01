@@ -526,31 +526,81 @@ class _HomeTab extends StatefulWidget {
 
 class _HomeTabState extends State<_HomeTab> {
   late final PublicFeedService _feedService;
-  Future<PublicFeedPage>? _feedFuture;
+  final ScrollController _scrollController = ScrollController();
+  final List<PublicContentItem> _feedItems = [];
+  String? _nextCursor;
+  Object? _feedError;
+  bool _isLoadingInitial = false;
+  bool _isLoadingMore = false;
+  bool _hasLoaded = false;
 
   @override
   void initState() {
     super.initState();
     _feedService = PublicFeedService();
-    if (WinnaApiConfig.isConfigured) {
-      _feedFuture = _feedService.fetchPage();
+    _scrollController.addListener(_handleFeedScroll);
+    if (WinnaApiConfig.isConfigured) _loadFirstPage();
+  }
+
+  void _handleFeedScroll() {
+    if (!_scrollController.hasClients || _isLoadingInitial || _isLoadingMore) return;
+    if (_nextCursor != null && _scrollController.position.extentAfter < 500) {
+      _loadMore();
     }
   }
 
   @override
   void dispose() {
+    _scrollController.removeListener(_handleFeedScroll);
+    _scrollController.dispose();
     _feedService.close();
     super.dispose();
   }
 
-  Future<void> _reloadFeed() async {
-    if (!WinnaApiConfig.isConfigured) return;
-    setState(() => _feedFuture = _feedService.fetchPage());
+  Future<void> _loadFirstPage() async {
+    if (!WinnaApiConfig.isConfigured || _isLoadingInitial) return;
+    setState(() {
+      _isLoadingInitial = true;
+      _feedError = null;
+      _nextCursor = null;
+      _feedItems.clear();
+    });
     try {
-      await _feedFuture;
-    } catch (_) {
-      // The FutureBuilder below presents the request error with a retry action.
+      final page = await _feedService.fetchPage(limit: 20);
+      if (!mounted) return;
+      setState(() {
+        _feedItems.addAll(page.items);
+        _nextCursor = page.nextCursor;
+        _hasLoaded = true;
+      });
+    } catch (error) {
+      if (mounted) setState(() { _feedError = error; _hasLoaded = true; });
+    } finally {
+      if (mounted) setState(() => _isLoadingInitial = false);
     }
+  }
+
+  Future<void> _loadMore() async {
+    final cursor = _nextCursor;
+    if (!WinnaApiConfig.isConfigured || cursor == null || _isLoadingMore || _isLoadingInitial) return;
+    setState(() { _isLoadingMore = true; _feedError = null; });
+    try {
+      final page = await _feedService.fetchPage(cursor: cursor, limit: 20);
+      if (!mounted) return;
+      final knownIds = _feedItems.map((item) => item.id).toSet();
+      setState(() {
+        _feedItems.addAll(page.items.where((item) => !knownIds.contains(item.id)));
+        _nextCursor = page.nextCursor;
+      });
+    } catch (error) {
+      if (mounted) setState(() => _feedError = error);
+    } finally {
+      if (mounted) setState(() => _isLoadingMore = false);
+    }
+  }
+
+  Future<void> _reloadFeed() async {
+    await _loadFirstPage();
   }
 
   Widget _buildPublicFeed(BuildContext context) {
@@ -580,40 +630,60 @@ class _HomeTabState extends State<_HomeTab> {
       );
     }
 
-    return FutureBuilder<PublicFeedPage>(
-      future: _feedFuture,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Card(color: _panel, child: Padding(
-            padding: EdgeInsets.all(22),
-            child: Center(child: CircularProgressIndicator()),
-          ));
-        }
-        if (snapshot.hasError) {
-          return Card(color: _panel, child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Could not load public posts', style: TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 6),
-              const Text('Check your connection and try again.', style: TextStyle(color: Colors.black54)),
-              Align(alignment: Alignment.centerRight, child: TextButton.icon(
-                onPressed: _reloadFeed,
-                icon: const Icon(Icons.refresh),
-                label: const Text('Retry'),
-              )),
-            ]),
-          ));
-        }
-        final items = snapshot.data?.items ?? const <PublicContentItem>[];
-        if (items.isEmpty) {
-          return const Card(color: _panel, child: Padding(
-            padding: EdgeInsets.all(18),
-            child: Text('No public posts yet. Check back later.', style: TextStyle(color: Colors.black54)),
-          ));
-        }
-        return Column(children: items.map((item) => _PublicPostCard(item: item)).toList());
-      },
-    );
+    if (_isLoadingInitial && !_hasLoaded) {
+      return const Card(color: _panel, child: Padding(
+        padding: EdgeInsets.all(22),
+        child: Center(child: CircularProgressIndicator()),
+      ));
+    }
+    if (_feedError != null && _feedItems.isEmpty) {
+      return Card(color: _panel, child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Could not load public posts', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          const Text('Check your connection and try again.', style: TextStyle(color: Colors.black54)),
+          Align(alignment: Alignment.centerRight, child: TextButton.icon(
+            onPressed: _loadFirstPage,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Retry'),
+          )),
+        ]),
+      ));
+    }
+    if (_feedItems.isEmpty) {
+      return const Card(color: _panel, child: Padding(
+        padding: EdgeInsets.all(18),
+        child: Text('No public posts yet. Check back later.', style: TextStyle(color: Colors.black54)),
+      ));
+    }
+    return Column(children: [
+      ..._feedItems.map((item) => _PublicPostCard(item: item)),
+      if (_isLoadingMore)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 18),
+          child: Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))),
+        )
+      else if (_feedError != null)
+        Align(
+          alignment: Alignment.center,
+          child: TextButton.icon(
+            onPressed: _loadMore,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Could not load more. Try again'),
+          ),
+        )
+      else if (_nextCursor == null)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 16),
+          child: Text("You're all caught up.", style: TextStyle(color: Colors.black54, fontSize: 12)),
+        )
+      else
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: TextButton(onPressed: _loadMore, child: const Text('Load more')),
+        ),
+    ]);
   }
 
   @override
@@ -624,6 +694,7 @@ class _HomeTabState extends State<_HomeTab> {
       child: RefreshIndicator(
         onRefresh: _reloadFeed,
         child: ListView(
+          controller: _scrollController,
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
           children: [
@@ -671,7 +742,6 @@ class _HomeTabState extends State<_HomeTab> {
     );
   }
 }
-
 
 class _PublicPostCard extends StatelessWidget {
   const _PublicPostCard({required this.item});
