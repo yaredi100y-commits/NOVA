@@ -135,6 +135,23 @@ export class MessagingService {
     if (!participant) throw new ForbiddenException('Only group administrators can manage this group.');
   }
 
+  async updateGroupSettings(
+    userId: string,
+    conversationId: string,
+    membersCanSendMessages: boolean,
+    membersCanAddMembers: boolean,
+  ) {
+    if (typeof membersCanSendMessages !== 'boolean' || typeof membersCanAddMembers !== 'boolean') {
+      throw new BadRequestException('Both group permission settings must be true or false.');
+    }
+    await this.assertGroupAdmin(userId, conversationId);
+    await this.prisma.conversation.update({
+      where: { id: conversationId },
+      data: { membersCanSendMessages, membersCanAddMembers },
+    });
+    return { success: true, membersCanSendMessages, membersCanAddMembers };
+  }
+
   async renameGroup(userId: string, conversationId: string, title: string) {
     const clean = title.trim();
     if (clean.length < 2 || clean.length > 80) throw new BadRequestException('Group name must contain 2 to 80 characters.');
@@ -144,7 +161,12 @@ export class MessagingService {
   }
 
   async addGroupMembers(userId: string, conversationId: string, usernames: string[]) {
-    await this.assertGroupAdmin(userId, conversationId);
+    const group = await this.prisma.conversation.findFirst({
+      where: { id: conversationId, type: ConversationType.GROUP, participants: { some: { userId } } },
+      select: { membersCanAddMembers: true, participants: { select: { userId: true } } },
+    });
+    if (!group) throw new NotFoundException('Group not found.');
+    if (!group.membersCanAddMembers) await this.assertGroupAdmin(userId, conversationId);
     const normalized = [...new Set(usernames.map((name) => name.trim().replace(/^@/, '').toLowerCase()).filter(Boolean))];
     if (normalized.length < 1 || normalized.length > 20) throw new BadRequestException('Choose between 1 and 20 members.');
     const profiles = await this.prisma.profile.findMany({
@@ -152,13 +174,10 @@ export class MessagingService {
       select: { userId: true, usernameNormalized: true },
     });
     if (profiles.length !== normalized.length) throw new NotFoundException('One or more users could not be found.');
-    const existing = await this.prisma.conversationParticipant.findMany({
-      where: { conversationId }, select: { userId: true },
-    });
-    const existingIds = new Set(existing.map((item) => item.userId));
+    const existingIds = new Set(group.participants.map((item) => item.userId));
     const toAdd = profiles.filter((profile) => !existingIds.has(profile.userId));
     if (!toAdd.length) throw new BadRequestException('Those users are already group members.');
-    for (const member of existing) {
+    for (const member of group.participants) {
       for (const profile of toAdd) await this.assertNotBlocked(member.userId, profile.userId);
     }
     await this.prisma.conversationParticipant.createMany({
@@ -265,6 +284,7 @@ export class MessagingService {
       take: 50,
       select: {
         id: true, type: true, title: true, updatedAt: true,
+        membersCanSendMessages: true, membersCanAddMembers: true,
         participants: {
           select: {
             userId: true, lastReadAt: true, role: true,
@@ -299,6 +319,8 @@ export class MessagingService {
         })) : [],
         memberCount: row.participants.length,
         canManageGroup: me?.role === ConversationRole.ADMIN,
+        membersCanSendMessages: row.membersCanSendMessages,
+        membersCanAddMembers: row.membersCanAddMembers,
         lastMessage: row.messages[0] ?? null,
         unreadCount,
       };
@@ -365,9 +387,14 @@ export class MessagingService {
     if (text.length > 4000) throw new BadRequestException('Message text is too long.');
     const conversation = await this.prisma.conversation.findFirst({
       where: { id: conversationId, participants: { some: { userId } } },
-      select: { type: true, participants: { select: { userId: true } } },
+      select: { type: true, membersCanSendMessages: true, participants: { select: { userId: true, role: true } } },
     });
     if (!conversation) throw new NotFoundException('Conversation not found.');
+    const senderMembership = conversation.participants.find((participant) => participant.userId === userId);
+    if (conversation.type === ConversationType.GROUP && !conversation.membersCanSendMessages
+      && senderMembership?.role !== ConversationRole.ADMIN) {
+      throw new ForbiddenException('Only group administrators can send messages in this group.');
+    }
     for (const participant of conversation.participants) {
       if (participant.userId !== userId) await this.assertNotBlocked(userId, participant.userId);
     }
