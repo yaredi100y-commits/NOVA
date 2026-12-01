@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'features/push/data/winna_push_service.dart';
 import 'package:flutter/material.dart';
 import 'package:nova_mobile/features/messages/presentation/winna_inbox_screen.dart';
+import 'package:nova_mobile/features/messages/data/winna_messages_service.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 import 'package:audioplayers/audioplayers.dart';
@@ -164,12 +165,15 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
   StreamSubscription<RemoteMessage>? _foregroundPushSubscription;
   final WinnaAuthService _authService = WinnaAuthService();
   final WinnaNotificationsService _notificationsService = WinnaNotificationsService();
+  final WinnaMessagesService _realtimeService = WinnaMessagesService();
+  StreamSubscription<Map<String, dynamic>>? _realtimeSubscription;
   int _profileRefreshKey = 0;
 
   @override
   void initState() {
     super.initState();
     _refreshUnreadNotificationCount();
+    _startRealtimeEvents();
     _registerPushIfReady();
     if (WinnaPushService.isReady) {
       WinnaPushService.onMessageOpenedApp.listen(_handlePushOpened);
@@ -185,6 +189,25 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
       const Duration(seconds: 45),
       (_) => _refreshUnreadNotificationCount(),
     );
+  }
+
+  Future<void> _startRealtimeEvents() async {
+    if (!WinnaApiConfig.isConfigured) return;
+    try {
+      if (!await _authService.hasSession()) return;
+      await _realtimeSubscription?.cancel();
+      _realtimeSubscription = _realtimeService.messageEvents().listen((event) {
+        final type = event['event']?.toString();
+        if (type == 'notification' || type == 'notification_read' ||
+            type == 'notifications_read_all' || type == 'message') {
+          _refreshUnreadNotificationCount();
+        }
+      }, onError: (_) {
+        // The 45-second unread-count refresh remains the fallback.
+      });
+    } catch (_) {
+      // Guests and offline users continue to use the app normally.
+    }
   }
 
   Future<void> _registerPushIfReady() async {
@@ -240,6 +263,8 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
   void dispose() {
     _notificationRefreshTimer?.cancel();
     _foregroundPushSubscription?.cancel();
+    _realtimeSubscription?.cancel();
+    _realtimeService.close();
     _authService.close();
     _notificationsService.close();
     super.dispose();
@@ -252,6 +277,8 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     if (result == true && mounted) {
       setState(() => _profileRefreshKey++);
       await _registerPushIfReady();
+      await _startRealtimeEvents();
+      await _refreshUnreadNotificationCount();
     }
   }
 
