@@ -336,8 +336,6 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     _refreshUnreadNotificationCount();
   }
 
-  Future<void> _openNotifications() async => _openInbox(initialTab: 1);
-
   Future<void> _openInbox({int initialTab = 0, String? initialConversationId}) async {
     var authenticated = false;
     if (WinnaApiConfig.isConfigured) {
