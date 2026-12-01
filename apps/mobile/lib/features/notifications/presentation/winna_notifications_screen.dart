@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../messages/data/winna_messages_service.dart';
 import '../data/winna_notifications_service.dart';
 import '../../messages/presentation/winna_inbox_screen.dart';
+import '../../profile/data/winna_profile_service.dart';
+import '../../profile/presentation/winna_content_detail_screen.dart';
 
 const _blue = Color(0xFF20BFFF);
 const _panel = Color(0xFFF3F6FA);
@@ -17,6 +19,7 @@ class WinnaNotificationsScreen extends StatefulWidget {
 class _WinnaNotificationsScreenState extends State<WinnaNotificationsScreen> {
   final _service = WinnaNotificationsService();
   final _eventsService = WinnaMessagesService();
+  final _profileService = WinnaProfileService();
   StreamSubscription<Map<String, dynamic>>? _eventSubscription;
   Timer? _fallbackRefresh;
   late Future<List<WinnaNotification>> _future;
@@ -42,6 +45,7 @@ class _WinnaNotificationsScreenState extends State<WinnaNotificationsScreen> {
     _eventSubscription?.cancel();
     _eventsService.close();
     _service.close();
+    _profileService.close();
     super.dispose();
   }
   Future<void> _reload() async { final f = _service.fetchNotifications(); setState(() => _future = f); await f; }
@@ -78,8 +82,17 @@ class _WinnaNotificationsScreenState extends State<WinnaNotificationsScreen> {
       catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()))); }
     }
     if (!mounted) return;
-    if (n.resourceType == 'CONTENT' && n.resourceId != null && widget.onOpenContent != null) {
-      widget.onOpenContent!(n.resourceId!);
+    if (n.resourceType == 'CONTENT' && n.resourceId != null) {
+      if (widget.onOpenContent != null) {
+        widget.onOpenContent!(n.resourceId!);
+      } else {
+        await Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => WinnaContentDetailScreen(
+            profileService: _profileService,
+            contentId: n.resourceId!,
+          ),
+        ));
+      }
     } else if (n.resourceType == 'MESSAGE' && n.resourceId != null) {
       Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => WinnaChatScreen(conversationId: n.resourceId!, title: 'WINNA conversation'),
@@ -89,7 +102,7 @@ class _WinnaNotificationsScreenState extends State<WinnaNotificationsScreen> {
         const SnackBar(content: Text('Follow-request and profile destination will be connected with the Profile screen.')));
     } else if (n.resourceType == 'COMMENT') {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Comment destination will open when the comments screen is connected.')));
+        const SnackBar(content: Text('This comment is no longer available.')));
     }
   }
   @override
