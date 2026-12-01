@@ -183,22 +183,27 @@ export class StoriesService {
     });
     if (!story) throw new NotFoundException('Story not found or you are not its owner');
 
-    const views = await this.prisma.storyView.findMany({
-      where: {
-        storyId,
-        viewer: { status: 'ACTIVE', deletedAt: null },
-      },
-      orderBy: { viewedAt: 'desc' },
-      take: 100,
-      include: {
-        viewer: {
-          select: {
-            id: true,
-            profile: { select: { displayName: true, username: true, avatarObjectKey: true } },
+    const [views, totalCount] = await Promise.all([
+      this.prisma.storyView.findMany({
+        where: {
+          storyId,
+          viewer: { status: 'ACTIVE', deletedAt: null },
+        },
+        orderBy: { viewedAt: 'desc' },
+        take: 100,
+        include: {
+          viewer: {
+            select: {
+              id: true,
+              profile: { select: { displayName: true, username: true, avatarObjectKey: true } },
+            },
           },
         },
-      },
-    });
+      }),
+      this.prisma.storyView.count({
+        where: { storyId, viewer: { status: 'ACTIVE', deletedAt: null } },
+      }),
+    ]);
     const blocked = await this.prisma.block.findMany({
       where: {
         OR: [
@@ -210,6 +215,9 @@ export class StoriesService {
     });
     const blockedIds = new Set(blocked.flatMap((item) => [item.blockerId, item.blockedId]));
     const visible = views.filter((view) => !blockedIds.has(view.viewer.id));
+    const blockedViewCount = blockedIds.size
+      ? await this.prisma.storyView.count({ where: { storyId, viewerId: { in: [...blockedIds] } } })
+      : 0;
     const viewers = await Promise.all(visible.map(async (view) => ({
       userId: view.viewer.id,
       displayName: view.viewer.profile?.displayName ?? 'WINNA user',
@@ -223,7 +231,7 @@ export class StoriesService {
         : null,
       viewedAt: view.viewedAt,
     })));
-    return { storyId, totalViews: visible.length, viewers };
+    return { storyId, totalViews: Math.max(0, totalCount - blockedViewCount), viewers };
   }
 
   async markViewed(viewerId: string, storyId: string) {
@@ -232,6 +240,7 @@ export class StoriesService {
       select: { id: true, userId: true },
     });
     if (!story) throw new NotFoundException('Story not found or expired');
+    if (story.userId === viewerId) return { storyId, viewed: false, owner: true };
     if (story.userId !== viewerId) {
       const [follow, block] = await Promise.all([
         this.prisma.followRequest.findFirst({
