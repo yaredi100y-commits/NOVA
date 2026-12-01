@@ -52,6 +52,19 @@ class WinnaStoriesService {
         Map<String, dynamic>.from(item)).toList(growable: false);
   }
 
+  Future<Map<String, dynamic>> fetchViewers(String storyId) async {
+    final token = await _token();
+    final response = await _client.get(
+      _api('stories/$storyId/views'),
+      headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'},
+    ).timeout(const Duration(seconds: 20));
+    final value = response.body.isEmpty ? null : jsonDecode(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300 || value is! Map) {
+      throw WinnaStoriesException('Could not load Story viewers (HTTP ${response.statusCode}).');
+    }
+    return Map<String, dynamic>.from(value);
+  }
+
   Future<void> markViewed(String storyId) async {
     final token = await _token();
     final response = await _client.post(
