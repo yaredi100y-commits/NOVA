@@ -52,6 +52,17 @@ class WinnaStoriesService {
         Map<String, dynamic>.from(item)).toList(growable: false);
   }
 
+  Future<void> markViewed(String storyId) async {
+    final token = await _token();
+    final response = await _client.post(
+      _api('stories/$storyId/view'),
+      headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'},
+    ).timeout(const Duration(seconds: 20));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw WinnaStoriesException('Could not record Story view (HTTP ${response.statusCode}).');
+    }
+  }
+
   Future<Map<String, dynamic>> publishStory({
     required File file,
     required String expiry,
