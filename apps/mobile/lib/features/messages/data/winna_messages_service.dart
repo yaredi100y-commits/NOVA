@@ -200,6 +200,14 @@ class WinnaMessagesService {
     await _request('PATCH', '/groups/' + conversationId + '/admin', body: {'username': username, 'isAdmin': isAdmin});
   }
 
+  Future<void> transferGroupAdmin(String conversationId, String username) async {
+    await _request('POST', '/groups/' + conversationId + '/transfer-admin', body: {'username': username});
+  }
+
+  Future<void> leaveGroup(String conversationId) async {
+    await _request('POST', '/groups/' + conversationId + '/leave');
+  }
+
   Future<String> uploadAttachment(File file, {required String fileName, required String mimeType}) async {
     final size = await file.length();
     if (size <= 0 || size > 20 * 1024 * 1024) {
