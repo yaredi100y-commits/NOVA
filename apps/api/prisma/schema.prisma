@@ -226,6 +226,7 @@ model User {
   blocksReceived Block[] @relation("Blocked")
   notificationsReceived Notification[] @relation("NotificationRecipient")
   notificationsActed Notification[] @relation("NotificationActor")
+  notificationPreferences NotificationPreference?
   moderationReportsFiled ModerationReport[] @relation("ReportReporter")
   moderationReportsAgainst ModerationReport[] @relation("ReportTargetUser")
   moderationAssignments ModerationReport[] @relation("ReportAssignee")
@@ -322,6 +323,18 @@ model Notification {
   @@index([recipientId, readAt, createdAt])
   @@index([actorId, createdAt])
   @@map("notifications")
+}
+
+model NotificationPreference {
+  userId       String   @id @map("user_id") @db.Uuid
+  pushSocial   Boolean  @default(true) @map("push_social")
+  pushMessages Boolean  @default(true) @map("push_messages")
+  pushSystem   Boolean  @default(true) @map("push_system")
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_preferences")
 }
 
 model Role {
