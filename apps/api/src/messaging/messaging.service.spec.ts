@@ -11,12 +11,13 @@ describe('MessagingService', () => {
     mediaAsset: { findMany: jest.fn() },
   };
   const media = { createMessageAttachmentDownloadUrl: jest.fn() };
+  const notifications = { create: jest.fn() };
   let service: MessagingService;
 
   beforeEach(() => {
     jest.clearAllMocks();
     prisma.block.findFirst.mockResolvedValue(null);
-    service = new MessagingService(prisma as never, media as never);
+    service = new MessagingService(prisma as never, media as never, notifications as never);
   });
 
   it('creates or reuses a direct conversation using a stable participant key', async () => {
