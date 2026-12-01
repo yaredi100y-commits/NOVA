@@ -246,6 +246,7 @@ model User {
   presence UserPresence?
   typingIndicators TypingIndicator[]
   playlists Playlist[]
+  savedContent SavedContent[]
 
   @@index([status, createdAt])
   @@map("users")
