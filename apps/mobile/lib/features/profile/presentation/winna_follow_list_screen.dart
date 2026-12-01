@@ -98,7 +98,7 @@ class _WinnaFollowListScreenState extends State<WinnaFollowListScreen> {
                   ? profile['displayName'].toString()
                   : 'WINNA user';
               final username = profile['username']?.toString() ?? '';
-              final initial = name.isNotEmpty ? name.characters.first.toUpperCase() : 'W';
+              final initial = name.isNotEmpty ? name.substring(0, 1).toUpperCase() : 'W';
               return ListTile(
                 leading: CircleAvatar(
                   backgroundColor: const Color(0xFFE1F5FE),
