@@ -624,8 +624,8 @@ model MediaAsset {
 
 enum StoryExpiry {
   ONE_DAY
+  THREE_DAYS
   ONE_WEEK
-  THREE_MONTHS
 }
 
 model Story {
