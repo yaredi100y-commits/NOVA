@@ -245,6 +245,19 @@ class WinnaProfileService {
     return items.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
   }
 
+  Future<List<Map<String, dynamic>>> fetchSavedContent() async {
+    final result = await _engagementRequest('GET', '/saved-content');
+    final items = result['items'];
+    if (items is! List) return [];
+    return items.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
+  }
+
+  Future<Map<String, dynamic>> saveContent(String contentId) =>
+      _engagementRequest('PUT', '/content/$contentId/save');
+
+  Future<Map<String, dynamic>> removeSavedContent(String contentId) =>
+      _engagementRequest('DELETE', '/content/$contentId/save');
+
   Future<Map<String, dynamic>> likeContent(String contentId) =>
       _engagementRequest('PUT', '/content/$contentId/reaction', body: {'type': 'LIKE'});
 
