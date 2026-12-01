@@ -24,6 +24,21 @@ type AuthenticatedRequest = { user: { sub: string } };
 export class EngagementController {
   constructor(private readonly engagement: EngagementService) {}
 
+  @Get('saved-content')
+  listSavedContent(@Req() req: AuthenticatedRequest) {
+    return this.engagement.listSavedContent(req.user.sub);
+  }
+
+  @Put('content/:contentId/save')
+  saveContent(@Req() req: AuthenticatedRequest, @Param('contentId', ParseUUIDPipe) contentId: string) {
+    return this.engagement.saveContent(req.user.sub, contentId);
+  }
+
+  @Delete('content/:contentId/save')
+  removeSavedContent(@Req() req: AuthenticatedRequest, @Param('contentId', ParseUUIDPipe) contentId: string) {
+    return this.engagement.removeSavedContent(req.user.sub, contentId);
+  }
+
   @Get('content/:contentId/engagement')
   getEngagement(@Req() req: AuthenticatedRequest, @Param('contentId', ParseUUIDPipe) contentId: string) {
     return this.engagement.getEngagement(req.user.sub, contentId);
