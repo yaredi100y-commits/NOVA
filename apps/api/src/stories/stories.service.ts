@@ -40,7 +40,7 @@ export class StoriesService {
     expiresAt: Date;
     mediaAsset: { processedObjectKey: string | null; thumbnailObjectKey: string | null };
     user: { profile: { displayName: string; username: string; avatarObjectKey: string | null } | null };
-  }) {
+  }, hasViewed = false) {
     if (!story.mediaAsset.processedObjectKey) throw new NotFoundException('Story media is unavailable');
     const delivery = await this.media.createContentDeliveryUrls(
       story.userId,
@@ -57,6 +57,7 @@ export class StoriesService {
     return {
       id: story.id,
       userId: story.userId,
+      hasViewed,
       caption: story.caption,
       expiry: story.expiry,
       publishedAt: story.publishedAt,
@@ -152,7 +153,44 @@ export class StoriesService {
         user: { select: { profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } },
       },
     });
-    return Promise.all(stories.map((story) => this.present(story)));
+    const viewed = await this.prisma.storyView.findMany({
+      where: { viewerId, storyId: { in: stories.map((story) => story.id) } },
+      select: { storyId: true },
+    });
+    const viewedIds = new Set(viewed.map((item) => item.storyId));
+    return Promise.all(stories.map((story) => this.present(story, viewedIds.has(story.id))));
+  }
+
+  async markViewed(viewerId: string, storyId: string) {
+    const story = await this.prisma.story.findFirst({
+      where: { id: storyId, expiresAt: { gt: new Date() }, user: { status: 'ACTIVE', deletedAt: null } },
+      select: { id: true, userId: true },
+    });
+    if (!story) throw new NotFoundException('Story not found or expired');
+    if (story.userId !== viewerId) {
+      const [follow, block] = await Promise.all([
+        this.prisma.followRequest.findFirst({
+          where: { senderId: viewerId, recipientId: story.userId, status: FollowRequestStatus.ACCEPTED },
+          select: { id: true },
+        }),
+        this.prisma.block.findFirst({
+          where: {
+            OR: [
+              { blockerId: viewerId, blockedId: story.userId },
+              { blockerId: story.userId, blockedId: viewerId },
+            ],
+          },
+          select: { id: true },
+        }),
+      ]);
+      if (!follow || block) throw new ForbiddenException('You cannot view this Story');
+    }
+    await this.prisma.storyView.upsert({
+      where: { storyId_viewerId: { storyId, viewerId } },
+      create: { storyId, viewerId },
+      update: { viewedAt: new Date() },
+    });
+    return { storyId, viewed: true };
   }
 
   async remove(userId: string, storyId: string) {
