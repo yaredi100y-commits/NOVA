@@ -198,7 +198,6 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
   final _scrollController = ScrollController();
   final _recorder = AudioRecorder();
   bool _recording = false;
-  String? _recordingPath;
   Timer? _refreshTimer;
   List<WinnaChatMessage> _messages = const [];
   bool _loading = true;
@@ -253,7 +252,7 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
         if (!await _recorder.hasPermission()) throw const WinnaMessageException('Microphone permission is required to record a voice message.');
         final path = '${Directory.systemTemp.path}/winna_voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
         await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc), path: path);
-        if (mounted) setState(() { _recording = true; _recordingPath = path; });
+        if (mounted) setState(() => _recording = true);
         return;
       }
       final path = await _recorder.stop();
@@ -263,7 +262,6 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
       final assetId = await _service.uploadAttachment(file, fileName: 'Voice message.m4a', mimeType: 'audio/mp4');
       await _service.sendMessage(widget.conversationId, '', attachmentAssetIds: [assetId]);
       await _load(silent: true);
-      _recordingPath = null;
     } catch (error) {
       if (mounted) {
         setState(() => _recording = false);
