@@ -12,8 +12,9 @@ const _winnaBlue = Color(0xFF20BFFF);
 const _winnaPanel = Color(0xFFF3F6FA);
 
 class WinnaInboxScreen extends StatefulWidget {
-  const WinnaInboxScreen({super.key, this.embedded = false});
+  const WinnaInboxScreen({super.key, this.embedded = false, this.initialConversationId});
   final bool embedded;
+  final String? initialConversationId;
   @override
   State<WinnaInboxScreen> createState() => _WinnaInboxScreenState();
 }
@@ -29,7 +30,51 @@ class _WinnaInboxScreenState extends State<WinnaInboxScreen> {
     super.initState();
     _future = _service.fetchConversations();
     _listenForInboxEvents();
+    if (widget.initialConversationId != null && widget.initialConversationId!.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openInitialConversation());
+    }
     _fallbackRefresh = Timer.periodic(const Duration(seconds: 45), (_) => _refresh());
+  }
+
+  Future<void> _openInitialConversation() async {
+    final targetId = widget.initialConversationId;
+    if (targetId == null || targetId.isEmpty || !mounted) return;
+    try {
+      final conversations = await _service.fetchConversations();
+      if (!mounted) return;
+      WinnaConversation? target;
+      for (final item in conversations) {
+        if (item.id == targetId) {
+          target = item;
+          break;
+        }
+      }
+      if (target == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('This conversation is unavailable.')),
+        );
+        return;
+      }
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => WinnaChatScreen(
+          conversationId: target!.id,
+          title: target.title,
+          isGroup: target.isGroup,
+          canManageGroup: target.canManageGroup,
+          membersCanSendMessages: target.membersCanSendMessages,
+          membersCanAddMembers: target.membersCanAddMembers,
+          memberCount: target.memberCount,
+          groupMembers: target.members,
+        ),
+      ));
+      if (mounted) _refresh();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not open conversation: $error')),
+        );
+      }
+    }
   }
 
   void _listenForInboxEvents() {
