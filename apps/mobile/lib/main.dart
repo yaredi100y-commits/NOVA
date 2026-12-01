@@ -1571,11 +1571,21 @@ class _ProfileTabState extends State<_ProfileTab> {
         child: Text(bio, style: const TextStyle(fontSize: 14)),
       ),
       const SizedBox(height: 8),
-      Align(alignment: Alignment.centerLeft, child: Chip(
-        label: Text(accountType[0] + accountType.substring(1).toLowerCase()),
-        backgroundColor: const Color(0xFFE7F6FD),
-        side: BorderSide.none,
-      )),
+      Wrap(spacing: 8, runSpacing: 4, children: [
+        Chip(
+          avatar: const Icon(Icons.account_circle_outlined, size: 17, color: _blue),
+          label: Text(accountType[0] + accountType.substring(1).toLowerCase()),
+          backgroundColor: const Color(0xFFE7F6FD),
+          side: BorderSide.none,
+        ),
+        Chip(
+          avatar: Icon(_profile?['isPrivate'] == true ? Icons.lock_outline : Icons.public,
+            size: 16, color: _blue),
+          label: Text(_profile?['isPrivate'] == true ? 'Private account' : 'Public account'),
+          backgroundColor: const Color(0xFFF2F7FA),
+          side: BorderSide.none,
+        ),
+      ]),
       const SizedBox(height: 8),
       Row(children: [
         Expanded(child: FilledButton.icon(
@@ -1583,7 +1593,17 @@ class _ProfileTabState extends State<_ProfileTab> {
           label: const Text('Edit profile'),
           style: FilledButton.styleFrom(backgroundColor: _blue, foregroundColor: Colors.white),
         )),
-        const SizedBox(width: 10),
+        const SizedBox(width: 6),
+        IconButton(
+          tooltip: 'Copy username',
+          onPressed: username.isEmpty ? null : () async {
+            await Clipboard.setData(ClipboardData(text: '@$username'));
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Username copied')),
+            );
+          },
+          icon: const Icon(Icons.share_outlined, color: _blue),
+        ),
         OutlinedButton(onPressed: _logout, child: const Text('Sign out')),
       ]),
       const SizedBox(height: 18),
