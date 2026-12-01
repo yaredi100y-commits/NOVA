@@ -451,15 +451,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
       appBar: _selectedIndex == 0
           ? AppBar(
               automaticallyImplyLeading: false,
-              title: const Text(
-                'Home',
-                style: TextStyle(
-                  color: Color(0xFF111827),
-                  fontSize: 21,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.3,
-                ),
-              ),
+              title: const SizedBox.shrink(),
               actions: [
                 IconButton(
                   key: const ValueKey('open_inbox'),
