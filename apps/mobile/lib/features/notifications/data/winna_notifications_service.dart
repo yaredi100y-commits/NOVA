@@ -18,7 +18,7 @@ class WinnaNotification {
       title: j['title']?.toString() ?? 'WINNA notification', body: j['body']?.toString() ?? '',
       createdAt: DateTime.tryParse(j['createdAt']?.toString() ?? '')?.toLocal() ?? DateTime.now(),
       readAt: DateTime.tryParse(j['readAt']?.toString() ?? ''),
-      actorName: profile['displayName']?.toString(),
+      actorName: profile['displayName']?.toString() ?? profile['username']?.toString(),
       resourceType: j['resourceType']?.toString(), resourceId: j['resourceId']?.toString(),
     );
   }
