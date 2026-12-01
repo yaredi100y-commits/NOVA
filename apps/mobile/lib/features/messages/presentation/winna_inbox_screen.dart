@@ -105,8 +105,10 @@ class _WinnaInboxScreenState extends State<WinnaInboxScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: widget.embedded ? null : AppBar(
-      title: const Text('Inbox', style: TextStyle(fontWeight: FontWeight.bold)),
+    appBar: AppBar(
+      automaticallyImplyLeading: !widget.embedded,
+      toolbarHeight: widget.embedded ? 48 : null,
+      title: widget.embedded ? const Text('Messages', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)) : const Text('Inbox', style: TextStyle(fontWeight: FontWeight.bold)),
       actions: [
         IconButton(tooltip: 'Create group', onPressed: _newGroup, icon: const Icon(Icons.group_add_outlined, color: _winnaBlue)),
         IconButton(tooltip: 'New message', onPressed: _newChat, icon: const Icon(Icons.edit_square, color: _winnaBlue)),
