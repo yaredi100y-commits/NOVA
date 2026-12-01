@@ -48,6 +48,28 @@ export class NotificationsService {
     }
   }
 
+  async broadcastSystemAnnouncement(input: { title: string; body: string }) {
+    const recipients = await this.prisma.user.findMany({
+      where: { status: 'ACTIVE', deletedAt: null },
+      select: { id: true },
+    });
+    let deliveredCount = 0;
+    for (let offset = 0; offset < recipients.length; offset += 25) {
+      const batch = recipients.slice(offset, offset + 25);
+      const results = await Promise.all(batch.map((recipient) =>
+        this.create({
+          recipientId: recipient.id,
+          type: 'SYSTEM',
+          title: input.title.trim(),
+          body: input.body.trim(),
+          resourceType: 'SYSTEM_ANNOUNCEMENT',
+        }),
+      ));
+      deliveredCount += results.filter(Boolean).length;
+    }
+    return { recipientCount: recipients.length, deliveredCount };
+  }
+
   stream(userId: string): Observable<MessageEvent> {
     return new Observable<MessageEvent>((subscriber) => {
       const subject = new Subject<MessageEvent>();
