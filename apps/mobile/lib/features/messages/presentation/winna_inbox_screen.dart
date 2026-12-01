@@ -207,6 +207,7 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
   final _recorder = AudioRecorder();
   bool _recording = false;
   Timer? _refreshTimer;
+  StreamSubscription<Map<String, dynamic>>? _eventSubscription;
   Timer? _presenceTimer;
   Timer? _heartbeatTimer;
   Timer? _typingStopTimer;
@@ -233,7 +234,8 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
     _groupMemberCount = widget.memberCount > 0 ? widget.memberCount : widget.groupMembers.length;
     _groupTitle = widget.title;
     _load();
-    _refreshTimer = Timer.periodic(const Duration(seconds: 8), (_) => _load(silent: true));
+    _refreshTimer = Timer.periodic(const Duration(seconds: 45), (_) => _load(silent: true));
+    _listenForMessageEvents();
     _presenceTimer = Timer.periodic(const Duration(seconds: 3), (_) => _loadPresence());
     _heartbeatTimer = Timer.periodic(const Duration(seconds: 20), (_) => _sendHeartbeat());
     _sendHeartbeat();
@@ -256,6 +258,19 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
       if (!mounted) return;
       setState(() { _loading = false; if (!silent) _error = error.toString(); });
     }
+  }
+
+  void _listenForMessageEvents() {
+    _eventSubscription?.cancel();
+    _eventSubscription = _service.messageEvents().listen((event) {
+      if (event['event'] != 'message') return;
+      final data = event['data'];
+      if (data is Map && data['conversationId']?.toString() == widget.conversationId) {
+        _load(silent: true);
+      }
+    }, onError: (_) {
+      // The slower refresh timer remains as a reliable fallback if SSE disconnects.
+    });
   }
 
   Future<void> _sendHeartbeat() async {
@@ -602,6 +617,7 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
   @override
   void dispose() {
     _refreshTimer?.cancel();
+    _eventSubscription?.cancel();
     _presenceTimer?.cancel();
     _heartbeatTimer?.cancel();
     _typingStopTimer?.cancel();
