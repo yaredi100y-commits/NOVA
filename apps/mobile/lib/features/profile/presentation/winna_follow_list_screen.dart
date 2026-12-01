@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../data/winna_profile_service.dart';
+import 'winna_public_profile_screen.dart';
 
 const _winnaFollowBlue = Color(0xFF20BFFF);
 
@@ -100,6 +101,14 @@ class _WinnaFollowListScreenState extends State<WinnaFollowListScreen> {
               final username = profile['username']?.toString() ?? '';
               final initial = name.isNotEmpty ? name.substring(0, 1).toUpperCase() : 'W';
               return ListTile(
+                onTap: username.isEmpty ? null : () {
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => WinnaPublicProfileScreen(
+                      profileService: widget.profileService,
+                      username: username,
+                    ),
+                  ));
+                },
                 leading: CircleAvatar(
                   backgroundColor: const Color(0xFFE1F5FE),
                   child: Text(initial, style: const TextStyle(color: Color(0xFF075985), fontWeight: FontWeight.bold)),
