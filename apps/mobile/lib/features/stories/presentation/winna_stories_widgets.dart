@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -130,7 +131,10 @@ class _WinnaStoriesStripState extends State<WinnaStoriesStrip> {
                   child: InkWell(
                     borderRadius: BorderRadius.circular(14),
                     onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                      builder: (_) => WinnaStoryViewerScreen(story: story),
+                      builder: (_) => WinnaStoryViewerScreen(
+                        stories: _stories,
+                        initialIndex: _stories.indexOf(story),
+                      ),
                     )),
                     child: Column(children: [
                       Container(
@@ -337,65 +341,266 @@ class _WinnaStoryComposerScreenState extends State<WinnaStoryComposerScreen> {
 }
 
 class WinnaStoryViewerScreen extends StatefulWidget {
-  const WinnaStoryViewerScreen({super.key, required this.story});
-  final Map<String, dynamic> story;
+  const WinnaStoryViewerScreen({
+    super.key,
+    required this.stories,
+    this.initialIndex = 0,
+  });
+
+  final List<Map<String, dynamic>> stories;
+  final int initialIndex;
+
   @override
   State<WinnaStoryViewerScreen> createState() => _WinnaStoryViewerScreenState();
 }
 
 class _WinnaStoryViewerScreenState extends State<WinnaStoryViewerScreen> {
+  static const Duration _photoDuration = Duration(seconds: 5);
+  static const Duration _tickDuration = Duration(milliseconds: 100);
+
   VideoPlayerController? _video;
+  Timer? _timer;
+  int _index = 0;
+  double _progress = 0;
   bool _videoFailed = false;
+  bool _paused = false;
+
+  Map<String, dynamic> get _story => widget.stories[_index];
 
   @override
   void initState() {
     super.initState();
-    final mime = widget.story['mimeType']?.toString() ?? '';
-    final url = widget.story['mediaUrl']?.toString() ?? '';
+    if (widget.stories.isEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.of(context).maybePop();
+      });
+      return;
+    }
+    _index = widget.initialIndex.clamp(0, widget.stories.length - 1);
+    _loadCurrentStory();
+  }
+
+  void _loadCurrentStory() {
+    _timer?.cancel();
+    final oldVideo = _video;
+    _video = null;
+    oldVideo?.dispose();
+    _progress = 0;
+    _videoFailed = false;
+    _paused = false;
+
+    final mime = _story['mimeType']?.toString() ?? '';
+    final url = _story['mediaUrl']?.toString() ?? '';
     if (mime.startsWith('video/') && url.isNotEmpty) {
-      _video = VideoPlayerController.networkUrl(Uri.parse(url))
-        ..initialize().then((_) {
-          if (!mounted) return;
-          setState(() {});
-          _video?.setLooping(true);
-          _video?.play();
-        }).catchError((_) {
-          if (mounted) setState(() => _videoFailed = true);
+      final controller = VideoPlayerController.networkUrl(Uri.parse(url));
+      _video = controller;
+      controller.initialize().then((_) {
+        if (!mounted || controller != _video) return;
+        controller.setLooping(false);
+        controller.play();
+        setState(() {});
+        _timer = Timer.periodic(_tickDuration, (_) {
+          if (!mounted || controller != _video || !controller.value.isInitialized) return;
+          final duration = controller.value.duration;
+          final position = controller.value.position;
+          if (duration.inMilliseconds > 0) {
+            setState(() {
+              _progress = (position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0);
+            });
+          }
+          if (controller.value.hasError) {
+            _videoFailed = true;
+            _advance();
+          } else if (duration.inMilliseconds > 0 && position >= duration) {
+            _advance();
+          }
         });
+      }).catchError((_) {
+        if (!mounted || controller != _video) return;
+        setState(() => _videoFailed = true);
+        _timer = Timer(const Duration(seconds: 3), _advance);
+      });
+    } else {
+      _timer = Timer.periodic(_tickDuration, (_) {
+        if (!mounted || _paused) return;
+        setState(() {
+          _progress = (_progress + _tickDuration.inMilliseconds / _photoDuration.inMilliseconds)
+              .clamp(0.0, 1.0);
+        });
+        if (_progress >= 1) _advance();
+      });
+    }
+    if (mounted) setState(() {});
+  }
+
+  void _advance() {
+    if (!mounted) return;
+    if (_index >= widget.stories.length - 1) {
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() => _index++);
+    _loadCurrentStory();
+  }
+
+  void _previous() {
+    if (!mounted) return;
+    if (_progress > 0.15) {
+      setState(() => _progress = 0);
+      _loadCurrentStory();
+      return;
+    }
+    if (_index > 0) {
+      setState(() => _index--);
+      _loadCurrentStory();
+    }
+  }
+
+  void _togglePause() {
+    if (!mounted) return;
+    setState(() => _paused = !_paused);
+    final video = _video;
+    if (video != null && video.value.isInitialized) {
+      if (_paused) {
+        video.pause();
+      } else {
+        video.play();
+      }
     }
   }
 
   @override
   void dispose() {
+    _timer?.cancel();
     _video?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final mime = widget.story['mimeType']?.toString() ?? '';
-    final url = widget.story['mediaUrl']?.toString() ?? '';
-    final caption = widget.story['caption']?.toString() ?? '';
+    final story = _story;
+    final mime = story['mimeType']?.toString() ?? '';
+    final url = story['mediaUrl']?.toString() ?? '';
+    final caption = story['caption']?.toString() ?? '';
+    final profile = story['profile'] is Map
+        ? Map<String, dynamic>.from(story['profile'] as Map)
+        : <String, dynamic>{};
+    final name = (profile['displayName'] ?? profile['username'] ?? 'WINNA user').toString();
+    final avatar = profile['avatarUrl']?.toString();
+
+    Widget media;
+    if (mime.startsWith('video/')) {
+      media = _videoFailed
+          ? const Center(child: Text('Video could not be played.', style: TextStyle(color: Colors.white)))
+          : _video?.value.isInitialized == true
+              ? Center(child: AspectRatio(
+                  aspectRatio: _video!.value.aspectRatio,
+                  child: VideoPlayer(_video!),
+                ))
+              : const Center(child: CircularProgressIndicator(color: Colors.white));
+    } else {
+      media = url.isNotEmpty
+          ? Center(child: Image.network(url, fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => const Text('Image unavailable.', style: TextStyle(color: Colors.white))))
+          : const Center(child: Text('Media unavailable.', style: TextStyle(color: Colors.white)));
+    }
+
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white,
-        title: const Text('Story'), actions: [
-          IconButton(onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close)),
-        ]),
-      body: Center(child: mime.startsWith('video/')
-          ? (_videoFailed
-              ? const Text('Video could not be played.', style: TextStyle(color: Colors.white))
-              : _video?.value.isInitialized == true
-                  ? AspectRatio(aspectRatio: _video!.value.aspectRatio,
-                      child: VideoPlayer(_video!))
-                  : const CircularProgressIndicator(color: Colors.white))
-          : url.isNotEmpty
-              ? Image.network(url, fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Text('Image unavailable.', style: TextStyle(color: Colors.white)))
-              : const Text('Media unavailable.', style: TextStyle(color: Colors.white))),
-      bottomNavigationBar: caption.isEmpty ? null : Container(
-        color: Colors.black, padding: const EdgeInsets.all(18),
-        child: Text(caption, style: const TextStyle(color: Colors.white)),
+      body: SafeArea(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned.fill(child: media),
+            Positioned(
+              top: 10,
+              left: 12,
+              right: 12,
+              child: Row(
+                children: List.generate(widget.stories.length, (i) {
+                  final value = i < _index ? 1.0 : i == _index ? _progress : 0.0;
+                  return Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: LinearProgressIndicator(
+                          value: value,
+                          minHeight: 3,
+                          backgroundColor: Colors.white38,
+                          valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            ),
+            Positioned(
+              top: 24,
+              left: 14,
+              right: 10,
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 17,
+                    backgroundColor: Colors.white24,
+                    backgroundImage: avatar != null && avatar.isNotEmpty ? NetworkImage(avatar) : null,
+                    child: avatar == null || avatar.isEmpty
+                        ? const Icon(Icons.person_outline, color: Colors.white, size: 19)
+                        : null,
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                  ),
+                  IconButton(
+                    onPressed: _togglePause,
+                    color: Colors.white,
+                    icon: Icon(_paused ? Icons.play_arrow : Icons.pause),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    color: Colors.white,
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+            ),
+            Positioned.fill(
+              top: 70,
+              bottom: caption.isEmpty ? 0 : 72,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _previous,
+                      onLongPressStart: (_) => _togglePause(),
+                      onLongPressEnd: (_) => _togglePause(),
+                    ),
+                  ),
+                  Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _advance,
+                      onLongPressStart: (_) => _togglePause(),
+                      onLongPressEnd: (_) => _togglePause(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (caption.isNotEmpty)
+              Positioned(
+                left: 18,
+                right: 18,
+                bottom: 18,
+                child: Text(caption, style: const TextStyle(color: Colors.white, fontSize: 15)),
+              ),
+          ],
+        ),
       ),
     );
   }
