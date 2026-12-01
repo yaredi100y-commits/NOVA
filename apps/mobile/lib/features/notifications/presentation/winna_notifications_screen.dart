@@ -6,7 +6,8 @@ const _blue = Color(0xFF20BFFF);
 const _panel = Color(0xFFF3F6FA);
 
 class WinnaNotificationsScreen extends StatefulWidget {
-  const WinnaNotificationsScreen({super.key, this.onOpenContent});
+  const WinnaNotificationsScreen({super.key, this.onOpenContent, this.embedded = false});
+  final bool embedded;
   final ValueChanged<String>? onOpenContent;
   @override
   State<WinnaNotificationsScreen> createState() => _WinnaNotificationsScreenState();
@@ -71,7 +72,7 @@ class _WinnaNotificationsScreenState extends State<WinnaNotificationsScreen> {
   Widget build(BuildContext context) {
     const filters = ['All','Social','Messages','System'];
     return Scaffold(
-      appBar: AppBar(title: const Text('Notifications', style: TextStyle(fontWeight: FontWeight.bold)),
+      appBar: widget.embedded ? null : AppBar(title: const Text('Notifications', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [TextButton(onPressed: _markAll, child: const Text('Mark all read'))]),
       body: SafeArea(child: Column(children: [
         SizedBox(height: 54, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal:16, vertical:8),
