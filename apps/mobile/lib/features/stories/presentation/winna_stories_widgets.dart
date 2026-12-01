@@ -503,6 +503,90 @@ class _WinnaStoryViewerScreenState extends State<WinnaStoryViewerScreen> {
     }
   }
 
+  Future<void> _showViewers() async {
+    final storyId = _story['id']?.toString();
+    if (storyId == null || storyId.isEmpty) return;
+    final future = _viewService.fetchViewers(storyId);
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(sheetContext).size.height * 0.62,
+          child: FutureBuilder<Map<String, dynamic>>(
+            future: future,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const Center(child: CircularProgressIndicator(color: _storiesBlue));
+              }
+              if (snapshot.hasError) {
+                return Center(child: Text('Could not load viewers: ${snapshot.error}',
+                  style: const TextStyle(color: Colors.black87)));
+              }
+              final data = snapshot.data ?? <String, dynamic>{};
+              final viewers = (data['viewers'] as List? ?? const [])
+                  .whereType<Map>()
+                  .map((item) => Map<String, dynamic>.from(item))
+                  .toList();
+              return Column(
+                children: [
+                  const SizedBox(height: 12),
+                  Container(width: 38, height: 4,
+                    decoration: BoxDecoration(color: Colors.black12, borderRadius: BorderRadius.circular(8))),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.visibility_outlined, color: _storiesBlue),
+                        const SizedBox(width: 9),
+                        Text('${data['totalViews'] ?? viewers.length} views',
+                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.black)),
+                      ],
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  Expanded(
+                    child: viewers.isEmpty
+                        ? const Center(child: Text('No views yet', style: TextStyle(color: Colors.black54)))
+                        : ListView.separated(
+                            itemCount: viewers.length,
+                            separatorBuilder: (_, __) => const Divider(height: 1, indent: 68),
+                            itemBuilder: (context, index) {
+                              final viewer = viewers[index];
+                              final avatarUrl = viewer['avatarUrl']?.toString();
+                              final username = viewer['username']?.toString() ?? '';
+                              final viewedAt = DateTime.tryParse(viewer['viewedAt']?.toString() ?? '')?.toLocal();
+                              final time = viewedAt == null ? '' :
+                                  '${viewedAt.hour.toString().padLeft(2, '0')}:${viewedAt.minute.toString().padLeft(2, '0')}';
+                              return ListTile(
+                                leading: CircleAvatar(
+                                  backgroundImage: avatarUrl != null && avatarUrl.isNotEmpty
+                                      ? NetworkImage(avatarUrl) : null,
+                                  child: avatarUrl == null || avatarUrl.isEmpty
+                                      ? const Icon(Icons.person_outline) : null,
+                                ),
+                                title: Text(viewer['displayName']?.toString() ?? 'WINNA user',
+                                  style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w600)),
+                                subtitle: Text(username.isEmpty ? 'WINNA account' : '@$username',
+                                  style: const TextStyle(color: Colors.black54)),
+                                trailing: Text(time, style: const TextStyle(color: Colors.black45, fontSize: 12)),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
   void _togglePause() {
     if (!mounted) return;
     setState(() => _paused = !_paused);
@@ -640,6 +724,18 @@ class _WinnaStoryViewerScreenState extends State<WinnaStoryViewerScreen> {
                 ],
               ),
             ),
+            if (story['isOwner'] == true)
+              Positioned(
+                left: 12,
+                bottom: caption.isEmpty ? 14 : 64,
+                child: TextButton.icon(
+                  onPressed: _showViewers,
+                  style: TextButton.styleFrom(foregroundColor: Colors.white,
+                    backgroundColor: Colors.black45, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7)),
+                  icon: const Icon(Icons.visibility_outlined, size: 18),
+                  label: Text('${story['viewCount'] ?? 0} views'),
+                ),
+              ),
             if (caption.isNotEmpty)
               Positioned(
                 left: 18,
