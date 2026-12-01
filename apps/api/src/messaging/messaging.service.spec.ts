@@ -51,6 +51,18 @@ describe('MessagingService', () => {
     expect(prisma.directMessage.findMany).not.toHaveBeenCalled();
   });
 
+  it('rejects messages from regular group members when admins-only messaging is enabled', async () => {
+    prisma.conversation.findFirst.mockResolvedValue({
+      type: 'GROUP',
+      membersCanSendMessages: false,
+      participants: [{ userId: 'user-a', role: 'MEMBER' }, { userId: 'user-b', role: 'ADMIN' }],
+    });
+
+    await expect(service.sendMessage('user-a', 'group-1', 'Hello'))
+      .rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.directMessage.create).not.toHaveBeenCalled();
+  });
+
   it('rejects sending a message when the recipient has blocked the sender', async () => {
     prisma.conversation.findFirst.mockResolvedValue({
       type: 'DIRECT', participants: [{ userId: 'user-a' }, { userId: 'user-b' }],
