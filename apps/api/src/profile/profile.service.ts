@@ -87,6 +87,36 @@ export class ProfileService {
     return { ...presented, canViewContent };
   }
 
+  async getVisibleStats(username: string, viewerId: string, access: FollowRequestsService) {
+    const profile = await this.prisma.profile.findFirst({
+      where: { usernameNormalized: username.toLowerCase(), user: { status: 'ACTIVE', deletedAt: null } },
+      select: { userId: true },
+    });
+    if (!profile) throw new NotFoundException('Profile not found');
+    if (!(await access.canViewPrivateProfile(viewerId, profile.userId))) {
+      throw new ForbiddenException('Approval is required to view profile statistics');
+    }
+    const userId = profile.userId;
+    const [posts, clips, followers, following, likes] = await Promise.all([
+      this.prisma.contentItem.count({
+        where: { authorId: userId, status: 'PUBLISHED', type: { in: ['POST', 'ARTICLE'] } },
+      }),
+      this.prisma.contentItem.count({
+        where: { authorId: userId, status: 'PUBLISHED', type: 'VIDEO' },
+      }),
+      this.prisma.followRequest.count({
+        where: { recipientId: userId, status: 'ACCEPTED' },
+      }),
+      this.prisma.followRequest.count({
+        where: { senderId: userId, status: 'ACCEPTED' },
+      }),
+      this.prisma.contentReaction.count({
+        where: { content: { authorId: userId }, type: 'LIKE' },
+      }),
+    ]);
+    return { posts, clips, followers, following, likes };
+  }
+
   async updateMyProfile(userId: string, dto: UpdateProfileDto) {
     const existing = await this.prisma.profile.findUnique({
       where: { userId },
