@@ -249,6 +249,7 @@ model User {
   playlists Playlist[]
   savedContent SavedContent[]
   stories Story[]
+  storyViews StoryView[]
 
   @@index([status, createdAt])
   @@map("users")
@@ -640,10 +641,25 @@ model Story {
 
   user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   mediaAsset MediaAsset @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict)
+  views StoryView[]
 
   @@index([userId, expiresAt, publishedAt])
   @@index([expiresAt])
   @@map("stories")
+}
+
+model StoryView {
+  id       String   @id @default(uuid()) @db.Uuid
+  storyId  String   @map("story_id") @db.Uuid
+  viewerId String   @map("viewer_id") @db.Uuid
+  viewedAt DateTime @default(now()) @map("viewed_at") @db.Timestamptz(6)
+
+  story  Story @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  viewer User  @relation(fields: [viewerId], references: [id], onDelete: Cascade)
+
+  @@unique([storyId, viewerId])
+  @@index([viewerId, viewedAt])
+  @@map("story_views")
 }
 
 model SecurityAuditEvent {
