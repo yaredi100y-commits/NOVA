@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:file_picker/file_picker.dart';
 import 'features/push/data/winna_push_service.dart';
 import 'package:flutter/material.dart';
 import 'package:nova_mobile/features/messages/presentation/winna_inbox_screen.dart';
@@ -1270,6 +1272,7 @@ class _ProfileTabState extends State<_ProfileTab> {
   Map<String, dynamic>? _profile;
   bool _loading = true;
   bool _signedIn = false;
+  bool _imageUploading = false;
   String? _error;
 
   static const names = <String, String>{
@@ -1304,6 +1307,28 @@ class _ProfileTabState extends State<_ProfileTab> {
     } catch (error) {
       if (!mounted) return;
       setState(() { _signedIn = true; _error = error.toString(); _loading = false; });
+    }
+  }
+
+
+  Future<void> _pickProfileImage(String purpose) async {
+    if (_imageUploading) return;
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.image,
+        allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp'],
+        withData: false,
+      );
+      if (result == null || result.files.isEmpty) return;
+      final path = result.files.single.path;
+      if (path == null || path.isEmpty) throw const WinnaProfileException('Could not access the selected image.');
+      setState(() => _imageUploading = true);
+      final updated = await _profileService.uploadProfileImage(File(path), purpose: purpose);
+      if (mounted) setState(() => _profile = updated);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    } finally {
+      if (mounted) setState(() => _imageUploading = false);
     }
   }
 
@@ -1422,14 +1447,29 @@ class _ProfileTabState extends State<_ProfileTab> {
               image: coverUrl.isNotEmpty ? DecorationImage(image: NetworkImage(coverUrl), fit: BoxFit.cover) : null),
             child: coverUrl.isEmpty ? const Center(child: Icon(Icons.landscape_outlined, color: _blue, size: 42)) : null,
           ),
-          Positioned(left: 14, bottom: 12, child: CircleAvatar(
-            radius: 43, backgroundColor: Colors.white,
-            child: CircleAvatar(
-              radius: 39, backgroundColor: const Color(0xFFE1F5FE),
-              backgroundImage: avatarUrl.isNotEmpty ? NetworkImage(avatarUrl) : null,
-              child: avatarUrl.isEmpty ? const Icon(Icons.person, color: _blue, size: 42) : null,
-            ),
+          Positioned(right: 10, top: 10, child: IconButton.filledTonal(
+            tooltip: 'Change cover photo',
+            onPressed: _imageUploading ? null : () => _pickProfileImage('COVER'),
+            icon: _imageUploading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.camera_alt_outlined),
           )),
+          Positioned(left: 14, bottom: 12, child: Stack(clipBehavior: Clip.none, children: [
+            CircleAvatar(
+              radius: 43, backgroundColor: Colors.white,
+              child: CircleAvatar(
+                radius: 39, backgroundColor: const Color(0xFFE1F5FE),
+                backgroundImage: avatarUrl.isNotEmpty ? NetworkImage(avatarUrl) : null,
+                child: avatarUrl.isEmpty ? const Icon(Icons.person, color: _blue, size: 42) : null,
+              ),
+            ),
+            Positioned(right: -2, bottom: -2, child: Material(
+              color: _blue, shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: _imageUploading ? null : () => _pickProfileImage('AVATAR'),
+                child: const Padding(padding: EdgeInsets.all(7), child: Icon(Icons.camera_alt, color: Colors.white, size: 15)),
+              ),
+            )),
+          ])),
         ]),
       ),
       const SizedBox(height: 14),
