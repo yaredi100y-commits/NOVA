@@ -20,6 +20,8 @@ export class StoriesService {
     const result = new Date(publishedAt);
     if (expiry === StoryExpiry.ONE_DAY) {
       result.setTime(result.getTime() + 24 * 60 * 60 * 1000);
+    } else if (expiry === StoryExpiry.THREE_DAYS) {
+      result.setTime(result.getTime() + 3 * 24 * 60 * 60 * 1000);
     } else if (expiry === StoryExpiry.ONE_WEEK) {
       result.setTime(result.getTime() + 7 * 24 * 60 * 60 * 1000);
     } else {
