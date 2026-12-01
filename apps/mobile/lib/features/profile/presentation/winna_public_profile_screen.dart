@@ -143,7 +143,7 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
       if (!isSelf) SizedBox(
         height: 46,
         child: FilledButton(
-          onPressed: _actionBusy || _followStatus == 'UNAVAILABLE' ? null : _followAction,
+          onPressed: _actionBusy || _followStatus == 'UNAVAILABLE' || _followStatus == 'PENDING' ? null : _followAction,
           style: FilledButton.styleFrom(
             backgroundColor: _followStatus == 'ACCEPTED' ? const Color(0xFFEAF7FC) : _publicBlue,
             foregroundColor: _followStatus == 'ACCEPTED' ? _publicBlue : Colors.white,
