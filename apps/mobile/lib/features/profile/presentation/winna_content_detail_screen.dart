@@ -83,9 +83,11 @@ class _WinnaContentDetailScreenState extends State<WinnaContentDetailScreen> {
     final liked = _engagement['myReaction']?.toString() == 'LIKE';
     setState(() => _reactionBusy = true);
     try {
-      final updated = liked
-          ? await widget.profileService.unlikeContent(widget.contentId)
-          : await widget.profileService.likeContent(widget.contentId);
+      if (liked) {
+        await widget.profileService.unlikeContent(widget.contentId);
+      } else {
+        await widget.profileService.likeContent(widget.contentId);
+      }
       final refreshed = await widget.profileService.fetchContentEngagement(widget.contentId);
       if (!mounted) return;
       setState(() => _engagement = refreshed);
