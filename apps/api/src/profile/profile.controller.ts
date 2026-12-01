@@ -36,6 +36,11 @@ export class ProfileController {
     return this.profiles.getMyStats(request.user.sub);
   }
 
+  @Get(':username/stats')
+  getPublicStats(@Req() request: AuthenticatedRequest, @Param('username') username: string) {
+    return this.profiles.getVisibleStats(username, request.user.sub, this.followRequests);
+  }
+
   @Get(':username')
   getPublicProfile(@Req() request: AuthenticatedRequest, @Param('username') username: string) {
     return this.profiles.getVisibleProfile(username, request.user.sub, this.followRequests);
