@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../messages/data/winna_messages_service.dart';
 import '../data/winna_notifications_service.dart';
 import '../../messages/presentation/winna_inbox_screen.dart';
 
@@ -14,12 +16,34 @@ class WinnaNotificationsScreen extends StatefulWidget {
 }
 class _WinnaNotificationsScreenState extends State<WinnaNotificationsScreen> {
   final _service = WinnaNotificationsService();
+  final _eventsService = WinnaMessagesService();
+  StreamSubscription<Map<String, dynamic>>? _eventSubscription;
+  Timer? _fallbackRefresh;
   late Future<List<WinnaNotification>> _future;
   String _filter = 'All';
   @override
-  void initState() { super.initState(); _future = _service.fetchNotifications(); }
+  void initState() {
+    super.initState();
+    _future = _service.fetchNotifications();
+    _eventSubscription = _eventsService.messageEvents().listen((event) {
+      final type = event['event']?.toString();
+      if (type == 'notification' || type == 'notification_read' ||
+          type == 'notifications_read_all' || type == 'message') {
+        _reload();
+      }
+    }, onError: (_) {
+      // Periodic refresh is retained as a fallback.
+    });
+    _fallbackRefresh = Timer.periodic(const Duration(seconds: 45), (_) => _reload());
+  }
   @override
-  void dispose() { _service.close(); super.dispose(); }
+  void dispose() {
+    _fallbackRefresh?.cancel();
+    _eventSubscription?.cancel();
+    _eventsService.close();
+    _service.close();
+    super.dispose();
+  }
   Future<void> _reload() async { final f = _service.fetchNotifications(); setState(() => _future = f); await f; }
   String _category(WinnaNotification n) {
     if (n.resourceType == 'MESSAGE') return 'Messages';
