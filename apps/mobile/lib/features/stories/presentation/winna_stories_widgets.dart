@@ -142,8 +142,6 @@ class _WinnaStoriesStripState extends State<WinnaStoriesStrip> {
                     : <String, dynamic>{};
                 final name = (profile['displayName'] ?? profile['username'] ?? 'WINNA user').toString();
                 final avatar = profile['avatarUrl']?.toString();
-                final flattenedStories = _storiesByAuthor.expand((group) => group).toList(growable: false);
-                final initialIndex = flattenedStories.indexOf(firstStory);
                 return SizedBox(
                   width: 78,
                   child: InkWell(
