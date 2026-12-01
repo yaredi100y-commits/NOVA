@@ -319,7 +319,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
             ]),
           ),
           const SizedBox(width: 8),
-
+        ],
       ),
       body: IndexedStack(index: _selectedIndex, children: pages),
       bottomNavigationBar: NavigationBar(
