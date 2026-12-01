@@ -20,6 +20,7 @@ import 'package:nova_mobile/features/notifications/data/winna_notifications_serv
 import 'package:nova_mobile/features/profile/data/winna_profile_service.dart';
 import 'package:nova_mobile/features/profile/presentation/winna_edit_profile_screen.dart';
 import 'package:nova_mobile/features/profile/presentation/winna_playlist_detail_screen.dart';
+import 'package:nova_mobile/features/profile/presentation/winna_follow_list_screen.dart';
 import 'package:nova_mobile/l10n/app_localizations.dart';
 
 const _panel = Color(0xFFF3F6FA);
@@ -1594,28 +1595,49 @@ class _ProfileTabState extends State<_ProfileTab> {
   }
 
 
+  Future<void> _openFollowList(String relation) async {
+    final userId = _profile?['userId']?.toString();
+    if (userId == null || userId.isEmpty) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => WinnaFollowListScreen(
+        profileService: _profileService,
+        userId: userId,
+        relation: relation,
+      ),
+    ));
+  }
+
   Widget _profileStats() {
     final values = [
-      ('Posts', _stats['posts']),
-      ('Clips', _stats['clips']),
-      ('Followers', _stats['followers']),
-      ('Following', _stats['following']),
-      ('Likes', _stats['likes']),
+      ('Posts', _stats['posts'], null),
+      ('Clips', _stats['clips'], null),
+      ('Followers', _stats['followers'], 'followers'),
+      ('Following', _stats['following'], 'following'),
+      ('Likes', _stats['likes'], null),
     ];
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: values.map((entry) => Expanded(
-        child: Column(children: [
-          Text(entry.$2?.toString() ?? '—',
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 3),
-          Text(entry.$1, maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 11, color: Colors.black54)),
-        ]),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: entry.$3 == null ? null : () => _openFollowList(entry.$3!),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 1),
+            child: Column(children: [
+              Text(entry.$2?.toString() ?? '—',
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 3),
+              Text(entry.$1, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: entry.$3 == null ? Colors.black54 : _blue,
+                  fontWeight: entry.$3 == null ? FontWeight.normal : FontWeight.w600,
+                )),
+            ]),
+          ),
+        ),
       )).toList(),
     );
   }
-
 
   Widget _playlistContent() {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
