@@ -213,13 +213,15 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
   List<WinnaChatMessage> _messages = const [];
   bool _loading = true;
   bool _sending = false;
-  late bool _membersCanSendMessages = widget.membersCanSendMessages;
-  late bool _membersCanAddMembers = widget.membersCanAddMembers;
+  late bool _membersCanSendMessages;
+  late bool _membersCanAddMembers;
   String? _error;
 
   @override
   void initState() {
     super.initState();
+    _membersCanSendMessages = widget.membersCanSendMessages;
+    _membersCanAddMembers = widget.membersCanAddMembers;
     _load();
     _refreshTimer = Timer.periodic(const Duration(seconds: 8), (_) => _load(silent: true));
     _presenceTimer = Timer.periodic(const Duration(seconds: 3), (_) => _loadPresence());
