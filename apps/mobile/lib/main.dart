@@ -1273,7 +1273,12 @@ class _ProfileTabState extends State<_ProfileTab> {
   bool _loading = true;
   bool _signedIn = false;
   bool _imageUploading = false;
+  bool _contentLoading = false;
   String? _error;
+  String? _contentError;
+  Map<String, dynamic> _stats = {};
+  List<Map<String, dynamic>> _myContent = [];
+  int _profileContentTab = 0;
 
   static const names = <String, String>{
     'en': 'English', 'sw': 'Kiswahili', 'fr': 'Français', 'ar': 'العربية', 'es': 'Español',
@@ -1304,12 +1309,33 @@ class _ProfileTabState extends State<_ProfileTab> {
       final value = await _profileService.fetchMyProfile();
       if (!mounted) return;
       setState(() { _signedIn = true; _profile = value; _loading = false; });
+      await _loadProfileContent();
     } catch (error) {
       if (!mounted) return;
       setState(() { _signedIn = true; _error = error.toString(); _loading = false; });
     }
   }
 
+
+  Future<void> _loadProfileContent() async {
+    if (!mounted) return;
+    setState(() { _contentLoading = true; _contentError = null; });
+    try {
+      final values = await Future.wait([
+        _profileService.fetchMyStats(),
+        _profileService.fetchMyContent(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _stats = values[0] as Map<String, dynamic>;
+        _myContent = values[1] as List<Map<String, dynamic>>;
+        _contentLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() { _contentError = error.toString(); _contentLoading = false; });
+    }
+  }
 
   Future<void> _pickProfileImage(String purpose) async {
     if (_imageUploading) return;
@@ -1363,7 +1389,7 @@ class _ProfileTabState extends State<_ProfileTab> {
     if (confirmed != true) return;
     await widget.authService.logout();
     if (!mounted) return;
-    setState(() { _signedIn = false; _profile = null; });
+    setState(() { _signedIn = false; _profile = null; _myContent = []; _stats = {}; });
     widget.onSessionChanged();
   }
 
@@ -1498,14 +1524,166 @@ class _ProfileTabState extends State<_ProfileTab> {
         const SizedBox(width: 10),
         OutlinedButton(onPressed: _logout, child: const Text('Sign out')),
       ]),
-      const SizedBox(height: 14),
-      Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(14)),
-        child: const Text('Your posts, clips and playlists will appear here as you publish content.',
-          style: TextStyle(color: Colors.black54)),
-      ),
+      const SizedBox(height: 18),
+      _profileStats(),
+      const SizedBox(height: 18),
+      _profileContent(),
+
     ]);
+  }
+
+
+  Widget _profileStats() {
+    final values = [
+      ('Posts', _stats['posts']),
+      ('Clips', _stats['clips']),
+      ('Followers', _stats['followers']),
+      ('Following', _stats['following']),
+      ('Likes', _stats['likes']),
+    ];
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: values.map((entry) => Expanded(
+        child: Column(children: [
+          Text(entry.$2?.toString() ?? '—',
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 3),
+          Text(entry.$1, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 11, color: Colors.black54)),
+        ]),
+      )).toList(),
+    );
+  }
+
+  Widget _profileContent() {
+    final tabs = const ['Posts', 'Clips', 'Playlists'];
+    final visible = _myContent.where((item) {
+      final type = item['type']?.toString().toUpperCase();
+      if (_profileContentTab == 0) return type == 'POST' || type == 'ARTICLE';
+      if (_profileContentTab == 1) return type == 'VIDEO';
+      return false;
+    }).toList();
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: List.generate(tabs.length, (index) => Expanded(
+        child: InkWell(
+          onTap: () => setState(() => _profileContentTab = index),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(
+                color: _profileContentTab == index ? _blue : Colors.black12,
+                width: _profileContentTab == index ? 2.5 : 1,
+              )),
+            ),
+            child: Text(tabs[index], textAlign: TextAlign.center,
+              style: TextStyle(fontWeight: _profileContentTab == index ? FontWeight.bold : FontWeight.normal,
+                color: _profileContentTab == index ? _blue : Colors.black54)),
+          ),
+        ),
+      ))),
+      const SizedBox(height: 12),
+      if (_contentLoading)
+        const Padding(padding: EdgeInsets.all(28), child: Center(child: CircularProgressIndicator()))
+      else if (_contentError != null)
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(12)),
+          child: Column(children: [
+            Text(_contentError!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54)),
+            TextButton(onPressed: _loadProfileContent, child: const Text('Retry')),
+          ]),
+        )
+      else if (_profileContentTab == 2)
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(12)),
+          child: const Column(children: [
+            Icon(Icons.queue_music_outlined, size: 34, color: _blue),
+            SizedBox(height: 8),
+            Text('Playlists are not available yet', style: TextStyle(fontWeight: FontWeight.bold)),
+            SizedBox(height: 4),
+            Text('Playlist creation and storage have not been added to the WINNA server yet.',
+              textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
+          ]),
+        )
+      else if (visible.isEmpty)
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(12)),
+          child: Column(children: [
+            Icon(_profileContentTab == 0 ? Icons.grid_on_outlined : Icons.play_circle_outline,
+              size: 34, color: _blue),
+            const SizedBox(height: 8),
+            Text(_profileContentTab == 0 ? 'No posts yet' : 'No clips yet',
+              style: const TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+            const Text('Content you publish will appear here.',
+              style: TextStyle(color: Colors.black54)),
+          ]),
+        )
+      else if (_profileContentTab == 0)
+        ...visible.map(_profilePostCard)
+      else
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: visible.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2, crossAxisSpacing: 8, mainAxisSpacing: 8,
+            childAspectRatio: 0.82,
+          ),
+          itemBuilder: (context, index) => _profileClipCard(visible[index]),
+        ),
+    ]);
+  }
+
+  Widget _profilePostCard(Map<String, dynamic> item) {
+    final title = item['title']?.toString();
+    final body = item['body']?.toString() ?? '';
+    final status = item['status']?.toString() ?? '';
+    return Card(
+      color: _panel, elevation: 0, margin: const EdgeInsets.only(bottom: 9),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (title != null && title.isNotEmpty)
+            Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+          if (body.isNotEmpty) Text(body, maxLines: 5, overflow: TextOverflow.ellipsis),
+          const SizedBox(height: 8),
+          Row(children: [
+            Text(item['type']?.toString() ?? 'POST',
+              style: const TextStyle(color: _blue, fontSize: 11, fontWeight: FontWeight.bold)),
+            const Spacer(),
+            if (status.isNotEmpty) Text(status,
+              style: const TextStyle(color: Colors.black45, fontSize: 11)),
+          ]),
+        ]),
+      ),
+    );
+  }
+
+  Widget _profileClipCard(Map<String, dynamic> item) {
+    final media = item['media'] is Map
+        ? Map<String, dynamic>.from(item['media'] as Map)
+        : <String, dynamic>{};
+    final thumbnail = (media['thumbnailUrl'] ?? media['mediaUrl'])?.toString();
+    final title = item['title']?.toString() ?? 'Clip';
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Stack(fit: StackFit.expand, children: [
+        Container(color: const Color(0xFFE7F6FD)),
+        if (thumbnail != null && thumbnail.isNotEmpty)
+          Image.network(thumbnail, fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.videocam_outlined, color: _blue))),
+        const Align(alignment: Alignment.center,
+          child: Icon(Icons.play_circle_fill, color: Colors.white, size: 38)),
+        Positioned(left: 8, right: 8, bottom: 8,
+          child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold,
+              shadows: [Shadow(color: Colors.black87, blurRadius: 5)]))),
+      ]),
+    );
   }
 
   Widget _profileError() => Container(
