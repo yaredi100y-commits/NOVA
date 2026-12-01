@@ -229,6 +229,20 @@ class WinnaMessagesService {
     return raw.whereType<Map>().map((e) => WinnaChatMessage.fromJson(Map<String, dynamic>.from(e))).toList();
   }
 
+
+  Future<void> heartbeat() async {
+    await _request('POST', '/presence/heartbeat');
+  }
+
+  Future<void> setTyping(String conversationId, bool isTyping) async {
+    await _request('POST', '/conversations/' + conversationId + '/typing', body: {'isTyping': isTyping});
+  }
+
+  Future<Map<String, dynamic>> fetchPresence(String conversationId) async {
+    final raw = await _request('GET', '/conversations/' + conversationId + '/presence');
+    return raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+  }
+
   Future<void> sendMessage(String conversationId, String body, {List<String> attachmentAssetIds = const []}) async {
     final payload = <String, dynamic>{'attachmentAssetIds': attachmentAssetIds};
     if (body.trim().isNotEmpty) payload['body'] = body.trim();
