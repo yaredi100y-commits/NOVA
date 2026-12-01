@@ -130,7 +130,7 @@ export class StoriesService {
       where: { storyId: { in: stories.map((story) => story.id) } },
       _count: { _all: true },
     });
-    const countByStory = new Map(counts.map((item) => [item.storyId, item._count._all]));
+    const countByStory = new Map(counts.map((item) => [item.storyId, item._count._all] as const));
     return Promise.all(stories.map((story) =>
       this.present(story, false, true, countByStory.get(story.id) ?? 0),
     ));
@@ -171,7 +171,7 @@ export class StoriesService {
       where: { storyId: { in: stories.map((story) => story.id) } },
       _count: { _all: true },
     })]);
-    const countByStory = new Map(counts.map((item) => [item.storyId, item._count._all]));
+    const countByStory = new Map(counts.map((item) => [item.storyId, item._count._all] as const));
     const viewedIds = new Set(viewed.map((item) => item.storyId));
     return Promise.all(stories.map((story) => this.present(story, viewedIds.has(story.id), story.userId === viewerId, countByStory.get(story.id) ?? 0)));
   }
