@@ -150,8 +150,9 @@ class _WinnaStoriesStripState extends State<WinnaStoriesStrip> {
                     borderRadius: BorderRadius.circular(14),
                     onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                       builder: (_) => WinnaStoryViewerScreen(
-                        stories: flattenedStories,
-                        initialIndex: initialIndex,
+                        storyGroups: _storiesByAuthor,
+                        initialGroupIndex: _storiesByAuthor.indexOf(authorStories),
+                        initialStoryIndex: 0,
                       ),
                     )),
                     child: Column(children: [
@@ -361,12 +362,14 @@ class _WinnaStoryComposerScreenState extends State<WinnaStoryComposerScreen> {
 class WinnaStoryViewerScreen extends StatefulWidget {
   const WinnaStoryViewerScreen({
     super.key,
-    required this.stories,
-    this.initialIndex = 0,
+    required this.storyGroups,
+    this.initialGroupIndex = 0,
+    this.initialStoryIndex = 0,
   });
 
-  final List<Map<String, dynamic>> stories;
-  final int initialIndex;
+  final List<List<Map<String, dynamic>>> storyGroups;
+  final int initialGroupIndex;
+  final int initialStoryIndex;
 
   @override
   State<WinnaStoryViewerScreen> createState() => _WinnaStoryViewerScreenState();
@@ -378,23 +381,26 @@ class _WinnaStoryViewerScreenState extends State<WinnaStoryViewerScreen> {
 
   VideoPlayerController? _video;
   Timer? _timer;
-  int _index = 0;
+  int _groupIndex = 0;
+  int _storyIndex = 0;
   double _progress = 0;
   bool _videoFailed = false;
   bool _paused = false;
 
-  Map<String, dynamic> get _story => widget.stories[_index];
+  List<Map<String, dynamic>> get _currentGroup => widget.storyGroups[_groupIndex];
+  Map<String, dynamic> get _story => _currentGroup[_storyIndex];
 
   @override
   void initState() {
     super.initState();
-    if (widget.stories.isEmpty) {
+    if (widget.storyGroups.isEmpty || widget.storyGroups.every((group) => group.isEmpty)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) Navigator.of(context).maybePop();
       });
       return;
     }
-    _index = widget.initialIndex.clamp(0, widget.stories.length - 1).toInt();
+    _groupIndex = widget.initialGroupIndex.clamp(0, widget.storyGroups.length - 1).toInt();
+    _storyIndex = widget.initialStoryIndex.clamp(0, _currentGroup.length - 1).toInt();
     _loadCurrentStory();
   }
 
@@ -453,23 +459,38 @@ class _WinnaStoryViewerScreenState extends State<WinnaStoryViewerScreen> {
 
   void _advance() {
     if (!mounted) return;
-    if (_index >= widget.stories.length - 1) {
-      Navigator.of(context).pop();
+    if (_storyIndex < _currentGroup.length - 1) {
+      setState(() => _storyIndex++);
+      _loadCurrentStory();
       return;
     }
-    setState(() => _index++);
-    _loadCurrentStory();
+    if (_groupIndex < widget.storyGroups.length - 1) {
+      setState(() {
+        _groupIndex++;
+        _storyIndex = 0;
+      });
+      _loadCurrentStory();
+      return;
+    }
+    Navigator.of(context).pop();
   }
 
   void _previous() {
     if (!mounted) return;
     if (_progress > 0.15) {
-      setState(() => _progress = 0);
       _loadCurrentStory();
       return;
     }
-    if (_index > 0) {
-      setState(() => _index--);
+    if (_storyIndex > 0) {
+      setState(() => _storyIndex--);
+      _loadCurrentStory();
+      return;
+    }
+    if (_groupIndex > 0) {
+      setState(() {
+        _groupIndex--;
+        _storyIndex = _currentGroup.length - 1;
+      });
       _loadCurrentStory();
     }
   }
@@ -535,8 +556,8 @@ class _WinnaStoryViewerScreenState extends State<WinnaStoryViewerScreen> {
               left: 12,
               right: 12,
               child: Row(
-                children: List.generate(widget.stories.length, (i) {
-                  final value = i < _index ? 1.0 : i == _index ? _progress : 0.0;
+                children: List.generate(_currentGroup.length, (i) {
+                  final value = i < _storyIndex ? 1.0 : i == _storyIndex ? _progress : 0.0;
                   return Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 2),
