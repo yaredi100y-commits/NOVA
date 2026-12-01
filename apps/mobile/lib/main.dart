@@ -4,6 +4,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:file_picker/file_picker.dart';
 import 'features/push/data/winna_push_service.dart';
 import 'package:flutter/material.dart';
+import 'package:nova_mobile/features/feed/presentation/winna_home_feed_actions.dart';
 import 'package:nova_mobile/features/messages/presentation/winna_inbox_screen.dart';
 import 'package:nova_mobile/features/messages/data/winna_messages_service.dart';
 import 'package:flutter/services.dart';
@@ -389,6 +390,18 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     }
   }
 
+  Future<bool> _ensureSignedIn() async {
+    try {
+      if (await _authService.hasSession()) return true;
+    } catch (_) {}
+    await _openAccount();
+    try {
+      return await _authService.hasSession();
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _openAccount() async {
     final result = await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(
       builder: (_) => const WinnaAuthScreen(),
@@ -448,7 +461,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final pages = <Widget>[
-      _HomeTab(onOpenInbox: _openInbox, onAddStory: _handleAddStory, isVisible: _selectedIndex == 0),
+      _HomeTab(onOpenInbox: _openInbox, onAddStory: _handleAddStory, onRequireAuth: _ensureSignedIn, isVisible: _selectedIndex == 0),
       const _DiscoverTab(),
       const _WatchTab(),
       _ListenTab(isVisible: _selectedIndex == 3),
@@ -518,9 +531,10 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
 }
 
 class _HomeTab extends StatefulWidget {
-  const _HomeTab({required this.onOpenInbox, required this.onAddStory, required this.isVisible});
+  const _HomeTab({required this.onOpenInbox, required this.onAddStory, required this.onRequireAuth, required this.isVisible});
   final VoidCallback onOpenInbox;
   final Future<void> Function() onAddStory;
+  final Future<bool> Function() onRequireAuth;
   final bool isVisible;
 
   @override
@@ -661,7 +675,7 @@ class _HomeTabState extends State<_HomeTab> {
       ));
     }
     return Column(children: [
-      ..._feedItems.map((item) => _PublicPostCard(item: item, scrollController: _scrollController, isVisible: widget.isVisible)),
+      ..._feedItems.map((item) => _PublicPostCard(item: item, scrollController: _scrollController, isVisible: widget.isVisible, onRequireAuth: widget.onRequireAuth)),
       if (_isLoadingMore)
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 18),
@@ -747,8 +761,9 @@ class _HomeTabState extends State<_HomeTab> {
 }
 
 class _PublicPostCard extends StatelessWidget {
-  const _PublicPostCard({required this.item, this.scrollController, this.isVisible = true});
+  const _PublicPostCard({required this.item, this.onRequireAuth, this.scrollController, this.isVisible = true});
   final PublicContentItem item;
+  final Future<bool> Function() onRequireAuth;
   final ScrollController? scrollController;
   final bool isVisible;
 
@@ -867,7 +882,9 @@ class _PublicPostCard extends StatelessWidget {
               const SizedBox(height: 12),
               _mediaPreview(context),
             ],
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
+            WinnaHomeFeedActions(item: item, ensureSignedIn: onRequireAuth),
+            const SizedBox(height: 8),
             const Row(children: [
               Spacer(),
               Text('Open post', style: TextStyle(
