@@ -200,7 +200,7 @@ class WinnaChatScreen extends StatefulWidget {
 }
 
 class _WinnaChatScreenState extends State<WinnaChatScreen> {
-  bool get _canSendMessages => !widget.isGroup || _membersCanSendMessages || widget.canManageGroup;
+  bool get _canSendMessages => !widget.isGroup || _membersCanSendMessages || _canManageGroup;
   final _service = WinnaMessagesService();
   final _controller = TextEditingController();
   final _scrollController = ScrollController();
@@ -217,6 +217,7 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
   bool _sending = false;
   late bool _membersCanSendMessages;
   late bool _membersCanAddMembers;
+  late bool _canManageGroup;
   late List<Map<String, dynamic>> _groupMembers;
   late int _groupMemberCount;
   late String _groupTitle;
@@ -227,6 +228,7 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
     super.initState();
     _membersCanSendMessages = widget.membersCanSendMessages;
     _membersCanAddMembers = widget.membersCanAddMembers;
+    _canManageGroup = widget.canManageGroup;
     _groupMembers = List<Map<String, dynamic>>.from(widget.groupMembers);
     _groupMemberCount = widget.memberCount > 0 ? widget.memberCount : widget.groupMembers.length;
     _groupTitle = widget.title;
@@ -310,13 +312,20 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
   Future<void> _refreshGroupDetails() async {
     try {
       final conversations = await _service.fetchConversations();
-      final group = conversations.where((item) => item.id == widget.conversationId).firstOrNull;
+      WinnaConversation? group;
+      for (final item in conversations) {
+        if (item.id == widget.conversationId) {
+          group = item;
+          break;
+        }
+      }
       if (group == null || !mounted) return;
       setState(() {
         _groupMembers = List<Map<String, dynamic>>.from(group.members);
         _groupMemberCount = group.memberCount;
         _membersCanSendMessages = group.membersCanSendMessages;
         _membersCanAddMembers = group.membersCanAddMembers;
+        _canManageGroup = group.canManageGroup;
         _groupTitle = group.title;
       });
     } catch (_) {}
@@ -388,6 +397,8 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
 
   Future<void> _manageGroup(String action) async {
     if (!widget.isGroup) return;
+    if (action != 'add' && !_canManageGroup) return;
+    if (action == 'add' && !_canManageGroup && !_membersCanAddMembers) return;
     final controller = TextEditingController();
     final isRename = action == 'rename';
     final isAdd = action == 'add';
@@ -435,13 +446,14 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$title successful.')));
       await _load();
       await _loadPresence();
+      await _refreshGroupDetails();
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
     }
   }
 
   Future<void> _editGroupPermissions() async {
-    if (!widget.isGroup || !widget.canManageGroup) return;
+    if (!widget.isGroup || !_canManageGroup) return;
     var allowMessages = _membersCanSendMessages;
     var allowAdding = _membersCanAddMembers;
     final saved = await showDialog<bool>(
@@ -623,7 +635,7 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
               }
             },
             itemBuilder: (_) => [
-              if (widget.canManageGroup) ...const [
+              if (_canManageGroup) ...const [
                 PopupMenuItem(value: 'rename', child: Text('Rename group')),
                 PopupMenuItem(value: 'add', child: Text('Add members')),
                 PopupMenuItem(value: 'remove', child: Text('Remove member')),
