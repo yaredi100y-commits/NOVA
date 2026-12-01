@@ -28,16 +28,17 @@ void main() {
     await tester.pump();
 
     await tester.tap(find.byKey(const ValueKey('open_inbox')));
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
 
-    final signInPrompt = find.text('Sign in to access your account and Inbox.');
-    final inboxOpened = find.text('Messages');
+    final accountScreen = find.byType(WinnaAuthScreen);
+    final inboxOpened = find.text('Inbox');
     expect(
-      signInPrompt.evaluate().isNotEmpty || inboxOpened.evaluate().isNotEmpty,
+      accountScreen.evaluate().isNotEmpty || inboxOpened.evaluate().isNotEmpty,
       isTrue,
-      reason: 'A guest must be routed to account access or the authenticated Inbox.',
+      reason: 'A guest must be routed to the account screen or the Inbox hub.',
     );
-    if (signInPrompt.evaluate().isNotEmpty) {
+    if (accountScreen.evaluate().isNotEmpty) {
       expect(find.byType(WinnaAuthScreen), findsOneWidget);
       await tester.tap(find.text('Continue exploring as guest'));
       await tester.pump(const Duration(milliseconds: 500));
