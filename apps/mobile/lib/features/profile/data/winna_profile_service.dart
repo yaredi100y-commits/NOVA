@@ -234,6 +234,60 @@ class WinnaProfileService {
     return Map<String, dynamic>.from(decoded);
   }
 
+  Future<Map<String, dynamic>> fetchContentEngagement(String contentId) async {
+    return _engagementRequest('GET', '/content/$contentId/engagement');
+  }
+
+  Future<List<Map<String, dynamic>>> fetchContentComments(String contentId) async {
+    final result = await _engagementRequest('GET', '/content/$contentId/comments?limit=50');
+    final items = result['items'];
+    if (items is! List) return [];
+    return items.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
+  }
+
+  Future<Map<String, dynamic>> likeContent(String contentId) =>
+      _engagementRequest('PUT', '/content/$contentId/reaction', body: {'type': 'LIKE'});
+
+  Future<Map<String, dynamic>> unlikeContent(String contentId) =>
+      _engagementRequest('DELETE', '/content/$contentId/reaction');
+
+  Future<Map<String, dynamic>> createContentComment(String contentId, String body) =>
+      _engagementRequest('POST', '/content/$contentId/comments', body: {'body': body});
+
+  Future<Map<String, dynamic>> _engagementRequest(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+  }) async {
+    final token = await _token();
+    if (_base.isEmpty) {
+      throw const WinnaProfileException('WINNA server is not connected yet.');
+    }
+    final uri = Uri.parse('$_base/api/v1/$path');
+    final headers = {
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $token',
+    };
+    late http.Response response;
+    if (method == 'GET') {
+      response = await _client.get(uri, headers: headers).timeout(const Duration(seconds: 20));
+    } else if (method == 'PUT') {
+      response = await _client.put(uri, headers: headers, body: jsonEncode(body ?? {})).timeout(const Duration(seconds: 20));
+    } else if (method == 'POST') {
+      response = await _client.post(uri, headers: headers, body: jsonEncode(body ?? {})).timeout(const Duration(seconds: 20));
+    } else {
+      response = await _client.delete(uri, headers: headers).timeout(const Duration(seconds: 20));
+    }
+    final decoded = response.body.isEmpty ? <String, dynamic>{} : jsonDecode(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300 || decoded is! Map) {
+      final message = decoded is Map ? decoded['message'] : null;
+      throw WinnaProfileException(message is List ? message.join(', ') :
+        message?.toString() ?? 'Engagement request failed (HTTP ${response.statusCode}).');
+    }
+    return Map<String, dynamic>.from(decoded);
+  }
+
   Future<Map<String, dynamic>> fetchFollowStatus(String userId) async {
     final token = await _token();
     final response = await _client.get(
