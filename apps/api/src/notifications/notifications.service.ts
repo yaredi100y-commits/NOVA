@@ -40,7 +40,20 @@ export class NotificationsService {
         select: { id: true, type: true, title: true, body: true, resourceType: true, resourceId: true, createdAt: true },
       });
       this.publish(input.recipientId, { type: 'notification', data: notification });
-      void this.fcm.sendToUser(input.recipientId, notification).catch(() => undefined);
+      const preferences = await this.prisma.notificationPreference.findUnique({
+        where: { userId: input.recipientId },
+        select: { pushSocial: true, pushMessages: true, pushSystem: true },
+      });
+      const isCriticalSecurity = input.resourceType === 'SECURITY';
+      const pushEnabled = isCriticalSecurity ||
+        (input.resourceType === 'MESSAGE'
+          ? (preferences?.pushMessages ?? true)
+          : input.type === 'SYSTEM'
+            ? (preferences?.pushSystem ?? true)
+            : (preferences?.pushSocial ?? true));
+      if (pushEnabled) {
+        void this.fcm.sendToUser(input.recipientId, notification).catch(() => undefined);
+      }
       return notification;
     } catch {
       this.logger.error('Failed to persist a notification');
@@ -98,6 +111,27 @@ export class NotificationsService {
 
   private publish(userId: string, event: MessageEvent) {
     for (const stream of this.streams.get(userId) ?? []) stream.next(event);
+  }
+
+  async getPreferences(userId: string) {
+    const preferences = await this.prisma.notificationPreference.findUnique({
+      where: { userId },
+      select: { pushSocial: true, pushMessages: true, pushSystem: true },
+    });
+    return preferences ?? { pushSocial: true, pushMessages: true, pushSystem: true };
+  }
+
+  async updatePreferences(userId: string, input: {
+    pushSocial?: boolean;
+    pushMessages?: boolean;
+    pushSystem?: boolean;
+  }) {
+    return this.prisma.notificationPreference.upsert({
+      where: { userId },
+      create: { userId, ...input },
+      update: input,
+      select: { pushSocial: true, pushMessages: true, pushSystem: true },
+    });
   }
 
   async list(userId: string) {
