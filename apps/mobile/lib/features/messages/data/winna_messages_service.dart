@@ -65,10 +65,10 @@ class WinnaMessageAttachment {
 class WinnaChatMessage {
   const WinnaChatMessage({
     required this.id, required this.body, required this.createdAt,
-    required this.senderId, required this.attachments, required this.isMine,
+    required this.senderId, required this.senderName, required this.attachments, required this.isMine,
     required this.receiptTotal, required this.deliveredCount, required this.readCount,
   });
-  final String id, body, senderId;
+  final String id, body, senderId, senderName;
   final DateTime? createdAt;
   final List<WinnaMessageAttachment> attachments;
   final bool isMine;
@@ -81,11 +81,17 @@ class WinnaChatMessage {
     return 'Sent';
   }
 
-  factory WinnaChatMessage.fromJson(Map<String, dynamic> json) => WinnaChatMessage(
+  factory WinnaChatMessage.fromJson(Map<String, dynamic> json) {
+    final sender = json['sender'] is Map
+        ? Map<String, dynamic>.from(json['sender'] as Map) : <String, dynamic>{};
+    final profile = sender['profile'] is Map
+        ? Map<String, dynamic>.from(sender['profile'] as Map) : <String, dynamic>{};
+    return WinnaChatMessage(
     id: json['id']?.toString() ?? '',
     body: json['body']?.toString() ?? '',
     createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? ''),
     senderId: json['senderId']?.toString() ?? '',
+    senderName: profile['displayName']?.toString() ?? profile['username']?.toString() ?? 'WINNA user',
     isMine: json['isMine'] == true,
     receiptTotal: ((json['receiptSummary'] is Map ? (json['receiptSummary'] as Map)['total'] : 0) as num?)?.toInt() ?? 0,
     deliveredCount: ((json['receiptSummary'] is Map ? (json['receiptSummary'] as Map)['delivered'] : 0) as num?)?.toInt() ?? 0,
@@ -94,7 +100,8 @@ class WinnaChatMessage {
         ? (json['attachments'] as List).whereType<Map>()
             .map((e) => WinnaMessageAttachment.fromJson(Map<String, dynamic>.from(e))).toList()
         : const <WinnaMessageAttachment>[],
-  );
+    );
+  }
 }
 
 class WinnaMessagesService {
