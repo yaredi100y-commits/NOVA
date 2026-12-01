@@ -12,10 +12,12 @@ class WinnaContentDetailScreen extends StatefulWidget {
     super.key,
     required this.profileService,
     required this.contentId,
+    this.openCommentsOnLoad = false,
   });
 
   final WinnaProfileService profileService;
   final String contentId;
+  final bool openCommentsOnLoad;
 
   @override
   State<WinnaContentDetailScreen> createState() => _WinnaContentDetailScreenState();
@@ -37,6 +39,11 @@ class _WinnaContentDetailScreenState extends State<WinnaContentDetailScreen> {
   void initState() {
     super.initState();
     _load();
+    if (widget.openCommentsOnLoad) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openComments();
+      });
+    }
   }
 
   Future<void> _load() async {
