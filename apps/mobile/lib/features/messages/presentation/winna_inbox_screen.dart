@@ -274,13 +274,17 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
     } catch (_) {}
   }
 
+  Future<void> _updateTyping(bool value) async {
+    try { await _service.setTyping(widget.conversationId, value); } catch (_) {}
+  }
+
   void _onTypingChanged(String value) {
     if (value.trim().isEmpty) {
       _typingStopTimer?.cancel();
-      _service.setTyping(widget.conversationId, false);
+      _updateTyping(false);
       return;
     }
-    _service.setTyping(widget.conversationId, true);
+    _updateTyping(true);
     _typingStopTimer?.cancel();
     _typingStopTimer = Timer(const Duration(seconds: 3), () {
       _service.setTyping(widget.conversationId, false);
@@ -344,6 +348,8 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
     if (text.isEmpty || _sending) return;
     setState(() => _sending = true);
     try {
+      _typingStopTimer?.cancel();
+      await _updateTyping(false);
       await _service.sendMessage(widget.conversationId, text);
       _controller.clear();
       await _load(silent: true);
@@ -360,7 +366,6 @@ class _WinnaChatScreenState extends State<WinnaChatScreen> {
     _presenceTimer?.cancel();
     _heartbeatTimer?.cancel();
     _typingStopTimer?.cancel();
-    _service.setTyping(widget.conversationId, false);
     _controller.dispose();
     _scrollController.dispose();
     unawaited(_recorder.dispose());
