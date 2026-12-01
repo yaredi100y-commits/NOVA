@@ -237,6 +237,7 @@ model User {
   adBudgetTransactions AdBudgetTransaction[]
   adDeliveryEvents AdDeliveryEvent[] @relation("AdViewerEvents")
   pushTokens DevicePushToken[]
+  messageReceipts MessageReceipt[]
 
   @@index([status, createdAt])
   @@map("users")
