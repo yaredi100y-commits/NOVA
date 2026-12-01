@@ -70,6 +70,10 @@ export class NotificationsService {
     });
   }
 
+  publishMessageEvent(userId: string, data: { conversationId: string; messageId: string; senderId: string; createdAt: Date }) {
+    this.publish(userId, { type: 'message', data });
+  }
+
   private publish(userId: string, event: MessageEvent) {
     for (const stream of this.streams.get(userId) ?? []) stream.next(event);
   }
