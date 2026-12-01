@@ -1,0 +1,220 @@
+import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
+
+import '../data/public_feed_service.dart';
+
+const _publicDetailBlue = Color(0xFF20BFFF);
+
+class WinnaPublicContentDetailScreen extends StatefulWidget {
+  const WinnaPublicContentDetailScreen({super.key, required this.item});
+
+  final PublicContentItem item;
+
+  @override
+  State<WinnaPublicContentDetailScreen> createState() =>
+      _WinnaPublicContentDetailScreenState();
+}
+
+class _WinnaPublicContentDetailScreenState
+    extends State<WinnaPublicContentDetailScreen> {
+  VideoPlayerController? _video;
+  final AudioPlayer _audio = AudioPlayer();
+  bool _audioPlaying = false;
+  bool _videoLoading = false;
+  String? _mediaError;
+
+  @override
+  void initState() {
+    super.initState();
+    final url = widget.item.mediaUrl;
+    if (widget.item.type == 'VIDEO' && url != null && url.isNotEmpty) {
+      _prepareVideo(url);
+    }
+  }
+
+  Future<void> _prepareVideo(String url) async {
+    setState(() => _videoLoading = true);
+    try {
+      final controller = VideoPlayerController.networkUrl(Uri.parse(url));
+      await controller.initialize();
+      await controller.setLooping(true);
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      setState(() {
+        _video = controller;
+        _videoLoading = false;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _videoLoading = false;
+          _mediaError = 'Video could not be loaded. Please try again later.';
+        });
+      }
+    }
+  }
+
+  Future<void> _toggleVideo() async {
+    final controller = _video;
+    if (controller == null || !controller.value.isInitialized) return;
+    if (controller.value.isPlaying) {
+      await controller.pause();
+    } else {
+      await controller.play();
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _toggleAudio(String url) async {
+    try {
+      if (_audioPlaying) {
+        await _audio.pause();
+      } else {
+        await _audio.play(UrlSource(url));
+      }
+      if (mounted) setState(() => _audioPlaying = !_audioPlaying);
+    } catch (_) {
+      if (mounted) setState(() => _mediaError = 'Audio could not be played.');
+    }
+  }
+
+  @override
+  void dispose() {
+    _video?.dispose();
+    _audio.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.item;
+    final mediaUrl = item.mediaUrl;
+    final thumbnailUrl = item.thumbnailUrl;
+    final author = item.authorName?.trim().isNotEmpty == true
+        ? item.authorName!
+        : 'WINNA member';
+    final isVideo = item.type == 'VIDEO';
+    final isAudio = item.type == 'AUDIO';
+
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(title: const Text('Public post')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        children: [
+          Row(children: [
+            const CircleAvatar(
+              backgroundColor: Color(0xFFEAF8FF),
+              child: Icon(Icons.person_outline, color: _publicDetailBlue),
+            ),
+            const SizedBox(width: 10),
+            Expanded(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(author, style: const TextStyle(fontWeight: FontWeight.bold)),
+                if (item.username?.isNotEmpty == true)
+                  Text('@${item.username}', style: const TextStyle(color: Colors.black54, fontSize: 12)),
+              ],
+            )),
+            Text(item.type, style: const TextStyle(
+              color: _publicDetailBlue, fontWeight: FontWeight.w600,
+            )),
+          ]),
+          if (item.title?.trim().isNotEmpty == true) ...[
+            const SizedBox(height: 20),
+            Text(item.title!, style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+            )),
+          ],
+          if (isVideo && mediaUrl?.isNotEmpty == true) ...[
+            const SizedBox(height: 16),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: _video?.value.isInitialized == true
+                  ? AspectRatio(
+                      aspectRatio: _video!.value.aspectRatio > 0
+                          ? _video!.value.aspectRatio : 16 / 9,
+                      child: Stack(alignment: Alignment.center, children: [
+                        VideoPlayer(_video!),
+                        IconButton.filled(
+                          onPressed: _toggleVideo,
+                          iconSize: 38,
+                          icon: Icon(_video!.value.isPlaying ? Icons.pause : Icons.play_arrow),
+                        ),
+                        Positioned(
+                          left: 8, right: 8, bottom: 4,
+                          child: VideoProgressIndicator(_video!, allowScrubbing: true),
+                        ),
+                      ]),
+                    )
+                  : SizedBox(
+                      height: 220,
+                      child: Stack(fit: StackFit.expand, children: [
+                        if (thumbnailUrl?.isNotEmpty == true)
+                          Image.network(thumbnailUrl!, fit: BoxFit.cover)
+                        else
+                          const ColoredBox(color: Color(0xFFF3F6FA)),
+                        Center(child: _videoLoading
+                            ? const CircularProgressIndicator()
+                            : IconButton.filled(
+                                onPressed: () => _prepareVideo(mediaUrl!),
+                                icon: const Icon(Icons.play_arrow),
+                              )),
+                      ]),
+                    ),
+            ),
+          ] else if (!isAudio && mediaUrl?.isNotEmpty == true) ...[
+            const SizedBox(height: 16),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Image.network(
+                mediaUrl!,
+                width: double.infinity,
+                fit: BoxFit.contain,
+                loadingBuilder: (context, child, progress) => progress == null
+                    ? child
+                    : const SizedBox(
+                        height: 200,
+                        child: Center(child: CircularProgressIndicator()),
+                      ),
+                errorBuilder: (_, __, ___) => const SizedBox(
+                  height: 180,
+                  child: Center(child: Icon(Icons.broken_image_outlined, size: 44)),
+                ),
+              ),
+            ),
+          ] else if (isAudio && mediaUrl?.isNotEmpty == true) ...[
+            const SizedBox(height: 16),
+            Card(
+              color: const Color(0xFFF1F9FD),
+              child: ListTile(
+                leading: const Icon(Icons.headphones, color: _publicDetailBlue, size: 30),
+                title: const Text('Audio post'),
+                subtitle: const Text('Play audio'),
+                trailing: IconButton(
+                  onPressed: () => _toggleAudio(mediaUrl!),
+                  icon: Icon(
+                    _audioPlaying ? Icons.pause_circle : Icons.play_circle,
+                    color: _publicDetailBlue,
+                    size: 36,
+                  ),
+                ),
+              ),
+            ),
+          ],
+          if (item.body?.trim().isNotEmpty == true) ...[
+            const SizedBox(height: 18),
+            SelectableText(item.body!, style: const TextStyle(fontSize: 16, height: 1.55)),
+          ],
+          if (_mediaError != null) ...[
+            const SizedBox(height: 12),
+            Text(_mediaError!, style: const TextStyle(color: Colors.redAccent)),
+          ],
+        ],
+      ),
+    );
+  }
+}
