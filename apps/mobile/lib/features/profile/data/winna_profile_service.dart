@@ -15,134 +15,103 @@ class WinnaProfileException implements Exception {
 
 class WinnaProfileService {
   WinnaProfileService({http.Client? client, WinnaAuthService? auth})
-      : _client = client ?? http.Client(), _auth = auth ?? WinnaAuthService();
+      : _client = client ?? http.Client(),
+        _auth = auth ?? WinnaAuthService();
+
   final http.Client _client;
   final WinnaAuthService _auth;
 
+  String get _base =>
+      WinnaApiConfig.baseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
+
   Uri _uri(String path) {
-    final base = WinnaApiConfig.baseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
-    if (base.isEmpty) throw const WinnaProfileException('WINNA server is not connected yet.');
-    return Uri.parse(base + '/api/v1/users/me/profile' + path);
+    if (_base.isEmpty) {
+      throw const WinnaProfileException('WINNA server is not connected yet.');
+    }
+    return Uri.parse(_base + '/api/v1/users/me/profile' + path);
   }
 
-  Future<Map<String, dynamic>> _request(String method, {String path = '', Map<String, dynamic>? body}) async {
+  Uri _mediaUri(String path) {
+    if (_base.isEmpty) {
+      throw const WinnaProfileException('WINNA server is not connected yet.');
+    }
+    return Uri.parse(_base + '/api/v1/media' + path);
+  }
+
+  Future<String> _token() async {
     final token = await _auth.accessToken();
-    if (token == null || token.isEmpty) throw const WinnaProfileException('Please sign in to view your profile.');
-    final headers = <String, String>{'Accept': 'application/json', 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token};
+    if (token == null || token.isEmpty) {
+      throw const WinnaProfileException('Please sign in to view your profile.');
+    }
+    return token;
+  }
+
+  Future<Map<String, dynamic>> _request(
+    String method, {
+    String path = '',
+    Map<String, dynamic>? body,
+  }) async {
+    final token = await _token();
+    final headers = <String, String>{
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer ' + token,
+    };
     try {
       final uri = _uri(path);
       late http.Response response;
       if (method == 'GET') {
-        response = await _client.get(uri, headers: headers).timeout(const Duration(seconds: 20));
+        response = await _client
+            .get(uri, headers: headers)
+            .timeout(const Duration(seconds: 20));
       } else if (method == 'PUT') {
-        response = await _client.put(uri, headers: headers, body: jsonEncode(body ?? {})).timeout(const Duration(seconds: 20));
+        response = await _client
+            .put(uri, headers: headers, body: jsonEncode(body ?? {}))
+            .timeout(const Duration(seconds: 20));
       } else {
-        response = await _client.patch(uri, headers: headers, body: jsonEncode(body ?? {})).timeout(const Duration(seconds: 20));
+        response = await _client
+            .patch(uri, headers: headers, body: jsonEncode(body ?? {}))
+            .timeout(const Duration(seconds: 20));
       }
-      final decoded = response.body.isEmpty ? <String, dynamic>{} : jsonDecode(response.body);
+      final decoded =
+          response.body.isEmpty ? <String, dynamic>{} : jsonDecode(response.body);
       if (response.statusCode < 200 || response.statusCode >= 300) {
         final message = decoded is Map ? decoded['message'] : null;
-        throw WinnaProfileException(message is List ? message.join(', ') : message?.toString() ?? 'Profile request failed (' + response.statusCode.toString() + ').');
+        throw WinnaProfileException(
+          message is List
+              ? message.join(', ')
+              : message?.toString() ??
+                  'Profile request failed (' +
+                      response.statusCode.toString() +
+                      ').',
+        );
       }
-      if (decoded is! Map<String, dynamic>) throw const WinnaProfileException('WINNA returned an invalid profile response.');
+      if (decoded is! Map<String, dynamic>) {
+        throw const WinnaProfileException(
+            'WINNA returned an invalid profile response.');
+      }
       return decoded;
     } on WinnaProfileException {
       rethrow;
     } on FormatException {
-      throw const WinnaProfileException('WINNA returned unreadable profile data.');
+      throw const WinnaProfileException(
+          'WINNA returned unreadable profile data.');
     } on Exception catch (error) {
-      throw WinnaProfileException('Could not connect to WINNA: ' + error.toString());
+      throw WinnaProfileException(
+          'Could not connect to WINNA: ' + error.toString());
     }
-  }
-
-
-  Uri _mediaUri(String path) {
-    final base = WinnaApiConfig.baseUrl.trim().replaceFirst(RegExp(r'/+
-
-  Future<Map<String, dynamic>> updateMyProfile({required String displayName, required String username, required String bio, required String accountType, required String preferredLanguage, required bool isPrivate}) =>
-      _request('PATCH', body: {
-        'displayName': displayName.trim(),
-        'username': username.trim().replaceFirst(RegExp(r'^@'), ''),
-        'bio': bio.trim(),
-        'accountType': accountType,
-        'preferredLanguage': preferredLanguage,
-        'isPrivate': isPrivate,
-      });
-
-  void close() => _client.close();
-}), '');
-    if (base.isEmpty) throw const WinnaProfileException('WINNA server is not connected yet.');
-    return Uri.parse(base + '/api/v1/media' + path);
-  }
-
-  Future<Map<String, dynamic>> uploadProfileImage(File file, {required String purpose}) async {
-    final filename = file.path.split(RegExp(r'[/\\]')).last;
-    final dot = filename.lastIndexOf('.');
-    final extension = dot >= 0 ? filename.substring(dot).toLowerCase() : '';
-    final mimeType = switch (extension) {
-      '.jpg' || '.jpeg' => 'image/jpeg',
-      '.png' => 'image/png',
-      '.webp' => 'image/webp',
-      _ => throw const WinnaProfileException('Choose a JPG, PNG or WEBP image.'),
-    };
-    final size = await file.length();
-    if (size <= 0 || size > 10 * 1024 * 1024) {
-      throw const WinnaProfileException('Profile images must be smaller than 10 MB.');
-    }
-    final token = await _auth.accessToken();
-    if (token == null || token.isEmpty) throw const WinnaProfileException('Please sign in first.');
-    final headers = {'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json', 'Accept': 'application/json'};
-    final init = await _client.post(
-      _mediaUri('/uploads'), headers: headers,
-      body: jsonEncode({'purpose': purpose, 'mimeType': mimeType, 'sizeBytes': size, 'filename': filename}),
-    ).timeout(const Duration(seconds: 25));
-    final initData = jsonDecode(init.body);
-    if (init.statusCode < 200 || init.statusCode >= 300 || initData is! Map) {
-      throw WinnaProfileException('Could not prepare profile image upload (' + init.statusCode.toString() + ').');
-    }
-    final uploadUrl = initData['uploadUrl']?.toString();
-    final asset = initData['asset'] is Map ? Map<String, dynamic>.from(initData['asset'] as Map) : <String, dynamic>{};
-    final assetId = asset['id']?.toString();
-    final requiredHeaders = initData['requiredHeaders'] is Map
-        ? Map<String, dynamic>.from(initData['requiredHeaders'] as Map) : <String, dynamic>{};
-    if (uploadUrl == null || assetId == null) throw const WinnaProfileException('Upload service returned incomplete details.');
-    final put = await _client.put(
-      Uri.parse(uploadUrl),
-      headers: requiredHeaders.map((key, value) => MapEntry(key, value.toString())),
-      body: await file.readAsBytes(),
-    ).timeout(const Duration(seconds: 60));
-    if (put.statusCode < 200 || put.statusCode >= 300) {
-      throw WinnaProfileException('Profile image upload failed (' + put.statusCode.toString() + ').');
-    }
-    final complete = await _client.post(
-      _mediaUri('/uploads/' + assetId + '/complete'),
-      headers: {'Authorization': 'Bearer ' + token, 'Accept': 'application/json'},
-    ).timeout(const Duration(seconds: 25));
-    if (complete.statusCode < 200 || complete.statusCode >= 300) {
-      throw WinnaProfileException('Could not finish profile image upload (' + complete.statusCode.toString() + ').');
-    }
-    for (var attempt = 0; attempt < 90; attempt++) {
-      await Future<void>.delayed(const Duration(seconds: 2));
-      final status = await _client.get(
-        _mediaUri('/' + assetId),
-        headers: {'Authorization': 'Bearer ' + token, 'Accept': 'application/json'},
-      ).timeout(const Duration(seconds: 20));
-      if (status.statusCode != 200) continue;
-      final value = jsonDecode(status.body);
-      if (value is Map && value['status'] == 'READY') {
-        final profile = await _request('PUT', path: '/' + purpose.toLowerCase(), body: {'assetId': assetId});
-        return profile;
-      }
-      if (value is Map && (value['status'] == 'REJECTED' || value['status'] == 'DELETED')) {
-        throw const WinnaProfileException('This image did not pass WINNA media checks.');
-      }
-    }
-    throw const WinnaProfileException('Image is still being checked. Please try again shortly.');
   }
 
   Future<Map<String, dynamic>> fetchMyProfile() => _request('GET');
 
-  Future<Map<String, dynamic>> updateMyProfile({required String displayName, required String username, required String bio, required String accountType, required String preferredLanguage, required bool isPrivate}) =>
+  Future<Map<String, dynamic>> updateMyProfile({
+    required String displayName,
+    required String username,
+    required String bio,
+    required String accountType,
+    required String preferredLanguage,
+    required bool isPrivate,
+  }) =>
       _request('PATCH', body: {
         'displayName': displayName.trim(),
         'username': username.trim().replaceFirst(RegExp(r'^@'), ''),
@@ -151,6 +120,125 @@ class WinnaProfileService {
         'preferredLanguage': preferredLanguage,
         'isPrivate': isPrivate,
       });
+
+  Future<Map<String, dynamic>> uploadProfileImage(
+    File file, {
+    required String purpose,
+  }) async {
+    final filename = file.path.split(RegExp(r'[/\\]')).last;
+    final dot = filename.lastIndexOf('.');
+    final extension =
+        dot >= 0 ? filename.substring(dot).toLowerCase() : '';
+    final mimeType = switch (extension) {
+      '.jpg' || '.jpeg' => 'image/jpeg',
+      '.png' => 'image/png',
+      '.webp' => 'image/webp',
+      _ => throw const WinnaProfileException(
+          'Choose a JPG, PNG or WEBP image.'),
+    };
+    final size = await file.length();
+    if (size <= 0 || size > 10 * 1024 * 1024) {
+      throw const WinnaProfileException(
+          'Profile images must be smaller than 10 MB.');
+    }
+
+    final token = await _token();
+    final headers = {
+      'Authorization': 'Bearer ' + token,
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    };
+    final init = await _client
+        .post(
+          _mediaUri('/uploads'),
+          headers: headers,
+          body: jsonEncode({
+            'purpose': purpose,
+            'mimeType': mimeType,
+            'sizeBytes': size,
+            'filename': filename,
+          }),
+        )
+        .timeout(const Duration(seconds: 25));
+    final initData = jsonDecode(init.body);
+    if (init.statusCode < 200 || init.statusCode >= 300 || initData is! Map) {
+      throw WinnaProfileException(
+          'Could not prepare profile image upload (' +
+              init.statusCode.toString() +
+              ').');
+    }
+
+    final uploadUrl = initData['uploadUrl']?.toString();
+    final asset = initData['asset'] is Map
+        ? Map<String, dynamic>.from(initData['asset'] as Map)
+        : <String, dynamic>{};
+    final assetId = asset['id']?.toString();
+    final requiredHeaders = initData['requiredHeaders'] is Map
+        ? Map<String, dynamic>.from(initData['requiredHeaders'] as Map)
+        : <String, dynamic>{};
+    if (uploadUrl == null || assetId == null) {
+      throw const WinnaProfileException(
+          'Upload service returned incomplete details.');
+    }
+
+    final put = await _client
+        .put(
+          Uri.parse(uploadUrl),
+          headers: requiredHeaders.map(
+              (key, value) => MapEntry(key, value.toString())),
+          body: await file.readAsBytes(),
+        )
+        .timeout(const Duration(seconds: 60));
+    if (put.statusCode < 200 || put.statusCode >= 300) {
+      throw WinnaProfileException(
+          'Profile image upload failed (' + put.statusCode.toString() + ').');
+    }
+
+    final complete = await _client
+        .post(
+          _mediaUri('/uploads/' + assetId + '/complete'),
+          headers: {
+            'Authorization': 'Bearer ' + token,
+            'Accept': 'application/json',
+          },
+        )
+        .timeout(const Duration(seconds: 25));
+    if (complete.statusCode < 200 || complete.statusCode >= 300) {
+      throw WinnaProfileException(
+          'Could not finish profile image upload (' +
+              complete.statusCode.toString() +
+              ').');
+    }
+
+    for (var attempt = 0; attempt < 90; attempt++) {
+      await Future<void>.delayed(const Duration(seconds: 2));
+      final status = await _client
+          .get(
+            _mediaUri('/' + assetId),
+            headers: {
+              'Authorization': 'Bearer ' + token,
+              'Accept': 'application/json',
+            },
+          )
+          .timeout(const Duration(seconds: 20));
+      if (status.statusCode != 200) continue;
+      final value = jsonDecode(status.body);
+      if (value is Map && value['status'] == 'READY') {
+        return _request(
+          'PUT',
+          path: '/' + purpose.toLowerCase(),
+          body: {'assetId': assetId},
+        );
+      }
+      if (value is Map &&
+          (value['status'] == 'REJECTED' || value['status'] == 'DELETED')) {
+        throw const WinnaProfileException(
+            'This image did not pass WINNA media checks.');
+      }
+    }
+    throw const WinnaProfileException(
+        'Image is still being checked. Please try again shortly.');
+  }
 
   void close() => _client.close();
 }
