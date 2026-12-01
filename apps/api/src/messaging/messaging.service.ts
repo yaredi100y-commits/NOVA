@@ -251,6 +251,7 @@ export class MessagingService {
           userId: p.userId, role: p.role, profile: p.user.profile,
         })) : [],
         memberCount: row.participants.length,
+        canManageGroup: me?.role === ConversationRole.ADMIN,
         lastMessage: row.messages[0] ?? null,
         unreadCount,
       };
