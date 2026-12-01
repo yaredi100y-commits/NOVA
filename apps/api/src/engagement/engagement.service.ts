@@ -239,6 +239,40 @@ export class EngagementService {
     return { commentId, reacted: false };
   }
 
+  async saveContent(userId: string, contentId: string) {
+    await this.content.getById(userId, contentId);
+    const saved = await this.prisma.savedContent.upsert({
+      where: { userId_contentId: { userId, contentId } },
+      create: { userId, contentId },
+      update: {},
+      select: { contentId: true, createdAt: true },
+    });
+    return { ...saved, saved: true };
+  }
+
+  async removeSavedContent(userId: string, contentId: string) {
+    await this.prisma.savedContent.deleteMany({ where: { userId, contentId } });
+    return { contentId, saved: false };
+  }
+
+  async listSavedContent(userId: string) {
+    const records = await this.prisma.savedContent.findMany({
+      where: { userId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 100,
+      select: { contentId: true, createdAt: true },
+    });
+    const visible = await Promise.all(records.map(async (record) => {
+      try {
+        const content = await this.content.getById(userId, record.contentId);
+        return { contentId: record.contentId, savedAt: record.createdAt, content };
+      } catch {
+        return null;
+      }
+    }));
+    return visible.filter((item) => item !== null);
+  }
+
   async getEngagement(viewerId: string, contentId: string) {
     await this.content.getById(viewerId, contentId);
     const [reactionGroups, commentCount, ownReaction] = await Promise.all([
