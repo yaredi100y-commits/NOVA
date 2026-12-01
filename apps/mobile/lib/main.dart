@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'features/push/data/winna_push_service.dart';
 import 'package:flutter/material.dart';
+import 'package:nova_mobile/features/messages/presentation/winna_inbox_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 import 'package:audioplayers/audioplayers.dart';
@@ -306,7 +307,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     if (!mounted || !authenticated) return;
     await _registerPushIfReady();
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => const _InboxScreen(),
+      builder: (_) => const WinnaInboxScreen(),
     ));
   }
 
