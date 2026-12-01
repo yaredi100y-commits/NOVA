@@ -26,7 +26,6 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
   bool _actionBusy = false;
   String? _error;
   List<Map<String, dynamic>> _content = [];
-  bool _contentLoading = false;
   String? _contentError;
   Map<String, dynamic> _stats = {};
   String? _statsError;
