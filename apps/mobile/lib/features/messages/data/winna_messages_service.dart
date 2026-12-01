@@ -216,10 +216,9 @@ class WinnaMessagesService {
   }
 
   Future<void> sendMessage(String conversationId, String body, {List<String> attachmentAssetIds = const []}) async {
-    await _request('POST', '/conversations/' + conversationId, body: {
-      'body': body.trim(),
-      'attachmentAssetIds': attachmentAssetIds,
-    });
+    final payload = <String, dynamic>{'attachmentAssetIds': attachmentAssetIds};
+    if (body.trim().isNotEmpty) payload['body'] = body.trim();
+    await _request('POST', '/conversations/' + conversationId, body: payload);
   }
 
   Future<void> markRead(String conversationId) async {
