@@ -83,16 +83,30 @@ class _WinnaNotificationsScreenState extends State<WinnaNotificationsScreen> {
       catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()))); }
     }
     if (!mounted) return;
-    if (n.resourceType == 'CONTENT' && n.resourceId != null) {
-      final isCommentActivity = n.type == 'COMMENT' || n.type == 'REPLY';
-      if (widget.onOpenContent != null && !isCommentActivity) {
+    if (n.resourceType == 'COMMENT' && n.resourceId != null) {
+      try {
+        final target = await _profileService.fetchCommentContext(n.resourceId!);
+        if (!mounted) return;
+        await Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => WinnaContentDetailScreen(
+            profileService: _profileService,
+            contentId: target['contentId'].toString(),
+            openCommentsOnLoad: true,
+            focusCommentId: target['rootCommentId']?.toString(),
+          ),
+        ));
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('This comment is unavailable: $e')));
+      }
+    } else if (n.resourceType == 'CONTENT' && n.resourceId != null) {
+      if (widget.onOpenContent != null) {
         widget.onOpenContent!(n.resourceId!);
       } else {
         await Navigator.of(context).push(MaterialPageRoute<void>(
           builder: (_) => WinnaContentDetailScreen(
             profileService: _profileService,
             contentId: n.resourceId!,
-            openCommentsOnLoad: isCommentActivity,
           ),
         ));
       }
