@@ -275,7 +275,7 @@ export class EngagementService {
 
   async getEngagement(viewerId: string, contentId: string) {
     await this.content.getById(viewerId, contentId);
-    const [reactionGroups, commentCount, ownReaction] = await Promise.all([
+    const [reactionGroups, commentCount, ownReaction, savedRecord] = await Promise.all([
       this.prisma.contentReaction.groupBy({
         by: ['type'],
         where: { contentId },
@@ -285,6 +285,10 @@ export class EngagementService {
       this.prisma.contentReaction.findUnique({
         where: { contentId_userId: { contentId, userId: viewerId } },
         select: { type: true },
+      }),
+      this.prisma.savedContent.findUnique({
+        where: { userId_contentId: { userId: viewerId, contentId } },
+        select: { id: true },
       }),
     ]);
     const reactions: Record<string, number> = Object.fromEntries(
@@ -299,6 +303,7 @@ export class EngagementService {
       reactions,
       totalReactions: Object.values(reactions).reduce((sum, count) => sum + count, 0),
       myReaction: ownReaction?.type ?? null,
+      isSaved: savedRecord !== null,
     };
   }
 }
