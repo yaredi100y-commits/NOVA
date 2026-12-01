@@ -44,6 +44,14 @@ export class EngagementController {
     return this.engagement.getEngagement(req.user.sub, contentId);
   }
 
+  @Get('comments/:commentId/context')
+  getCommentContext(
+    @Req() req: AuthenticatedRequest,
+    @Param('commentId', ParseUUIDPipe) commentId: string,
+  ) {
+    return this.engagement.getCommentContext(req.user.sub, commentId);
+  }
+
   @Get('content/:contentId/comments')
   listComments(
     @Req() req: AuthenticatedRequest,
