@@ -9,6 +9,86 @@ import '../../profile/presentation/winna_content_detail_screen.dart';
 const _blue = Color(0xFF20BFFF);
 const _panel = Color(0xFFF3F6FA);
 
+Future<void> showWinnaNotificationPreferences(BuildContext context) async {
+    final service = WinnaNotificationsService();
+  Map<String, bool> values;
+    try {
+      values = await service.fetchPreferences();
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString())));
+      service.close();
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          Future<void> change(String key, bool enabled) async {
+            final previous = Map<String, bool>.from(values);
+            setSheetState(() => values[key] = enabled);
+            try {
+              values = await service.updatePreferences({key: enabled});
+              setSheetState(() {});
+            } catch (e) {
+              setSheetState(() => values = previous);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(e.toString())));
+            }
+          }
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Notification preferences',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  const Text('Choose which push alerts WINNA sends to this device.'),
+                  const SizedBox(height: 12),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Social activity'),
+                    subtitle: const Text('Follows, likes, comments and replies'),
+                    value: values['pushSocial'] ?? true,
+                    onChanged: (v) => change('pushSocial', v),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Messages'),
+                    subtitle: const Text('New direct and group messages'),
+                    value: values['pushMessages'] ?? true,
+                    onChanged: (v) => change('pushMessages', v),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('System updates'),
+                    subtitle: const Text('Announcements and account updates'),
+                    value: values['pushSystem'] ?? true,
+                    onChanged: (v) => change('pushSystem', v),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Important security alerts cannot be turned off. In-app notifications remain available in your Inbox.',
+                    style: TextStyle(color: Colors.black54, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  } finally {
+    service.close();
+  }
+}
+
+
 class WinnaNotificationsScreen extends StatefulWidget {
   const WinnaNotificationsScreen({super.key, this.onOpenContent, this.onOpenFollowRequests, this.embedded = false});
   final bool embedded;
@@ -73,80 +153,7 @@ class _WinnaNotificationsScreenState extends State<WinnaNotificationsScreen> {
     if (age.inDays < 7) return '${age.inDays}d ago';
     return '${d.day}/${d.month}/${d.year}';
   }
-  Future<void> _openPreferences() async {
-    Map<String, bool> values;
-    try {
-      values = await _service.fetchPreferences();
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())));
-      return;
-    }
-    if (!mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) {
-          Future<void> change(String key, bool enabled) async {
-            final previous = Map<String, bool>.from(values);
-            setSheetState(() => values[key] = enabled);
-            try {
-              values = await _service.updatePreferences({key: enabled});
-              setSheetState(() {});
-            } catch (e) {
-              setSheetState(() => values = previous);
-              if (mounted) ScaffoldMessenger.of(this.context).showSnackBar(
-                SnackBar(content: Text(e.toString())));
-            }
-          }
-          return SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Notification preferences',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 6),
-                  const Text('Choose which push alerts WINNA sends to this device.'),
-                  const SizedBox(height: 12),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Social activity'),
-                    subtitle: const Text('Follows, likes, comments and replies'),
-                    value: values['pushSocial'] ?? true,
-                    onChanged: (v) => change('pushSocial', v),
-                  ),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Messages'),
-                    subtitle: const Text('New direct and group messages'),
-                    value: values['pushMessages'] ?? true,
-                    onChanged: (v) => change('pushMessages', v),
-                  ),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('System updates'),
-                    subtitle: const Text('Announcements and account updates'),
-                    value: values['pushSystem'] ?? true,
-                    onChanged: (v) => change('pushSystem', v),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Important security alerts cannot be turned off. In-app notifications remain available in your Inbox.',
-                    style: TextStyle(color: Colors.black54, fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
+  Future<void> _openPreferences() => showWinnaNotificationPreferences(context);
 
   Future<void> _markAll() async {
     try { await _service.markAllRead(); await _reload(); }
