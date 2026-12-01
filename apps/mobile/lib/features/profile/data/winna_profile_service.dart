@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
-import 'package:path/path.dart' as p;
 
 import '../../../core/network/winna_api_config.dart';
 import '../../auth/data/winna_auth_service.dart';
@@ -77,7 +76,9 @@ class WinnaProfileService {
   }
 
   Future<Map<String, dynamic>> uploadProfileImage(File file, {required String purpose}) async {
-    final extension = p.extension(file.path).toLowerCase();
+    final filename = file.path.split(RegExp(r'[/\\]')).last;
+    final dot = filename.lastIndexOf('.');
+    final extension = dot >= 0 ? filename.substring(dot).toLowerCase() : '';
     final mimeType = switch (extension) {
       '.jpg' || '.jpeg' => 'image/jpeg',
       '.png' => 'image/png',
@@ -93,7 +94,7 @@ class WinnaProfileService {
     final headers = {'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json', 'Accept': 'application/json'};
     final init = await _client.post(
       _mediaUri('/uploads'), headers: headers,
-      body: jsonEncode({'purpose': purpose, 'mimeType': mimeType, 'sizeBytes': size, 'filename': p.basename(file.path)}),
+      body: jsonEncode({'purpose': purpose, 'mimeType': mimeType, 'sizeBytes': size, 'filename': filename}),
     ).timeout(const Duration(seconds: 25));
     final initData = jsonDecode(init.body);
     if (init.statusCode < 200 || init.statusCode >= 300 || initData is! Map) {
