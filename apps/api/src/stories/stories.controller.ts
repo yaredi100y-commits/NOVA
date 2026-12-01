@@ -25,6 +25,11 @@ export class StoriesController {
     return this.stories.mine(req.user.sub);
   }
 
+  @Post(':storyId/view')
+  markViewed(@Req() req: AuthenticatedRequest, @Param('storyId', ParseUUIDPipe) storyId: string) {
+    return this.stories.markViewed(req.user.sub, storyId);
+  }
+
   @Delete(':storyId')
   remove(@Req() req: AuthenticatedRequest, @Param('storyId', ParseUUIDPipe) storyId: string) {
     return this.stories.remove(req.user.sub, storyId);
