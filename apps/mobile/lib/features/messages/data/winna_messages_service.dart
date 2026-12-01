@@ -16,11 +16,12 @@ class WinnaConversation {
     required this.id, required this.title, required this.subtitle,
     required this.lastMessage, required this.updatedAt, required this.unreadCount,
     required this.isGroup, required this.memberCount, required this.canManageGroup, required this.members,
+    required this.membersCanSendMessages, required this.membersCanAddMembers,
   });
   final String id, title, subtitle, lastMessage;
   final DateTime? updatedAt;
   final int unreadCount, memberCount;
-  final bool isGroup, canManageGroup;
+  final bool isGroup, canManageGroup, membersCanSendMessages, membersCanAddMembers;
   final List<Map<String, dynamic>> members;
 
   factory WinnaConversation.fromJson(Map<String, dynamic> json) {
@@ -44,6 +45,8 @@ class WinnaConversation {
       unreadCount: (json['unreadCount'] as num?)?.toInt() ?? 0,
       isGroup: group,
       canManageGroup: json['canManageGroup'] == true,
+      membersCanSendMessages: json['membersCanSendMessages'] != false,
+      membersCanAddMembers: json['membersCanAddMembers'] == true,
       members: json['members'] is List ? (json['members'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : const [],
       memberCount: (json['memberCount'] as num?)?.toInt() ?? 2,
     );
@@ -186,6 +189,17 @@ class WinnaMessagesService {
 
   Future<void> renameGroup(String conversationId, String title) async {
     await _request('PATCH', '/groups/' + conversationId, body: {'title': title.trim()});
+  }
+
+  Future<void> updateGroupSettings(
+    String conversationId, {
+    required bool membersCanSendMessages,
+    required bool membersCanAddMembers,
+  }) async {
+    await _request('PATCH', '/groups/' + conversationId + '/settings', body: {
+      'membersCanSendMessages': membersCanSendMessages,
+      'membersCanAddMembers': membersCanAddMembers,
+    });
   }
 
   Future<void> addGroupMembers(String conversationId, List<String> usernames) async {
