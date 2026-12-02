@@ -31,6 +31,7 @@ import 'package:nova_mobile/features/profile/presentation/winna_playlist_detail_
 import 'package:nova_mobile/features/profile/presentation/winna_follow_list_screen.dart';
 import 'package:nova_mobile/features/profile/presentation/winna_follow_requests_screen.dart';
 import 'package:nova_mobile/features/profile/presentation/winna_content_detail_screen.dart' as profile_detail;
+import 'package:nova_mobile/features/profile/presentation/winna_public_profile_screen.dart';
 import 'package:nova_mobile/features/profile/presentation/winna_saved_content_screen.dart';
 import 'package:nova_mobile/l10n/app_localizations.dart';
 
@@ -2238,22 +2239,54 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
             left: 18,
             right: 78,
             bottom: 22,
-            child: IgnorePointer(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(author, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
-                  if (title != null && title.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                  ],
-                  if (body != null && body.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(body, maxLines: 3, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white)),
-                  ],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                InkWell(
+                  onTap: widget.item.username == null || widget.item.username!.trim().isEmpty
+                      ? null
+                      : () async {
+                          final username = widget.item.username!.trim();
+                          final profileService = WinnaProfileService();
+                          try {
+                            await Navigator.of(context).push(MaterialPageRoute<void>(
+                              builder: (_) => WinnaPublicProfileScreen(
+                                profileService: profileService,
+                                username: username,
+                              ),
+                            ));
+                          } finally {
+                            profileService.close();
+                          }
+                        },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Flexible(
+                        child: Text(author, style: const TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16,
+                          decoration: TextDecoration.underline,
+                          decorationColor: Colors.white70,
+                        )),
+                      ),
+                      if (widget.item.username?.trim().isNotEmpty == true) ...[
+                        const SizedBox(width: 5),
+                        const Icon(Icons.open_in_new, color: Colors.white70, size: 13),
+                      ],
+                    ]),
+                  ),
+                ),
+                if (title != null && title.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
                 ],
-              ),
+                if (body != null && body.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(body, maxLines: 3, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white)),
+                ],
+              ],
             ),
           ),
           if (controller != null && controller.value.isInitialized && !controller.value.isPlaying)
@@ -2496,13 +2529,11 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
 
   Future<void> _openComments() async {
     if (!await _authorize()) return;
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => profile_detail.WinnaContentDetailScreen(
-        profileService: _service,
-        contentId: widget.item.id,
-        openCommentsOnLoad: true,
-      ),
-    ));
+    await profile_detail.showWinnaCommentsSheet(
+      context: context,
+      profileService: _service,
+      contentId: widget.item.id,
+    );
     if (!mounted) return;
     setState(() { _loaded = false; _engagement = {}; });
     await _loadEngagement();
