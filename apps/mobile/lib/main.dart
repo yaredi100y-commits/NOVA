@@ -17,6 +17,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:nova_mobile/core/network/winna_api_config.dart';
 import 'package:nova_mobile/features/feed/data/public_feed_service.dart';
+import 'package:nova_mobile/features/feed/data/watch_playback_progress_tracker.dart';
 import 'package:nova_mobile/features/feed/presentation/winna_public_content_detail_screen.dart';
 import 'package:nova_mobile/features/feed/presentation/winna_home_feed_video.dart';
 import 'package:nova_mobile/features/auth/data/winna_auth_service.dart';
@@ -2491,6 +2492,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
   bool _recordingView = false;
   bool _completionPending = false;
   int _lastReportedSecond = 0;
+  final WatchPlaybackProgressTracker _watchProgress = WatchPlaybackProgressTracker();
   bool _isSeeking = false;
   double? _seekPositionMs;
 
@@ -2531,6 +2533,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
   @override
   void didPushNext() {
     _routeCovered = true;
+    _watchProgress.resetPosition();
     final controller = _controller;
     if (controller != null && controller.value.isInitialized) {
       unawaited(controller.pause());
@@ -2547,6 +2550,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final controller = _controller;
     if (state != AppLifecycleState.resumed) {
+      _watchProgress.resetPosition();
       if (controller != null && controller.value.isInitialized) {
         unawaited(controller.pause());
       }
@@ -2575,6 +2579,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
   Future<void> _initialize() async {
     if (_initializing) return;
     _initializing = true;
+    _watchProgress.reset();
     try {
     final url = widget.item.mediaUrl;
     if (url == null || url.isEmpty) {
@@ -2636,17 +2641,23 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
   }
   void _handlePlaybackProgress() {
     final controller = _controller;
-    if (!widget.isActive || controller == null || !controller.value.isPlaying) return;
+    if (controller == null) return;
     final value = controller.value;
-    final currentSeconds = value.position.inSeconds;
-    if (currentSeconds >= 3 && currentSeconds - _lastReportedSecond >= 5) {
-      unawaited(_recordWatchProgress(completed: false));
+    if (!widget.isActive) {
+      _watchProgress.resetPosition();
+      return;
     }
-    final duration = value.duration;
-    if (!_completionRecorded &&
-        duration > Duration.zero &&
-        value.position >= duration - const Duration(milliseconds: 800)) {
+    final reachedEnd = _watchProgress.observe(
+      position: value.position,
+      duration: value.duration,
+      isPlaying: value.isPlaying,
+    );
+    final watchedSeconds = _watchProgress.watchedSeconds;
+    if (reachedEnd && !_completionRecorded) {
       unawaited(_recordWatchProgress(completed: true));
+    } else if (watchedSeconds >= 3 &&
+        watchedSeconds - _lastReportedSecond >= 5) {
+      unawaited(_recordWatchProgress(completed: false));
     }
   }
 
@@ -2710,7 +2721,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
     }
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) return;
-    final reportedSecond = controller.value.position.inSeconds;
+    final reportedSecond = _watchProgress.watchedSeconds;
     _recordingView = true;
     try {
       final token = await _viewAuthService.accessToken();
@@ -2743,6 +2754,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
 
     final controller = _controller;
     if (!widget.isActive) {
+      _watchProgress.resetPosition();
       if (controller != null && controller.value.isInitialized) {
         unawaited(controller.pause());
       }
@@ -2773,6 +2785,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
   }
 
   Future<void> _seekToPosition(VideoPlayerController controller, double value) async {
+    _watchProgress.resetPosition();
     try {
       await controller.seekTo(Duration(milliseconds: value.round()));
     } catch (error) {
@@ -2782,6 +2795,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
         );
       }
     } finally {
+      _watchProgress.resetPosition();
       if (mounted) {
         setState(() {
           _isSeeking = false;
@@ -2817,6 +2831,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
               },
               onTap: () {
                 if (controller.value.isPlaying) {
+                  _watchProgress.resetPosition();
                   _userPausedPlayback = true;
                   unawaited(controller.pause());
                 } else if (widget.isActive) {
