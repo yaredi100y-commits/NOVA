@@ -49,6 +49,7 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
   bool _imageBusy = false;
   double _trimStartSeconds = 0;
   double _trimEndSeconds = 0;
+  double _coverAtSeconds = 0;
 
   String get _base => WinnaApiConfig.baseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
   Uri _uri(String path) => Uri.parse(_base + '/api/v1/' + path);
@@ -132,6 +133,7 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
       _previewError = null;
       _trimStartSeconds = 0;
       _trimEndSeconds = 0;
+      _coverAtSeconds = 0;
       _stage = 'Ready to edit';
     });
     if (_isVideo(file)) {
@@ -217,6 +219,7 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
           _previewError = null;
           _trimStartSeconds = 0;
           _trimEndSeconds = seconds;
+          _coverAtSeconds = seconds / 2;
         });
       }
     } catch (_) {
@@ -341,6 +344,8 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
         'filename': selected.name,
         if (hasVideoTrim) 'trimStartSeconds': (_trimStartSeconds * 1000).round() / 1000,
         if (hasVideoTrim) 'trimEndSeconds': (_trimEndSeconds * 1000).round() / 1000,
+        if (_isVideo(selected) && previewDuration >= 1)
+          'coverAtSeconds': (_coverAtSeconds.clamp(_trimStartSeconds, _trimEndSeconds) * 1000).round() / 1000,
       });
       final asset = created['asset'];
       final rawHeaders = created['requiredHeaders'];
@@ -713,6 +718,64 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
                     ] else
                       const Text('This video is shorter than one second and cannot be trimmed.',
                         style: TextStyle(fontSize: 12, color: Colors.black54)),
+                  ],
+                ),
+              ),
+            ],
+            if (file != null && _isVideo(file) &&
+                _previewController?.value.isInitialized == true) ...[
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFDCE5ED)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.photo_size_select_actual_outlined, color: _blue),
+                        SizedBox(width: 8),
+                        Text('Video cover', style: TextStyle(
+                          color: Color(0xFF14243A), fontWeight: FontWeight.w700)),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Choose the exact moment that will become your video thumbnail.',
+                      style: TextStyle(color: Colors.black54, fontSize: 12),
+                    ),
+                    Slider(
+                      value: _coverAtSeconds.clamp(_trimStartSeconds, _trimEndSeconds).toDouble(),
+                      min: _trimStartSeconds,
+                      max: _trimEndSeconds > _trimStartSeconds
+                          ? _trimEndSeconds
+                          : _trimStartSeconds + 0.001,
+                      divisions: ((_trimEndSeconds - _trimStartSeconds).ceil()).clamp(1, 1000),
+                      activeColor: _blue,
+                      label: _formatPreviewTime(Duration(
+                        milliseconds: (_coverAtSeconds * 1000).round())),
+                      onChanged: _busy ? null : (value) {
+                        setState(() => _coverAtSeconds = value);
+                      },
+                      onChangeEnd: (value) {
+                        _previewController?.seekTo(Duration(
+                          milliseconds: (value * 1000).round()));
+                        _previewController?.pause();
+                      },
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Cover: ${_formatPreviewTime(Duration(milliseconds: (_coverAtSeconds * 1000).round()))}',
+                          style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                        Text('Selected section: ${_formatPreviewTime(Duration(milliseconds: (_trimEndSeconds * 1000).round() - (_trimStartSeconds * 1000).round()))}',
+                          style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                      ],
+                    ),
                   ],
                 ),
               ),
