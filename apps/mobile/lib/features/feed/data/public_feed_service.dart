@@ -103,57 +103,34 @@ class PublicFeedService {
     if (limit < 1 || limit > 50) {
       throw ArgumentError.value(limit, 'limit', 'Must be between 1 and 50.');
     }
-    final base = (_baseUrl ?? WinnaApiConfig.baseUrl).trim().replaceFirst(RegExp(r'/+
+    final selectedBase = (_baseUrl ?? WinnaApiConfig.baseUrl).trim();
+    if (selectedBase.isEmpty) {
+      throw const PublicFeedException('WINNA server is not connected yet.');
+    }
+    final normalizedBase = selectedBase.replaceFirst(RegExp(r'/+$'), '');
+    final query = <String, String>{'mode': mode, 'limit': '$limit'};
+    if (type != null && type.isNotEmpty) query['type'] = type;
+    if (cursor != null && cursor.isNotEmpty) query['cursor'] = cursor;
+
+    final authenticated = mode == 'FOLLOWING';
+    final path = authenticated ? 'content/feed' : 'content/public/feed';
+    final uri = Uri.parse('$normalizedBase/api/v1/$path')
+        .replace(queryParameters: query);
+    if (authenticated && (accessToken == null || accessToken.isEmpty)) {
+      throw const PublicFeedException('Sign in is required to view Following videos.');
+    }
+
     try {
-      final response = await _client
-          .get(uri, headers: {
-            'Accept': 'application/json',
-            if (mode == 'FOLLOWING' && accessToken != null && accessToken.isNotEmpty)
-              'Authorization': 'Bearer $accessToken',
-          })
-          .timeout(const Duration(seconds: 15));
+      final response = await _client.get(
+        uri,
+        headers: {
+          'Accept': 'application/json',
+          if (authenticated) 'Authorization': 'Bearer $accessToken',
+        },
+      ).timeout(const Duration(seconds: 15));
       if (response.statusCode != 200) {
         throw PublicFeedException(
           'Feed request failed (HTTP ${response.statusCode}).',
-        );
-      }
-      final decoded = jsonDecode(response.body);
-      if (decoded is! Map<String, dynamic>) {
-        throw const FormatException('Feed response must be a JSON object.');
-      }
-      return PublicFeedPage.fromJson(decoded);
-    } on PublicFeedException {
-      rethrow;
-    } on FormatException {
-      throw const PublicFeedException('The server returned an invalid feed response.');
-    } on Exception catch (error) {
-      throw PublicFeedException('Unable to load public content: $error');
-    }
-  }
-
-  void close() => _client.close();
-}
-), '');
-    if (base.isEmpty) throw const PublicFeedException('WINNA server is not connected yet.');
-    final followingQuery = <String, String>{'mode': mode, 'limit': '$limit'};
-    if (type != null && type.isNotEmpty) followingQuery['type'] = type;
-    if (cursor != null && cursor.isNotEmpty) followingQuery['cursor'] = cursor;
-    final uri = mode == 'FOLLOWING'
-        ? Uri.parse('$base/api/v1/content/feed').replace(queryParameters: followingQuery)
-        : WinnaApiConfig.publicFeedUri(
-            type: type,
-            cursor: cursor,
-            mode: mode,
-            limit: limit,
-            overrideBaseUrl: _baseUrl,
-          );
-    try {
-      final response = await _client
-          .get(uri, headers: const {'Accept': 'application/json'})
-          .timeout(const Duration(seconds: 15));
-      if (response.statusCode != 200) {
-        throw PublicFeedException(
-          'Public feed request failed (HTTP ${response.statusCode}).',
         );
       }
       final decoded = jsonDecode(response.body);
