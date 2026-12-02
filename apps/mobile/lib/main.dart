@@ -1788,6 +1788,7 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
   final Map<String, ({bool isLive, bool isOnline})> _watchPresenceOverrides = {};
   String? _nextCursor;
   bool _loadingMore = false;
+  bool _loadMoreFailed = false;
   bool _paginationFinished = false;
   final WinnaAuthService _authService = WinnaAuthService();
   @override
@@ -1803,6 +1804,7 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
     _extraVideos.clear();
     _nextCursor = null;
     _loadingMore = false;
+    _loadMoreFailed = false;
     _paginationFinished = false;
     if (_selectedFeedMode == 'FOLLOWING') {
       unawaited(_loadFollowing());
@@ -1876,6 +1878,7 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
       _extraVideos.clear();
       _nextCursor = null;
       _loadingMore = false;
+      _loadMoreFailed = false;
       _paginationFinished = false;
       _future = _service.fetchPage(
         type: 'VIDEO',
@@ -1913,7 +1916,10 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
   Future<void> _loadMoreVideos(String cursor, Set<String> existingIds) async {
     if (_loadingMore || cursor.isEmpty) return;
     final mode = _selectedFeedMode;
-    setState(() => _loadingMore = true);
+    setState(() {
+      _loadingMore = true;
+      _loadMoreFailed = false;
+    });
     try {
       String? token;
       if (mode == 'FOLLOWING' || mode == 'FOR_YOU') {
@@ -1933,11 +1939,10 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
       }
       _nextCursor = page.nextCursor;
       _paginationFinished = page.nextCursor == null || page.items.isEmpty;
+      _loadMoreFailed = false;
     } catch (_) {
       if (mounted && mode == _selectedFeedMode) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not load more videos. Please try again.')),
-        );
+        setState(() => _loadMoreFailed = true);
       }
     } finally {
       if (mounted && mode == _selectedFeedMode) {
@@ -2206,6 +2211,28 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
                     width: 22,
                     height: 22,
                     child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  ),
+                ),
+              )
+            else if (_loadMoreFailed)
+              Positioned(
+                bottom: 12,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: TextButton.icon(
+                    onPressed: () {
+                      final cursor = _nextCursor ?? snapshot.data?.nextCursor;
+                      if (cursor != null && cursor.isNotEmpty) {
+                        unawaited(_loadMoreVideos(
+                          cursor,
+                          videos.map((video) => video.id).toSet(),
+                        ));
+                      }
+                    },
+                    icon: const Icon(Icons.refresh_rounded, color: Colors.white),
+                    label: const Text('Retry loading videos', style: TextStyle(color: Colors.white)),
+                    style: TextButton.styleFrom(backgroundColor: Colors.black54),
                   ),
                 ),
               ),
