@@ -1390,6 +1390,9 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
   int _activePage = 0;
   bool _appResumed = true;
   String _selectedFeedMode = 'FOR_YOU';
+  final List<PublicContentItem> _extraVideos = [];
+  String? _nextCursor;
+  bool _loadingMore = false;
   final WinnaAuthService _authService = WinnaAuthService();
 
   @override
@@ -1402,6 +1405,9 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
   }
 
   void _load() {
+    _extraVideos.clear();
+    _nextCursor = null;
+    _loadingMore = false;
     if (_selectedFeedMode == 'FOLLOWING') {
       unawaited(_loadFollowing());
       return;
@@ -1471,6 +1477,9 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
     setState(() {
       _selectedFeedMode = mode;
       _activePage = 0;
+      _extraVideos.clear();
+      _nextCursor = null;
+      _loadingMore = false;
       _future = _service.fetchPage(
         type: 'VIDEO',
         mode: mode,
@@ -1479,6 +1488,45 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
       );
     });
     if (_pageController.hasClients) _pageController.jumpToPage(0);
+  }
+
+  Future<void> _loadMoreVideos(String cursor) async {
+    if (_loadingMore || cursor.isEmpty) return;
+    final mode = _selectedFeedMode;
+    setState(() => _loadingMore = true);
+    try {
+      String? token;
+      if (mode == 'FOLLOWING' || mode == 'FOR_YOU') {
+        token = await _authService.accessToken();
+      }
+      final page = await _service.fetchPage(
+        type: 'VIDEO',
+        mode: mode,
+        accessToken: token,
+        cursor: cursor,
+        limit: 20,
+      );
+      if (!mounted || mode != _selectedFeedMode) return;
+      final knownIds = _extraVideos.map((item) => item.id).toSet();
+      final firstPageIds = (_future == null ? <String>{} : <String>{});
+      for (final item in page.items) {
+        if (knownIds.add(item.id)) _extraVideos.add(item);
+      }
+      _nextCursor = page.nextCursor;
+      if (page.items.isEmpty && page.nextCursor != null && page.nextCursor != cursor) {
+        unawaited(_loadMoreVideos(page.nextCursor!));
+      }
+    } catch (_) {
+      if (mounted && mode == _selectedFeedMode) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not load more videos. Please try again.')),
+        );
+      }
+    } finally {
+      if (mounted && mode == _selectedFeedMode) {
+        setState(() => _loadingMore = false);
+      }
+    }
   }
 
   @override
@@ -1532,9 +1580,10 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
             ),
           );
         }
-        final allVideos = (snapshot.data?.items ?? const <PublicContentItem>[])
-            .where((item) => item.mediaUrl?.isNotEmpty == true)
-            .toList(growable: false);
+        final allVideos = [
+          ...(snapshot.data?.items ?? const <PublicContentItem>[]),
+          ..._extraVideos,
+        ].where((item) => item.mediaUrl?.isNotEmpty == true).toList(growable: false);
         final videos = allVideos;
         if (allVideos.isEmpty) {
           final emptyTitle = switch (_selectedFeedMode) {
@@ -1561,7 +1610,13 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
               controller: _pageController,
               scrollDirection: Axis.vertical,
               itemCount: videos.length,
-              onPageChanged: (index) => setState(() => _activePage = index),
+              onPageChanged: (index) {
+                setState(() => _activePage = index);
+                final cursor = _nextCursor ?? snapshot.data?.nextCursor;
+                if (cursor != null && index >= videos.length - 3) {
+                  unawaited(_loadMoreVideos(cursor));
+                }
+              },
               itemBuilder: (context, index) => _WatchVideoPage(
                 key: ValueKey(videos[index].id),
                 item: videos[index],
@@ -1629,6 +1684,19 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
                 ),
               ),
             ),
+            if (_loadingMore)
+              const Positioned(
+                bottom: 14,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  ),
+                ),
+              ),
           ],
         );
       },
