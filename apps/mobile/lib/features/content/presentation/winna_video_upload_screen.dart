@@ -11,7 +11,9 @@ import 'package:video_player/video_player.dart';
 import '../../../core/network/winna_api_config.dart';
 
 class WinnaVideoUploadScreen extends StatefulWidget {
-  const WinnaVideoUploadScreen({super.key});
+  const WinnaVideoUploadScreen({super.key, this.initialFile});
+
+  final PlatformFile? initialFile;
 
   @override
   State<WinnaVideoUploadScreen> createState() => _WinnaVideoUploadScreenState();
