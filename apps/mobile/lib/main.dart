@@ -1438,6 +1438,38 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
   bool _loadingMore = false;
   bool _paginationFinished = false;
   final WinnaAuthService _authService = WinnaAuthService();
+  String _selectedCategory = 'All';
+
+  static const List<String> _watchCategories = [
+    'All', 'Music', 'Gaming', 'Sports', 'Education', 'Lifestyle', 'Comedy',
+  ];
+
+  static const Map<String, List<String>> _watchCategoryKeywords = {
+    'Music': ['music', 'song', 'audio', 'sing', 'singer', 'beat', 'dj', 'concert'],
+    'Gaming': ['game', 'gaming', 'gamer', 'playstation', 'xbox', 'mobile game'],
+    'Sports': ['sport', 'football', 'soccer', 'basketball', 'tennis', 'match', 'team'],
+    'Education': ['learn', 'lesson', 'education', 'tutorial', 'how to', 'study', 'class'],
+    'Lifestyle': ['lifestyle', 'travel', 'food', 'fashion', 'beauty', 'daily', 'fitness'],
+    'Comedy': ['comedy', 'funny', 'joke', 'humor', 'humour', 'laugh', 'prank'],
+  };
+
+  bool _matchesWatchCategory(PublicContentItem item) {
+    if (_selectedCategory == 'All') return true;
+    final keywords = _watchCategoryKeywords[_selectedCategory] ?? const <String>[];
+    final searchable = [
+      item.title ?? '', item.body ?? '', item.authorName ?? '', item.username ?? '',
+    ].join(' ').toLowerCase();
+    return keywords.any(searchable.contains);
+  }
+
+  void _selectWatchCategory(String category) {
+    if (_selectedCategory == category) return;
+    setState(() {
+      _selectedCategory = category;
+      _activePage = 0;
+    });
+    if (_pageController.hasClients) _pageController.jumpToPage(0);
+  }
 
   @override
   void initState() {
@@ -1650,7 +1682,19 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
           ...(snapshot.data?.items ?? const <PublicContentItem>[]),
           ..._extraVideos,
         ].where((item) => item.mediaUrl?.isNotEmpty == true).toList(growable: false);
-        final videos = allVideos;
+        final videos = allVideos.where(_matchesWatchCategory).toList(growable: false);
+        if (allVideos.isNotEmpty && videos.isEmpty) {
+          return _WatchMessage(
+            icon: Icons.filter_alt_off_outlined,
+            title: 'No videos found in $_selectedCategory',
+            message: 'Try another category or choose All to see more videos.',
+            action: TextButton.icon(
+              onPressed: () => _selectWatchCategory('All'),
+              icon: const Icon(Icons.clear),
+              label: const Text('Clear category'),
+            ),
+          );
+        }
         if (allVideos.isEmpty) {
           final emptyTitle = switch (_selectedFeedMode) {
             'FOLLOWING' => 'No videos from followed creators yet',
@@ -1727,6 +1771,46 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
                         onTap: () => _selectFeedMode('TRENDING'),
                       ),
                     ],
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 58,
+              left: 12,
+              right: 12,
+              child: SafeArea(
+                child: SizedBox(
+                  height: 38,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _watchCategories.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 7),
+                    itemBuilder: (context, index) {
+                      final category = _watchCategories[index];
+                      final selected = _selectedCategory == category;
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: () => _selectWatchCategory(category),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: selected ? _blue : Colors.black54,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: selected ? _blue : Colors.white30),
+                          ),
+                          child: Text(
+                            category,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
               ),
