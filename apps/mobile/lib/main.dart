@@ -463,7 +463,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     final pages = <Widget>[
       _HomeTab(onOpenInbox: _openInbox, onAddStory: _handleAddStory, onRequireAuth: _ensureSignedIn, isVisible: _selectedIndex == 0),
       _DiscoverTab(onRequireAuth: _ensureSignedIn),
-      const _WatchTab(),
+      _WatchTab(isVisible: _selectedIndex == 2),
       _ListenTab(isVisible: _selectedIndex == 3),
       _ProfileTab(key: ValueKey(_profileRefreshKey), locale: widget.locale, onLocaleChanged: widget.onLocaleChanged, onOpenAccount: _openAccount, authService: _authService, onSessionChanged: _profileSessionChanged),
     ];
@@ -1324,21 +1324,26 @@ class _ListenTabState extends State<_ListenTab> {
 }
 
 class _WatchTab extends StatefulWidget {
-  const _WatchTab();
+  const _WatchTab({required this.isVisible});
+
+  final bool isVisible;
 
   @override
   State<_WatchTab> createState() => _WatchTabState();
 }
 
-class _WatchTabState extends State<_WatchTab> {
+class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
   late final PublicFeedService _service;
   Future<PublicFeedPage>? _future;
   final PageController _pageController = PageController();
   int _activePage = 0;
+  bool _appResumed = true;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _appResumed = WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     _service = PublicFeedService();
     if (WinnaApiConfig.isConfigured) _load();
   }
@@ -1348,7 +1353,20 @@ class _WatchTabState extends State<_WatchTab> {
   }
 
   @override
+  void didUpdateWidget(covariant _WatchTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isVisible != widget.isVisible) setState(() {});
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final resumed = state == AppLifecycleState.resumed;
+    if (_appResumed != resumed && mounted) setState(() => _appResumed = resumed);
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _pageController.dispose();
     _service.close();
     super.dispose();
@@ -1403,7 +1421,7 @@ class _WatchTabState extends State<_WatchTab> {
           itemBuilder: (context, index) => _WatchVideoPage(
             key: ValueKey(videos[index].id),
             item: videos[index],
-            isActive: index == _activePage,
+            isActive: widget.isVisible && _appResumed && index == _activePage,
           ),
         );
       },
@@ -1521,6 +1539,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
         children: [
           if (controller != null && controller.value.isInitialized)
             GestureDetector(
+              behavior: HitTestBehavior.opaque,
               onTap: () {
                 if (controller.value.isPlaying) {
                   unawaited(controller.pause());
@@ -1546,6 +1565,58 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
                     ])
                   : const CircularProgressIndicator(color: _blue),
             ),
+          if (controller != null && controller.value.isInitialized) ...[
+            Positioned(
+              top: 12,
+              right: 12,
+              child: SafeArea(
+                child: ValueListenableBuilder<VideoPlayerValue>(
+                  valueListenable: controller,
+                  builder: (context, value, child) => Material(
+                    color: Colors.black45,
+                    shape: const CircleBorder(),
+                    child: IconButton(
+                      tooltip: value.volume > 0 ? 'Mute video' : 'Unmute video',
+                      onPressed: () => unawaited(controller.setVolume(value.volume > 0 ? 0 : 1)),
+                      icon: Icon(
+                        value.volume > 0 ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 14,
+              right: 14,
+              bottom: 88,
+              child: ValueListenableBuilder<VideoPlayerValue>(
+                valueListenable: controller,
+                builder: (context, value, child) {
+                  final durationMs = value.duration.inMilliseconds;
+                  final positionMs = value.position.inMilliseconds.clamp(0, durationMs > 0 ? durationMs : 1);
+                  return SliderTheme(
+                    data: SliderTheme.of(context).copyWith(
+                      trackHeight: 2,
+                      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
+                      overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
+                    ),
+                    child: Slider(
+                      value: positionMs.toDouble(),
+                      min: 0,
+                      max: durationMs > 0 ? durationMs.toDouble() : 1,
+                      activeColor: _blue,
+                      inactiveColor: Colors.white38,
+                      onChanged: durationMs > 0
+                          ? (value) => controller.seekTo(Duration(milliseconds: value.round()))
+                          : null,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
           Positioned(
             left: 18,
             right: 18,
