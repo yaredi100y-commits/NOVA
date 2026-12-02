@@ -641,6 +641,36 @@ class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
                                                 Text(replyName, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                                                 const SizedBox(height: 3),
                                                 Text(reply['body']?.toString() ?? ''),
+                                                const SizedBox(height: 3),
+                                                Builder(builder: (context) {
+                                                  final replyReactions = reply['reactions'] is List
+                                                      ? reply['reactions'] as List
+                                                      : const [];
+                                                  final replyLiked = replyReactions.whereType<Map>()
+                                                      .any((reaction) => reaction['type']?.toString() == 'LIKE');
+                                                  final replyCount = reply['_count'] is Map
+                                                      ? (reply['_count'] as Map)['reactions'] ?? 0
+                                                      : 0;
+                                                  return Align(
+                                                    alignment: Alignment.centerLeft,
+                                                    child: TextButton.icon(
+                                                      onPressed: () => _toggleCommentLike(
+                                                        Map<String, dynamic>.from(reply),
+                                                      ),
+                                                      icon: Icon(
+                                                        replyLiked ? Icons.favorite : Icons.favorite_border,
+                                                        size: 15,
+                                                        color: replyLiked ? Colors.redAccent : Colors.black54,
+                                                      ),
+                                                      label: Text('$replyCount'),
+                                                      style: TextButton.styleFrom(
+                                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                                        minimumSize: Size.zero,
+                                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                                      ),
+                                                    ),
+                                                  );
+                                                }),
                                               ],
                                             ),
                                           ),
