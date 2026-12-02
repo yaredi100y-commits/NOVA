@@ -3,10 +3,11 @@ import {
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { LiveSessionStatus } from '@prisma/client';
-import { AccessToken, RoomServiceClient } from 'livekit-server-sdk';
+import { AccessToken, RoomServiceClient, WebhookReceiver } from 'livekit-server-sdk';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
@@ -60,6 +61,39 @@ export class LiveSessionsService {
       canPublishData: canPublish,
     });
     return token.toJwt();
+  }
+
+  async handleWebhook(rawBody: string, authorization?: string) {
+    const apiKey = this.config.get<string>('LIVEKIT_API_KEY')?.trim();
+    const apiSecret = this.config.get<string>('LIVEKIT_API_SECRET')?.trim();
+    if (!apiKey || !apiSecret) {
+      throw new ServiceUnavailableException('Live streaming is not configured');
+    }
+
+    let event;
+    try {
+      event = await new WebhookReceiver(apiKey, apiSecret).receive(
+        rawBody,
+        authorization,
+      );
+    } catch {
+      throw new UnauthorizedException('Invalid LiveKit webhook signature');
+    }
+
+    if (event.event === 'room_finished' && event.room?.name) {
+      await this.prisma.liveSession.updateMany({
+        where: {
+          id: event.room.name,
+          status: LiveSessionStatus.LIVE,
+        },
+        data: {
+          status: LiveSessionStatus.ENDED,
+          endedAt: new Date(),
+        },
+      });
+    }
+
+    return { received: true };
   }
 
   async start(userId: string, title?: string) {
