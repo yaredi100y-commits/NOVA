@@ -2404,7 +2404,7 @@ class _WatchVideoPage extends StatefulWidget {
   State<_WatchVideoPage> createState() => _WatchVideoPageState();
 }
 
-class _WatchVideoPageState extends State<_WatchVideoPage> {
+class _WatchVideoPageState extends State<_WatchVideoPage> with WidgetsBindingObserver {
   VideoPlayerController? _controller;
   final GlobalKey<_WatchVideoActionsState> _actionsKey = GlobalKey<_WatchVideoActionsState>();
   bool _showLikeBurst = false;
@@ -2422,9 +2422,29 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _viewService = PublicFeedService();
     _viewAuthService = WinnaAuthService();
-    if (widget.isActive) unawaited(_initialize());
+    if (widget.isActive && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+      unawaited(_initialize());
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final controller = _controller;
+    if (state != AppLifecycleState.resumed) {
+      if (controller != null && controller.value.isInitialized) {
+        unawaited(controller.pause());
+      }
+      return;
+    }
+    if (!widget.isActive) return;
+    if (controller == null || !controller.value.isInitialized) {
+      unawaited(_initialize());
+    } else {
+      unawaited(controller.play());
+    }
   }
 
   Future<void> _disposePlaybackController() async {
@@ -2477,7 +2497,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
           _completionPending = false;
           _lastReportedSecond = 0;
         });
-        if (widget.isActive) await controller.play();
+        if (widget.isActive && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {\n          await controller.play();\n        }
         return;
       } catch (_) {
         if (controller != null) {
@@ -2610,6 +2630,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
       }
       return;
     }
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
     if (controller == null || !controller.value.isInitialized) {
       unawaited(_initialize());
       return;
@@ -2619,6 +2640,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     final controller = _controller;
     if (controller != null) {
       controller.removeListener(_handlePlaybackProgress);
