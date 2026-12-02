@@ -2590,7 +2590,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
                     padding: const EdgeInsets.symmetric(vertical: 3),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       if (widget.item.isLive || widget.item.isOnline) ...[
-                        _WinnaFeedCreatorAvatar(imageUrl: widget.item.avatarUrl ?? '', isLive: true, isOnline: widget.item.isOnline, radius: 15),
+                        _WinnaFeedCreatorAvatar(imageUrl: widget.item.avatarUrl ?? '', isLive: widget.item.isLive, isOnline: widget.item.isOnline, radius: 15),
                         const SizedBox(width: 8),
                       ],
                       Flexible(
