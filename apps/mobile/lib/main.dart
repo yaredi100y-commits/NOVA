@@ -575,6 +575,83 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
   }
 }
 
+
+class _WinnaFeedCreatorAvatar extends StatefulWidget {
+  const _WinnaFeedCreatorAvatar({
+    required this.imageUrl,
+    required this.isLive,
+    required this.radius,
+  });
+
+  final String imageUrl;
+  final bool isLive;
+  final double radius;
+
+  @override
+  State<_WinnaFeedCreatorAvatar> createState() => _WinnaFeedCreatorAvatarState();
+}
+
+class _WinnaFeedCreatorAvatarState extends State<_WinnaFeedCreatorAvatar>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _rotation;
+
+  @override
+  void initState() {
+    super.initState();
+    _rotation = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200));
+    if (widget.isLive) _rotation.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant _WinnaFeedCreatorAvatar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isLive && !oldWidget.isLive) {
+      _rotation.repeat();
+    } else if (!widget.isLive && oldWidget.isLive) {
+      _rotation.stop();
+      _rotation.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _rotation.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final avatar = CircleAvatar(
+      radius: widget.radius - (widget.isLive ? 3 : 0),
+      backgroundColor: const Color(0xFFE7F6FD),
+      backgroundImage: widget.imageUrl.trim().isNotEmpty ? NetworkImage(widget.imageUrl) : null,
+      child: widget.imageUrl.trim().isEmpty
+          ? const Icon(Icons.person_outline, color: _blue, size: 20)
+          : null,
+    );
+    if (!widget.isLive) return avatar;
+    return AnimatedBuilder(
+      animation: _rotation,
+      builder: (context, child) => Transform.rotate(
+        angle: _rotation.value * 6.283185307179586,
+        child: Container(
+          width: widget.radius * 2,
+          height: widget.radius * 2,
+          padding: const EdgeInsets.all(2.5),
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: SweepGradient(colors: [Color(0xFF20BFFF), Color(0xFF8B5CF6), Color(0xFF20BFFF)]),
+          ),
+          child: Transform.rotate(
+            angle: -_rotation.value * 6.283185307179586,
+            child: CircleAvatar(backgroundColor: Colors.white, child: avatar),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _HomeTab extends StatefulWidget {
   const _HomeTab({required this.onOpenInbox, required this.onAddStory, required this.onRequireAuth, required this.isVisible});
   final VoidCallback onOpenInbox;
@@ -899,14 +976,10 @@ class _PublicPostCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              const CircleAvatar(
-                radius: 18,
-                backgroundColor: Color(0xFF243653),
-                child: Icon(Icons.person_outline, color: _blue, size: 20),
-              ),
+              _WinnaFeedCreatorAvatar(imageUrl: item.avatarUrl ?? '', isLive: item.isLive, radius: 18),
               const SizedBox(width: 10),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(author, style: const TextStyle(fontWeight: FontWeight.bold)),
+                Text(author, style: TextStyle(fontWeight: FontWeight.bold, color: item.isLive ? const Color(0xFF8B5CF6) : const Color(0xFF111827))),
                 if (username != null && username.isNotEmpty)
                   Text('@$username', style: const TextStyle(color: Colors.black54, fontSize: 12)),
               ])),
@@ -2354,9 +2427,13 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 3),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      if (widget.item.isLive) ...[
+                        _WinnaFeedCreatorAvatar(imageUrl: widget.item.avatarUrl ?? '', isLive: true, radius: 15),
+                        const SizedBox(width: 8),
+                      ],
                       Flexible(
-                        child: Text(author, style: const TextStyle(
-                          color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16,
+                        child: Text(author, style: TextStyle(
+                          color: widget.item.isLive ? const Color(0xFFB794F6) : Colors.white, fontWeight: FontWeight.bold, fontSize: 16,
                           decoration: TextDecoration.underline,
                           decorationColor: Colors.white70,
                         )),
