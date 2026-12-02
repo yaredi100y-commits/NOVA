@@ -3470,26 +3470,31 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
             ),
             if (canFollow)
               Positioned(
-                bottom: 0,
-                child: GestureDetector(
-                  onTap: _followLoading ? null : _toggleFollow,
-                  child: Container(
-                    width: 21,
-                    height: 21,
-                    decoration: BoxDecoration(
-                      color: _blue,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 1.5),
+                bottom: -1,
+                child: Semantics(
+                  button: true,
+                  label: 'Follow creator',
+                  child: GestureDetector(
+                    onTap: _followLoading ? null : _toggleFollow,
+                    child: Container(
+                      width: 22,
+                      height: 22,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: _blue,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2),
+                      ),
+                      child: _followLoading
+                          ? const Padding(
+                              padding: EdgeInsets.all(4),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 1.5,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.add, color: Colors.white, size: 16),
                     ),
-                    child: _followLoading
-                        ? const Padding(
-                            padding: EdgeInsets.all(4),
-                            child: CircularProgressIndicator(
-                              strokeWidth: 1.5,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Icon(Icons.add, color: Colors.white, size: 16),
                   ),
                 ),
               ),
