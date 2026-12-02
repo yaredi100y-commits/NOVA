@@ -18,6 +18,9 @@ Future<void> showWinnaCommentsSheet({
     isScrollControlled: true,
     backgroundColor: Colors.white,
     useSafeArea: true,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+    ),
     builder: (_) => _WinnaCommentsSheet(
       profileService: profileService,
       contentId: contentId,
@@ -556,10 +559,30 @@ class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
           height: MediaQuery.of(context).size.height * 0.72,
           child: Column(children: [
             Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(children: [
-                const Expanded(child: Text('Comments', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
-                IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
+              padding: const EdgeInsets.fromLTRB(16, 10, 12, 12),
+              child: Column(children: [
+                Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFD5DDE5),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(children: [
+                  Expanded(
+                    child: Text(
+                      'Comments${_comments.isEmpty ? '' : ' · ${_comments.length}'}',
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Close comments',
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close),
+                  ),
+                ]),
               ]),
             ),
             const Divider(height: 1),
@@ -572,7 +595,25 @@ class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
                           TextButton(onPressed: _load, child: const Text('Retry')),
                         ]))
                       : _comments.isEmpty
-                          ? const Center(child: Text('No comments yet. Start the conversation.'))
+                          ? Center(child: Padding(
+                              padding: const EdgeInsets.all(28),
+                              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                                Container(
+                                  width: 58,
+                                  height: 58,
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFEAF6FF),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(Icons.chat_bubble_outline, color: _detailBlue, size: 28),
+                                ),
+                                const SizedBox(height: 12),
+                                const Text('Be the first to comment', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                                const SizedBox(height: 4),
+                                const Text('Start a conversation about this post.', textAlign: TextAlign.center,
+                                  style: TextStyle(color: Colors.black54, fontSize: 13)),
+                              ]),
+                            ))
                           : ListView.separated(
                               controller: _commentsScrollController,
                               padding: const EdgeInsets.all(16),
@@ -754,7 +795,21 @@ class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
                   decoration: InputDecoration(
                     hintText: _replyToName == null ? 'Write a comment…' : 'Replying to $_replyToName…',
                     counterText: '',
-                    border: OutlineInputBorder(),
+                    filled: true,
+                    fillColor: const Color(0xFFF3F6FA),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(24),
+                      borderSide: BorderSide.none,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(24),
+                      borderSide: BorderSide.none,
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(24),
+                      borderSide: const BorderSide(color: _detailBlue, width: 1.2),
+                    ),
                   ),
                 )),
                 const SizedBox(width: 8),
