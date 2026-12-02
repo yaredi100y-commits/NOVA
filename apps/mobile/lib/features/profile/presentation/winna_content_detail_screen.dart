@@ -394,6 +394,8 @@ class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
   List<Map<String, dynamic>> _comments = [];
   bool _loading = true;
   bool _sending = false;
+  String? _replyToCommentId;
+  String? _replyToName;
   String? _error;
 
   @override
@@ -434,8 +436,14 @@ class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
     if (body.isEmpty || _sending) return;
     setState(() => _sending = true);
     try {
-      await widget.profileService.createContentComment(widget.contentId, body);
+      final replyId = _replyToCommentId;
+      if (replyId == null) {
+        await widget.profileService.createContentComment(widget.contentId, body);
+      } else {
+        await widget.profileService.createCommentReply(replyId, body);
+      }
       _controller.clear();
+      if (mounted) setState(() { _replyToCommentId = null; _replyToName = null; });
       await _load();
     } catch (error) {
       if (mounted) {
@@ -511,6 +519,55 @@ class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
                                     Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
                                     const SizedBox(height: 4),
                                     Text(comment['body']?.toString() ?? ''),
+                                    const SizedBox(height: 4),
+                                    Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: TextButton(
+                                        style: TextButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                          minimumSize: Size.zero,
+                                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                        onPressed: () {
+                                          setState(() {
+                                            _replyToCommentId = comment['id']?.toString();
+                                            _replyToName = name;
+                                          });
+                                          FocusScope.of(context).requestFocus(FocusNode());
+                                        },
+                                        child: const Text('Reply', style: TextStyle(fontSize: 12)),
+                                      ),
+                                    ),
+                                    if (comment['replies'] is List)
+                                      ...((comment['replies'] as List).whereType<Map>().map((reply) {
+                                        final replyAuthor = reply['author'] is Map
+                                            ? Map<String, dynamic>.from(reply['author'] as Map)
+                                            : <String, dynamic>{};
+                                        final replyProfile = replyAuthor['profile'] is Map
+                                            ? Map<String, dynamic>.from(replyAuthor['profile'] as Map)
+                                            : <String, dynamic>{};
+                                        final replyName = replyProfile['displayName']?.toString() ??
+                                            replyProfile['username']?.toString() ?? 'WINNA user';
+                                        return Padding(
+                                          padding: const EdgeInsets.only(left: 18, top: 6),
+                                          child: Container(
+                                            width: double.infinity,
+                                            padding: const EdgeInsets.all(10),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFF3F6FA),
+                                              borderRadius: BorderRadius.circular(10),
+                                            ),
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(replyName, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                                                const SizedBox(height: 3),
+                                                Text(reply['body']?.toString() ?? ''),
+                                              ],
+                                            ),
+                                          ),
+                                        );
+                                      })),
                                   ],
                                   ),
                                 );
@@ -518,6 +575,14 @@ class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
                             ),
             ),
             const Divider(height: 1),
+            if (_replyToCommentId != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
+                child: Row(children: [
+                  Expanded(child: Text('Replying to ${_replyToName ?? 'comment'}', style: const TextStyle(color: _detailBlue, fontSize: 12))),
+                  TextButton(onPressed: () => setState(() { _replyToCommentId = null; _replyToName = null; }), child: const Text('Cancel')),
+                ]),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
               child: Row(children: [
@@ -527,7 +592,7 @@ class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
                   maxLines: 4,
                   maxLength: 2000,
                   decoration: const InputDecoration(
-                    hintText: 'Write a comment…',
+                    hintText: _replyToName == null ? 'Write a comment…' : 'Replying to $_replyToName…',
                     counterText: '',
                     border: OutlineInputBorder(),
                   ),
