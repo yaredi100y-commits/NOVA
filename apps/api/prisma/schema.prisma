@@ -867,8 +867,10 @@ model MessageReceipt {
 model UserPresence {
   userId String @id @map("user_id") @db.Uuid
   lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  isOnline Boolean @default(false) @map("is_online")
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([lastSeenAt])
+  @@index([isOnline, lastSeenAt])
   @@map("user_presence")
 }
 
