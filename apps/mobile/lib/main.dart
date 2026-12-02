@@ -3104,6 +3104,7 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
   bool _reporting = false;
   bool _followStatusLoaded = false;
   bool _isFollowing = false;
+  bool _followPending = false;
   bool _isSelf = false;
 
   @override
@@ -3121,7 +3122,8 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
       if (!mounted) return;
       setState(() {
         _isFollowing = follow['isFollowing'] == true;
-        _isSelf = follow['isSelf'] == true;
+        _followPending = follow['status']?.toString() == 'PENDING';
+        _isSelf = follow['isSelf'] == true || follow['status']?.toString() == 'SELF';
         _followStatusLoaded = true;
       });
     } catch (_) {
@@ -3266,11 +3268,25 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
     try {
       if (_isFollowing) {
         await _service.unfollowUser(creatorId);
+        if (!mounted) return;
+        setState(() {
+          _isFollowing = false;
+          _followPending = false;
+        });
       } else {
-        await _service.followUser(creatorId);
+        final result = await _service.followUser(creatorId);
+        if (!mounted) return;
+        final status = result['status']?.toString();
+        setState(() {
+          _isFollowing = status == 'ACCEPTED';
+          _followPending = status == 'PENDING';
+        });
+        if (_followPending) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Follow request sent')),
+          );
+        }
       }
-      if (!mounted) return;
-      setState(() => _isFollowing = !_isFollowing);
     } catch (error) {
       _showError('Could not update follow', error);
     } finally {
@@ -3443,7 +3459,7 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
 
   Widget _creatorFollowAvatar() {
     final avatarUrl = widget.item.avatarUrl?.trim() ?? '';
-    final canFollow = !_isSelf && !_isFollowing;
+    final canFollow = !_isSelf && !_isFollowing && !_followPending;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: SizedBox(
@@ -3468,6 +3484,25 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
                   ? const Icon(Icons.person, color: Colors.white, size: 25)
                   : null,
             ),
+            if (!_isSelf && _followPending)
+              Positioned(
+                bottom: -1,
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: _blue,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 2),
+                  ),
+                  child: const Icon(
+                    Icons.schedule,
+                    color: Colors.white,
+                    size: 14,
+                  ),
+                ),
+              ),
             if (canFollow)
               Positioned(
                 bottom: -1,
