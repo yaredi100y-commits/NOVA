@@ -1706,7 +1706,7 @@ class _WatchVideoSearchDelegate extends SearchDelegate<PublicContentItem?> {
   @override
   Widget buildLeading(BuildContext context) => IconButton(
     tooltip: 'Close search',
-    onPressed: () => close(context, null),
+    onPressed: () => Navigator.of(context).pop(),
     icon: const Icon(Icons.arrow_back),
   );
 
@@ -1743,7 +1743,7 @@ class _WatchVideoSearchDelegate extends SearchDelegate<PublicContentItem?> {
                 ? '@${video.username!.trim()}'
                 : creator,
           ),
-          onTap: () => close(context, video),
+          onTap: () => Navigator.of(context).pop(video),
         );
       },
     );
