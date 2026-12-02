@@ -200,7 +200,7 @@ class _WinnaLiveRoomScreenState extends State<WinnaLiveRoomScreen> {
           Text('Live connection failed\n$_error',textAlign:TextAlign.center,style:const TextStyle(color:Colors.white)),
           const SizedBox(height:14),
           OutlinedButton.icon(
-            onPressed:_ending?null:(){setState(()=>_connecting=true);_connect();},
+            onPressed:_ending||_connecting?null:(){setState((){_connecting=true;_error=null;});_connect();},
             icon:const Icon(Icons.refresh),label:const Text('Retry connection'),
             style:OutlinedButton.styleFrom(foregroundColor:Colors.white,side:const BorderSide(color:Colors.white70)),
           ),
