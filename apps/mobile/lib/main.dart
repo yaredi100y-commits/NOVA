@@ -2497,7 +2497,9 @@ class _WatchVideoPageState extends State<_WatchVideoPage> with WidgetsBindingObs
           _completionPending = false;
           _lastReportedSecond = 0;
         });
-        if (widget.isActive && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {\n          await controller.play();\n        }
+        if (widget.isActive && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+          await controller.play();
+        }
         return;
       } catch (_) {
         if (controller != null) {
