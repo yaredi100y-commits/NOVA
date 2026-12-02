@@ -3426,30 +3426,30 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
 
   Widget _button(IconData icon, String label, VoidCallback onTap, {bool active = false}) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 6),
       child: Tooltip(
         message: label,
         child: InkWell(
           onTap: _busy ? null : onTap,
           borderRadius: BorderRadius.circular(24),
           child: SizedBox(
-            width: 52,
+            width: 48,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               AnimatedContainer(
                 duration: const Duration(milliseconds: 160),
-                width: 42,
-                height: 42,
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
                   color: active ? Colors.white : Colors.black54,
                   shape: BoxShape.circle,
                   border: Border.all(color: active ? _blue : Colors.white38, width: active ? 1.6 : 1),
                   boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 7, offset: Offset(0, 2))],
                 ),
-                child: Icon(icon, color: active ? _blue : Colors.white, size: 23),
+                child: Icon(icon, color: active ? _blue : Colors.white, size: 21),
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: 2),
               Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(
-                color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700,
+                color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700,
                 shadows: [Shadow(color: Colors.black87, blurRadius: 5)],
               )),
             ]),
@@ -3461,7 +3461,7 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
 
   Widget _shareActionMenu() {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 6),
       child: PopupMenuButton<String>(
         tooltip: 'Share options',
         onSelected: (value) {
@@ -3504,7 +3504,7 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
           ),
         ],
         child: const SizedBox(
-          width: 52,
+          width: 48,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             DecoratedBox(
               decoration: BoxDecoration(
@@ -3513,14 +3513,14 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
                 border: Border.fromBorderSide(BorderSide(color: Colors.white24)),
               ),
               child: SizedBox(
-                width: 42,
-                height: 42,
-                child: Icon(Icons.share_outlined, color: Colors.white, size: 23),
+                width: 38,
+                height: 38,
+                child: Icon(Icons.share_outlined, color: Colors.white, size: 21),
               ),
             ),
-            SizedBox(height: 4),
+            SizedBox(height: 2),
             Text('Share', maxLines: 1, style: TextStyle(
-              color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700,
+              color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700,
               shadows: [Shadow(color: Colors.black87, blurRadius: 5)],
             )),
           ]),
