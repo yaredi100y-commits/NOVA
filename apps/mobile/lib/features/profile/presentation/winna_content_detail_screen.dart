@@ -1,5 +1,6 @@
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:video_player/video_player.dart';
 
@@ -26,6 +27,17 @@ class WinnaContentDetailScreen extends StatefulWidget {
 }
 
 class _WinnaContentDetailScreenState extends State<WinnaContentDetailScreen> {
+  String _formatCommentTime(dynamic value) {
+    if (value == null) return '';
+    final parsed = DateTime.tryParse(value.toString());
+    if (parsed == null) return '';
+    final difference = DateTime.now().difference(parsed.toLocal());
+    if (difference.isNegative || difference.inSeconds < 60) return 'now';
+    if (difference.inMinutes < 60) return '${difference.inMinutes}m';
+    if (difference.inHours < 24) return '${difference.inHours}h';
+    if (difference.inDays < 7) return '${difference.inDays}d';
+    return DateFormat('d MMM').format(parsed.toLocal());
+  }
   Map<String, dynamic>? _item;
   VideoPlayerController? _video;
   final AudioPlayer _audio = AudioPlayer();
@@ -583,7 +595,18 @@ class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
                                   child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                                    Row(
+                                      children: [
+                                        Flexible(
+                                          child: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          _formatCommentTime(comment['createdAt']),
+                                          style: const TextStyle(fontSize: 11, color: Colors.black45),
+                                        ),
+                                      ],
+                                    ),
                                     const SizedBox(height: 4),
                                     Text(comment['body']?.toString() ?? ''),
                                     const SizedBox(height: 4),
@@ -638,7 +661,18 @@ class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
                                             child: Column(
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: [
-                                                Text(replyName, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                                                Row(
+                                                  children: [
+                                                    Flexible(
+                                                      child: Text(replyName, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                                                    ),
+                                                    const SizedBox(width: 7),
+                                                    Text(
+                                                      _formatCommentTime(reply['createdAt']),
+                                                      style: const TextStyle(fontSize: 10, color: Colors.black45),
+                                                    ),
+                                                  ],
+                                                ),
                                                 const SizedBox(height: 3),
                                                 Text(reply['body']?.toString() ?? ''),
                                                 const SizedBox(height: 3),
