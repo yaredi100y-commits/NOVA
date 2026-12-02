@@ -28,7 +28,7 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
   String _visibility = 'PUBLIC';
   String _publishAs = 'WATCH';
   String _storyExpiry = 'ONE_DAY';
-  String _stage = 'Choose a video to get started';
+  String _stage = 'Choose a photo or video to get started';
   bool _busy = false;
 
   String get _base => WinnaApiConfig.baseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
@@ -43,8 +43,8 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
       if (!mounted || result == null || result.files.isEmpty) return;
       final file = result.files.single;
       final ext = file.extension?.toLowerCase();
-      if (!['mp4', 'webm'].contains(ext)) {
-        _message('Choose an MP4 or WebM video.');
+      if (!['mp4', 'webm', 'jpg', 'jpeg', 'png', 'webp'].contains(ext)) {
+        _message('Choose an MP4, WebM, JPG, PNG or WebP file.');
         return;
       }
       if (file.size < 1 || file.size > 500 * 1024 * 1024 ||
@@ -57,13 +57,33 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
         _previewError = null;
         _stage = 'Ready to upload';
       });
-      if (_isVideo(file)) {\n        await _loadPreview(file);\n      } else {\n        final previous = _previewController;\n        _previewController = null;\n        if (previous != null) await previous.dispose();\n      }
+      if (_isVideo(file)) {
+        await _loadPreview(file);
+      } else {
+        final previous = _previewController;
+        _previewController = null;
+        if (previous != null) await previous.dispose();
+      }
     } catch (error) {
-      _message('Could not select video: ' + error.toString());
+      _message('Could not select media: ' + error.toString());
     }
   }
 
-  bool _isVideo(PlatformFile file) =>\n      const ['mp4', 'webm'].contains(file.extension?.toLowerCase());\n\n  String _mimeType(PlatformFile file) {\n    switch (file.extension?.toLowerCase()) {\n      case 'webm': return 'video/webm';\n      case 'jpg':\n      case 'jpeg': return 'image/jpeg';\n      case 'png': return 'image/png';\n      case 'webp': return 'image/webp';\n      default: return 'video/mp4';\n    }\n  }\n\n  Future<void> _loadPreview(PlatformFile file) async {
+  bool _isVideo(PlatformFile file) =>
+      const ['mp4', 'webm'].contains(file.extension?.toLowerCase());
+
+  String _mimeType(PlatformFile file) {
+    switch (file.extension?.toLowerCase()) {
+      case 'webm': return 'video/webm';
+      case 'jpg':
+      case 'jpeg': return 'image/jpeg';
+      case 'png': return 'image/png';
+      case 'webp': return 'image/webp';
+      default: return 'video/mp4';
+    }
+  }
+
+  Future<void> _loadPreview(PlatformFile file) async {
     final previous = _previewController;
     _previewController = null;
     if (previous != null) await previous.dispose();
@@ -186,8 +206,7 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
       final file = File(selected.path!);
       if (!await file.exists()) throw Exception('The selected video is unavailable.');
       final size = await file.length();
-      final mime = selected.extension?.toLowerCase() == 'webm'
-          ? 'video/webm' : 'video/mp4';
+      final mime = _mimeType(selected);
 
       final created = await _request('POST', 'media/uploads', token, {
         'purpose': 'CONTENT',
@@ -215,7 +234,8 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
       await _request('POST', 'media/uploads/' + Uri.encodeComponent(id) + '/complete', token);
       await _waitReady(id, token);
 
-      if (mounted) setState(() => _stage = _publishAs == 'STORY'\n          ? 'Publishing Story…' : 'Publishing Post…');
+      if (mounted) setState(() => _stage = _publishAs == 'STORY'
+          ? 'Publishing Story…' : 'Publishing Post…');
       final caption = _caption.text.trim();
       if (_publishAs == 'STORY') {
         await _request('POST', 'stories', token, {
@@ -238,7 +258,7 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
     } catch (error) {
       if (mounted) {
         setState(() => _stage = 'Upload did not finish');
-        _message('Could not publish video: ' + error.toString());
+        _message('Could not publish media: ' + error.toString());
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -284,7 +304,9 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(_file == null ? Icons.add_photo_alternate_outlined :\n                      (_isVideo(_file!) ? Icons.video_library_outlined : Icons.image_outlined),\n                      size: 48, color: _blue),
+                    Icon(_file == null ? Icons.add_photo_alternate_outlined :
+                      (_isVideo(_file!) ? Icons.video_library_outlined : Icons.image_outlined),
+                      size: 48, color: _blue),
                     const SizedBox(height: 12),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
