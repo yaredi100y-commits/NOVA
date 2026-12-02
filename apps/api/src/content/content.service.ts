@@ -30,7 +30,8 @@ export class ContentService {
     body?: string | null;
     mediaObjectKey?: string | null;
   }) {
-    if ((type === ContentType.POST || type === ContentType.ARTICLE) && !data.body?.trim()) {
+    if ((type === ContentType.POST && !data.mediaObjectKey?.trim() && !data.body?.trim()) ||
+        (type === ContentType.ARTICLE && !data.body?.trim())) {
       throw new BadRequestException('Text content requires a body');
     }
     if (type === ContentType.ARTICLE && !data.title?.trim()) {
@@ -67,10 +68,11 @@ export class ContentService {
         thumbnailObjectKey: processedThumbnailKey,
         durationSeconds: mediaAsset?.durationSeconds ?? input.durationSeconds,
         allowComments: input.allowComments ?? true,
+        allowDownloads: input.allowDownloads ?? true,
         status: publish ? ContentStatus.PUBLISHED : ContentStatus.DRAFT,
         publishedAt,
       },
-      include: { author: { select: { id: true, profile: { select: { displayName: true, username: true, avatarObjectKey: true, isPrivate: true } } } } },
+      include: { author: { select: { id: true, presence: { select: { lastSeenAt: true } }, profile: { select: { displayName: true, username: true, avatarObjectKey: true, isPrivate: true } } } } },
     });
     return this.presentContentItem(created);
   }
@@ -80,7 +82,7 @@ export class ContentService {
     authorId: string;
     mediaObjectKey: string | null;
     thumbnailObjectKey: string | null;
-    author?: { id: string; profile?: { avatarObjectKey: string | null } | null } | null;
+    author?: { id: string; profile?: { avatarObjectKey: string | null } | null; presence?: { lastSeenAt: Date } | null } | null;
   }>(item: T) {
     const { mediaObjectKey, thumbnailObjectKey, author, ...safeItem } = item;
     const media = mediaObjectKey
@@ -95,12 +97,15 @@ export class ContentService {
     const avatar = author && profile?.avatarObjectKey
       ? await this.media.createProfileImageDeliveryUrl(author.id, profile.avatarObjectKey)
       : null;
+    const lastSeenAt = author?.presence?.lastSeenAt ?? null;
+    const isOnline = !!lastSeenAt && Date.now() - lastSeenAt.getTime() < 90000;
     const presentedAuthor = author && profile
       ? (() => {
           const { avatarObjectKey, ...safeProfile } = profile;
           return {
             ...author,
-            profile: { ...safeProfile, avatarUrl: avatar ?? null },
+            profile: { ...safeProfile, avatarUrl: avatar ?? null, isOnline },
+            isOnline,
           };
         })()
       : author;
@@ -121,10 +126,52 @@ export class ContentService {
     return Promise.all(items.map((item) => this.presentContentItem(item)));
   }
 
+  async listUserContent(viewerId: string, authorId: string) {
+    const author = await this.prisma.user.findFirst({
+      where: { id: authorId, status: 'ACTIVE', deletedAt: null },
+      select: { id: true, profile: { select: { isPrivate: true } } },
+    });
+    if (!author?.profile) throw new NotFoundException('Profile not found');
+    if (!(await this.follows.canViewPrivateProfile(viewerId, authorId))) {
+      throw new ForbiddenException('Approval is required to view this profile content');
+    }
+    const candidates = await this.prisma.contentItem.findMany({
+      where: {
+        authorId,
+        status: ContentStatus.PUBLISHED,
+        visibility: { in: [ContentVisibility.PUBLIC, ContentVisibility.FOLLOWERS] },
+        publishedAt: { not: null },
+      },
+      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+      take: 50,
+      include: {
+        author: {
+          select: {
+            id: true,
+            status: true,
+            deletedAt: true,
+            presence: { select: { lastSeenAt: true } },
+            profile: { select: { displayName: true, username: true, avatarObjectKey: true } },
+          },
+        },
+      },
+    });
+    const visible = [];
+    for (const item of candidates) {
+      try {
+        await this.assertCanView(viewerId, item);
+        visible.push(item);
+      } catch (error) {
+        if (!(error instanceof ForbiddenException) && !(error instanceof NotFoundException)) throw error;
+      }
+    }
+    return Promise.all(visible.map((item) => this.presentContentItem(item)));
+  }
+
   async getById(viewerId: string, contentId: string) {
     const item = await this.prisma.contentItem.findUnique({
       where: { id: contentId },
-      include: { author: { select: { id: true, status: true, deletedAt: true, profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } } },
+      include: { author: { select: { id: true, status: true, deletedAt: true, presence: { select: { lastSeenAt: true } }, profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } } },
     });
     if (!item || item.status === ContentStatus.ARCHIVED || item.author.status !== 'ACTIVE' || item.author.deletedAt) {
       throw new NotFoundException('Content not found');
@@ -196,7 +243,16 @@ export class ContentService {
     return { id: contentId, status: ContentStatus.ARCHIVED };
   }
 
-  async publicFeed(type?: ContentType, cursor?: string, requestedLimit?: string) {
+  async publicFeed(
+    type?: ContentType,
+    cursor?: string,
+    requestedLimit?: string,
+    mode = 'FOR_YOU',
+  ) {
+    const normalizedMode = mode.toUpperCase();
+    if (!['FOR_YOU', 'TRENDING'].includes(normalizedMode)) {
+      throw new BadRequestException('Public feed mode must be FOR_YOU or TRENDING');
+    }
     if (type && !Object.values(ContentType).includes(type)) {
       throw new BadRequestException('type must be POST, ARTICLE, VIDEO, or AUDIO');
     }
@@ -212,11 +268,20 @@ export class ContentService {
       where: {
         status: ContentStatus.PUBLISHED,
         visibility: ContentVisibility.PUBLIC,
-        publishedAt: { not: null },
+        publishedAt: normalizedMode === 'TRENDING'
+          ? { not: null, gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) }
+          : { not: null },
         author: { status: 'ACTIVE', deletedAt: null, profile: { isNot: null } },
         ...(type ? { type } : {}),
       },
-      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+      orderBy: normalizedMode === 'TRENDING'
+        ? [
+            { reactions: { _count: 'desc' } },
+            { comments: { _count: 'desc' } },
+            { publishedAt: 'desc' },
+            { id: 'desc' },
+          ]
+        : [{ publishedAt: 'desc' }, { id: 'desc' }],
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       take: limit + 1,
       include: {
@@ -242,7 +307,17 @@ export class ContentService {
     };
   }
 
-  async feed(viewerId: string, type?: ContentType, cursor?: string, requestedLimit?: string) {
+  async feed(
+    viewerId: string,
+    type?: ContentType,
+    cursor?: string,
+    requestedLimit?: string,
+    mode = 'FOR_YOU',
+  ) {
+    const normalizedMode = mode.toUpperCase();
+    if (!['FOR_YOU', 'FOLLOWING', 'TRENDING'].includes(normalizedMode)) {
+      throw new BadRequestException('mode must be FOR_YOU, FOLLOWING, or TRENDING');
+    }
     if (type && !Object.values(ContentType).includes(type)) {
       throw new BadRequestException('type must be POST, ARTICLE, VIDEO, or AUDIO');
     }
@@ -254,14 +329,60 @@ export class ContentService {
       throw new BadRequestException('cursor must be a valid content ID');
     }
 
+    const followed = normalizedMode === 'FOLLOWING'
+      ? await this.prisma.followRequest.findMany({
+          where: { senderId: viewerId, status: 'ACCEPTED' },
+          select: { recipientId: true },
+        })
+      : [];
+    const followedIds = followed.map((relation) => relation.recipientId);
+    if (normalizedMode === 'FOLLOWING' && followedIds.length === 0) {
+      return { items: [], nextCursor: null };
+    }
+    const recentWindow = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const watchHistory = normalizedMode === 'FOR_YOU' && type === ContentType.VIDEO
+      ? await this.prisma.contentView.findMany({
+          where: {
+            userId: viewerId,
+            content: { is: { type: ContentType.VIDEO } },
+          },
+          orderBy: { lastViewedAt: 'desc' },
+          take: 50,
+          select: {
+            contentId: true,
+            watchedSeconds: true,
+            completed: true,
+            content: { select: { authorId: true } },
+          },
+        })
+      : [];
+    const viewedContentIds = new Set(watchHistory.map((view) => view.contentId));
+    const creatorAffinity = new Map<string, number>();
+    for (const view of watchHistory) {
+      const authorId = view.content.authorId;
+      const score = Math.min(view.watchedSeconds, 60) + (view.completed ? 30 : 0);
+      creatorAffinity.set(authorId, (creatorAffinity.get(authorId) ?? 0) + score);
+    }
     const candidates = await this.prisma.contentItem.findMany({
       where: {
         status: ContentStatus.PUBLISHED,
-        visibility: { in: [ContentVisibility.PUBLIC, ContentVisibility.FOLLOWERS] },
-        publishedAt: { not: null },
+        visibility: normalizedMode === 'TRENDING'
+          ? ContentVisibility.PUBLIC
+          : { in: [ContentVisibility.PUBLIC, ContentVisibility.FOLLOWERS] },
+        publishedAt: normalizedMode === 'TRENDING'
+          ? { not: null, gte: recentWindow }
+          : { not: null },
+        ...(normalizedMode === 'FOLLOWING' ? { authorId: { in: followedIds } } : {}),
         ...(type ? { type } : {}),
       },
-      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+      orderBy: normalizedMode === 'TRENDING'
+        ? [
+            { reactions: { _count: 'desc' } },
+            { comments: { _count: 'desc' } },
+            { publishedAt: 'desc' },
+            { id: 'desc' },
+          ]
+        : [{ publishedAt: 'desc' }, { id: 'desc' }],
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       take: limit + 1,
       include: { author: { select: { id: true, status: true, deletedAt: true, profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } } },
@@ -269,6 +390,19 @@ export class ContentService {
 
     const hasMore = candidates.length > limit;
     const page = candidates.slice(0, limit);
+    const nextCursor = hasMore ? page[page.length - 1]?.id ?? null : null;
+    if (normalizedMode === 'FOR_YOU' && type === ContentType.VIDEO && watchHistory.length > 0) {
+      page.sort((left, right) => {
+        const leftViewed = viewedContentIds.has(left.id) ? 1 : 0;
+        const rightViewed = viewedContentIds.has(right.id) ? 1 : 0;
+        if (leftViewed !== rightViewed) return leftViewed - rightViewed;
+        const affinityDifference =
+          (creatorAffinity.get(right.authorId) ?? 0) -
+          (creatorAffinity.get(left.authorId) ?? 0);
+        if (affinityDifference !== 0) return affinityDifference;
+        return (right.publishedAt?.getTime() ?? 0) - (left.publishedAt?.getTime() ?? 0);
+      });
+    }
     const visible = [];
     for (const item of page) {
       if (item.author.status !== 'ACTIVE' || item.author.deletedAt || !item.author.profile) continue;
@@ -281,8 +415,59 @@ export class ContentService {
     }
     return {
       items: await Promise.all(visible.map((item) => this.presentContentItem(item))),
-      nextCursor: hasMore ? page[page.length - 1]?.id ?? null : null,
+      nextCursor,
     };
+  }
+
+
+  async recordView(
+    viewerId: string,
+    contentId: string,
+    watchedSeconds: number,
+    completed = false,
+  ) {
+    if (watchedSeconds < 3 && !completed) return { recorded: false };
+
+    const item = await this.prisma.contentItem.findUnique({
+      where: { id: contentId },
+      include: {
+        author: { select: { id: true, status: true, deletedAt: true } },
+      },
+    });
+    if (
+      !item ||
+      item.type !== ContentType.VIDEO ||
+      item.status !== ContentStatus.PUBLISHED ||
+      item.author.status !== 'ACTIVE' ||
+      item.author.deletedAt
+    ) {
+      throw new NotFoundException('Video not found');
+    }
+    if (item.authorId !== viewerId) {
+      await this.assertCanView(viewerId, item);
+    }
+
+    const key = { userId: viewerId, contentId };
+    const previous = await this.prisma.contentView.findUnique({
+      where: { userId_contentId: key },
+      select: { watchedSeconds: true, completed: true },
+    });
+    const saved = await this.prisma.contentView.upsert({
+      where: { userId_contentId: key },
+      create: {
+        ...key,
+        watchedSeconds,
+        completed,
+        lastViewedAt: new Date(),
+      },
+      update: {
+        watchedSeconds: Math.max(previous?.watchedSeconds ?? 0, watchedSeconds),
+        completed: Boolean(previous?.completed || completed),
+        lastViewedAt: new Date(),
+      },
+      select: { watchedSeconds: true, completed: true, lastViewedAt: true },
+    });
+    return { recorded: true, ...saved };
   }
 
   async assertCanView(viewerId: string, item: {

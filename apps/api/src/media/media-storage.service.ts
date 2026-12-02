@@ -26,6 +26,7 @@ const MIME_RULES: Record<string, { purpose: MediaPurpose[]; maxBytes: number; ex
   'audio/mp4': { purpose: [MediaPurpose.CONTENT], maxBytes: 100 * 1024 * 1024, extension: 'm4a' },
   'audio/ogg': { purpose: [MediaPurpose.CONTENT], maxBytes: 100 * 1024 * 1024, extension: 'ogg' },
   'audio/wav': { purpose: [MediaPurpose.CONTENT], maxBytes: 100 * 1024 * 1024, extension: 'wav' },
+  'application/pdf': { purpose: [MediaPurpose.CONTENT], maxBytes: 20 * 1024 * 1024, extension: 'pdf' },
 };
 
 @Injectable()
@@ -58,6 +59,24 @@ export class MediaStorageService {
       throw new BadRequestException(`File exceeds the ${Math.floor(rule.maxBytes / (1024 * 1024))} MB limit`);
     }
 
+    const hasTrimStart = input.trimStartSeconds !== undefined;
+    const hasTrimEnd = input.trimEndSeconds !== undefined;
+    if (hasTrimStart !== hasTrimEnd) {
+      throw new BadRequestException('Both video trim start and end are required');
+    }
+    if (input.coverAtSeconds !== undefined && !mimeType.startsWith('video/')) {
+      throw new BadRequestException('Video cover selection is supported for video uploads only');
+    }
+    if (hasTrimStart) {
+      if (!mimeType.startsWith('video/')) {
+        throw new BadRequestException('Trimming is supported for video uploads only');
+      }
+      if (input.trimEndSeconds! <= input.trimStartSeconds! ||
+          input.trimEndSeconds! - input.trimStartSeconds! < 1) {
+        throw new BadRequestException('Video trim range must be at least one second');
+      }
+    }
+
     const id = randomUUID();
     const objectKey = `users/${ownerId}/${input.purpose.toLowerCase()}/${id}.${rule.extension}`;
     const expiresAt = new Date(Date.now() + this.ttl('MEDIA_UPLOAD_URL_TTL_SECONDS', 300) * 1000);
@@ -81,9 +100,12 @@ export class MediaStorageService {
         originalFilename: filename,
         mimeType,
         sizeBytes: BigInt(input.sizeBytes),
+        trimStartSeconds: input.trimStartSeconds ?? null,
+        trimEndSeconds: input.trimEndSeconds ?? null,
+        coverAtSeconds: input.coverAtSeconds ?? null,
         expiresAt,
       },
-      select: { id: true, purpose: true, status: true, mimeType: true, sizeBytes: true, expiresAt: true },
+      select: { id: true, purpose: true, status: true, objectKey: true, mimeType: true, sizeBytes: true, expiresAt: true },
     });
 
     return {
@@ -211,7 +233,7 @@ export class MediaStorageService {
     const asset = await this.prisma.mediaAsset.findFirst({
       where: { id: assetId, ownerId },
       select: {
-        id: true, purpose: true, status: true, mimeType: true,
+        id: true, purpose: true, status: true, objectKey: true, mimeType: true,
         processedMimeType: true, sizeBytes: true, width: true, height: true,
         durationSeconds: true, createdAt: true, processedAt: true,
       },
@@ -366,5 +388,19 @@ export class MediaStorageService {
     }
     const url = await this.createDeliveryUrl(asset.processedObjectKey, expiresInSeconds);
     return { url, expiresInSeconds };
+  }
+
+  async createMessageAttachmentDownloadUrl(assetId: string): Promise<string> {
+    const asset = await this.prisma.mediaAsset.findFirst({
+      where: {
+        id: assetId,
+        purpose: MediaPurpose.CONTENT,
+        status: MediaAssetStatus.READY,
+        processedObjectKey: { not: null },
+      },
+      select: { processedObjectKey: true },
+    });
+    if (!asset?.processedObjectKey) throw new NotFoundException('Message attachment is not ready');
+    return this.createDeliveryUrl(asset.processedObjectKey, this.ttl('MEDIA_DOWNLOAD_URL_TTL_SECONDS', 300));
   }
 }

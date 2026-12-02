@@ -242,3 +242,53 @@ describe('MediaStorageService processing queue integration contract', () => {
     expect(queue.add).not.toHaveBeenCalled();
   });
 });
+
+describe('MediaStorageService upload response contract', () => {
+  it('returns the original object key required by the mobile content publishing flow', async () => {
+    const objectKey = 'users/user-1/content/asset-1.mp4';
+    const prisma = {
+      mediaAsset: {
+        create: jest.fn().mockResolvedValue({
+          id: 'asset-1',
+          purpose: MediaPurpose.CONTENT,
+          status: MediaAssetStatus.PENDING,
+          objectKey,
+          mimeType: 'video/mp4',
+          sizeBytes: BigInt(1024),
+          expiresAt: new Date('2026-12-02T10:00:00.000Z'),
+        }),
+      },
+    };
+    const config = {
+      get: jest.fn((key: string) => key === 'S3_BUCKET' ? 'nova-private-test' : undefined),
+    };
+    const storage = {
+      createUploadUrl: jest.fn().mockResolvedValue('https://storage.example/upload'),
+    };
+    const queue = { add: jest.fn() };
+    const service = new MediaStorageService(
+      prisma as never,
+      config as never,
+      storage as never,
+      queue as never,
+    );
+
+    const result = await service.createUpload('user-1', {
+      purpose: MediaPurpose.CONTENT,
+      mimeType: 'video/mp4',
+      sizeBytes: 1024,
+      filename: 'clip.mp4',
+    });
+
+    expect(result.asset).toEqual(expect.objectContaining({
+      id: 'asset-1',
+      objectKey,
+      purpose: MediaPurpose.CONTENT,
+      status: MediaAssetStatus.PENDING,
+    }));
+    expect(prisma.mediaAsset.create).toHaveBeenCalledWith(expect.objectContaining({
+      select: expect.objectContaining({ objectKey: true }),
+    }));
+    expect(result.uploadUrl).toBe('https://storage.example/upload');
+  });
+});

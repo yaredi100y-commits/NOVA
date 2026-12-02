@@ -6,7 +6,9 @@ plugins {
 
 android {
     namespace = "com.winnagroup.winna"
-    compileSdk = flutter.compileSdkVersion
+    // Newer AndroidX plugins (including file_picker lifecycle dependencies) require API 36.
+    // compileSdk does not change the app's minimum supported Android version.
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

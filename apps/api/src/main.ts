@@ -5,7 +5,7 @@ import { HttpMetricsService } from './health/http-metrics.service';
 import type { NextFunction, Request, Response } from 'express';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { rawBody: true });
 
   const httpMetrics = app.get(HttpMetricsService);
   app.use((request: Request, response: Response, next: NextFunction) => {

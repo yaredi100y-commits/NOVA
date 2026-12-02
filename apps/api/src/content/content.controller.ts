@@ -16,6 +16,7 @@ import { ContentType } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CreateContentDto } from './dto/create-content.dto';
 import { UpdateContentDto } from './dto/update-content.dto';
+import { RecordContentViewDto } from './dto/record-content-view.dto';
 import { ContentService } from './content.service';
 
 type AuthenticatedRequest = { user: { sub: string } };
@@ -43,10 +44,35 @@ export class ContentController {
     @Query('type') type?: ContentType,
     @Query('cursor') cursor?: string,
     @Query('limit') limit?: string,
+    @Query('mode') mode?: string,
   ) {
-    return this.content.feed(req.user.sub, type, cursor, limit);
+    return this.content.feed(req.user.sub, type, cursor, limit, mode);
   }
 
+
+  @Get('users/:userId')
+  @Header('Cache-Control', 'private, no-store')
+  listUserContent(
+    @Req() req: AuthenticatedRequest,
+    @Param('userId', ParseUUIDPipe) userId: string,
+  ) {
+    return this.content.listUserContent(req.user.sub, userId);
+  }
+
+  @Post(':contentId/view')
+  @Header('Cache-Control', 'private, no-store')
+  recordView(
+    @Req() req: AuthenticatedRequest,
+    @Param('contentId', ParseUUIDPipe) contentId: string,
+    @Body() body: RecordContentViewDto,
+  ) {
+    return this.content.recordView(
+      req.user.sub,
+      contentId,
+      body.watchedSeconds,
+      body.completed ?? false,
+    );
+  }
 
   @Get(':contentId/media')
   @Header('Cache-Control', 'private, no-store')
