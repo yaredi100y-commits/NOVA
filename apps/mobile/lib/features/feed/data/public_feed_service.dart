@@ -160,7 +160,10 @@ class PublicFeedService {
     if (selectedBase.isEmpty) {
       throw const PublicFeedException('WINNA server is not connected yet.');
     }
-    final normalizedBase = selectedBase.replaceFirst(RegExp(r'/+
+    var normalizedBase = selectedBase;
+    while (normalizedBase.endsWith('/')) {
+      normalizedBase = normalizedBase.substring(0, normalizedBase.length - 1);
+    }
     final uri = Uri.parse(
       '$normalizedBase/api/v1/content/${Uri.encodeComponent(contentId)}/view',
     );
