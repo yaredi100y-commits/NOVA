@@ -105,7 +105,9 @@ void main() {
 
     expect(find.text('Discover'), findsWidgets);
     expect(find.byType(TextField), findsOneWidget);
-    expect(find.text('All'), findsOneWidget);
+    expect(find.text('All'), findsNWidgets(2)); // Content type and topic filters.
+    expect(find.text('Music'), findsOneWidget);
+    expect(find.text('Comedy'), findsOneWidget);
     expect(find.text('Posts'), findsOneWidget);
     expect(find.text('Articles'), findsOneWidget);
     expect(find.text('Videos'), findsOneWidget);
