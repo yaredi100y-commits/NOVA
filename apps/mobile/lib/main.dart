@@ -1493,7 +1493,7 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
     if (_pageController.hasClients) _pageController.jumpToPage(0);
   }
 
-  Future<void> _loadMoreVideos(String cursor) async {
+  Future<void> _loadMoreVideos(String cursor, Set<String> existingIds) async {
     if (_loadingMore || cursor.isEmpty) return;
     final mode = _selectedFeedMode;
     setState(() => _loadingMore = true);
@@ -1510,12 +1510,12 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
         limit: 20,
       );
       if (!mounted || mode != _selectedFeedMode) return;
-      final knownIds = _extraVideos.map((item) => item.id).toSet();
+      final knownIds = <String>{...existingIds, ..._extraVideos.map((item) => item.id)};
       for (final item in page.items) {
         if (knownIds.add(item.id)) _extraVideos.add(item);
       }
       _nextCursor = page.nextCursor;
-      _paginationFinished = page.nextCursor == null;
+      _paginationFinished = page.nextCursor == null || page.items.isEmpty;
     } catch (_) {
       if (mounted && mode == _selectedFeedMode) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1614,7 +1614,10 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
                 setState(() => _activePage = index);
                 final cursor = _paginationFinished ? null : (_nextCursor ?? snapshot.data?.nextCursor);
                 if (cursor != null && index >= videos.length - 3) {
-                  unawaited(_loadMoreVideos(cursor));
+                  unawaited(_loadMoreVideos(
+                    cursor,
+                    videos.map((video) => video.id).toSet(),
+                  ));
                 }
               },
               itemBuilder: (context, index) => _WatchVideoPage(
