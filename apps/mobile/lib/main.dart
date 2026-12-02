@@ -2618,27 +2618,33 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
                 }
                 setState(() {});
               },
-              child: Center(
-                child: AspectRatio(
-                  aspectRatio: controller.value.aspectRatio,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      VideoPlayer(controller),
-                      IgnorePointer(
-                        child: AnimatedOpacity(
-                          opacity: _showLikeBurst ? 1 : 0,
-                          duration: const Duration(milliseconds: 120),
-                          child: AnimatedScale(
-                            scale: _showLikeBurst ? 1 : 0.55,
-                            duration: const Duration(milliseconds: 180),
-                            curve: Curves.easeOutBack,
-                            child: const Icon(Icons.favorite, color: Colors.white, size: 92,
-                              shadows: [Shadow(color: Colors.black54, blurRadius: 18)]),
+              child: SizedBox.expand(
+                child: ClipRect(
+                  child: FittedBox(
+                    fit: BoxFit.cover,
+                    child: SizedBox(
+                      width: controller.value.size.width,
+                      height: controller.value.size.height,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          VideoPlayer(controller),
+                          IgnorePointer(
+                            child: AnimatedOpacity(
+                              opacity: _showLikeBurst ? 1 : 0,
+                              duration: const Duration(milliseconds: 120),
+                              child: AnimatedScale(
+                                scale: _showLikeBurst ? 1 : 0.55,
+                                duration: const Duration(milliseconds: 180),
+                                curve: Curves.easeOutBack,
+                                child: const Icon(Icons.favorite, color: Colors.white, size: 92,
+                                  shadows: [Shadow(color: Colors.black54, blurRadius: 18)]),
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
