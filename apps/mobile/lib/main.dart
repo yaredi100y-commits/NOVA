@@ -3110,6 +3110,23 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
   void initState() {
     super.initState();
     _service = WinnaProfileService();
+    unawaited(_loadFollowStatus());
+  }
+
+  Future<void> _loadFollowStatus() async {
+    final creatorId = widget.item.authorId;
+    if (creatorId == null || creatorId.isEmpty) return;
+    try {
+      final follow = await _service.fetchFollowStatus(creatorId);
+      if (!mounted) return;
+      setState(() {
+        _isFollowing = follow['isFollowing'] == true;
+        _isSelf = follow['isSelf'] == true;
+        _followStatusLoaded = true;
+      });
+    } catch (_) {
+      // Keep the creator avatar visible without a follow control if status is unavailable.
+    }
   }
 
   @override
@@ -3131,18 +3148,8 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
     try {
       final data = await _service.fetchContentEngagement(widget.item.id);
       if (mounted) setState(() { _engagement = data; _loaded = true; });
-      final creatorId = widget.item.authorId;
-      if (creatorId != null && creatorId.isNotEmpty) {
-        try {
-          final follow = await _service.fetchFollowStatus(creatorId);
-          if (mounted) setState(() {
-            _isFollowing = follow['isFollowing'] == true;
-            _isSelf = follow['isSelf'] == true;
-            _followStatusLoaded = true;
-          });
-        } catch (_) {
-          // Keep the video actions available if follow status is temporarily unavailable.
-        }
+      if (!_followStatusLoaded) {
+        await _loadFollowStatus();
       }
     } catch (error) {
       if (mounted) {
