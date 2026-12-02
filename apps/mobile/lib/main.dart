@@ -185,6 +185,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingO
   final WinnaMessagesService _realtimeService = WinnaMessagesService();
   StreamSubscription<Map<String, dynamic>>? _realtimeSubscription;
   int _profileRefreshKey = 0;
+  int _presenceRevision = 0;
 
   @override
   void initState() {
@@ -233,7 +234,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingO
     _presencePollingTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (!mounted) return;
       // Polling fallback keeps the profile presence snapshot fresh if SSE drops.
-      setState(() => _profileRefreshKey++);
+      setState(() { _profileRefreshKey++; _presenceRevision++; });
     });
   }
 
@@ -561,9 +562,9 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingO
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final pages = <Widget>[
-      _HomeTab(onOpenInbox: _openInbox, onAddStory: _handleAddStory, onRequireAuth: _ensureSignedIn, isVisible: _selectedIndex == 0),
-      _DiscoverTab(onRequireAuth: _ensureSignedIn),
-      _WatchTab(isVisible: _selectedIndex == 2, ensureSignedIn: _ensureSignedIn),
+      _HomeTab(onOpenInbox: _openInbox, onAddStory: _handleAddStory, onRequireAuth: _ensureSignedIn, isVisible: _selectedIndex == 0, presenceRevision: _presenceRevision),
+      _DiscoverTab(onRequireAuth: _ensureSignedIn, presenceRevision: _presenceRevision),
+      _WatchTab(isVisible: _selectedIndex == 2, ensureSignedIn: _ensureSignedIn, presenceRevision: _presenceRevision),
       _ListenTab(isVisible: _selectedIndex == 3),
       _ProfileTab(key: ValueKey(_profileRefreshKey), locale: widget.locale, onLocaleChanged: widget.onLocaleChanged, onOpenAccount: _openAccount, authService: _authService, onSessionChanged: _profileSessionChanged),
     ];
@@ -739,7 +740,8 @@ class _WinnaFeedCreatorAvatarState extends State<_WinnaFeedCreatorAvatar>
 }
 
 class _HomeTab extends StatefulWidget {
-  const _HomeTab({required this.onOpenInbox, required this.onAddStory, required this.onRequireAuth, required this.isVisible});
+  const _HomeTab({required this.onOpenInbox, required this.onAddStory, required this.onRequireAuth, required this.isVisible, required this.presenceRevision});
+  final int presenceRevision;
   final VoidCallback onOpenInbox;
   final Future<void> Function() onAddStory;
   final Future<bool> Function() onRequireAuth;
@@ -758,6 +760,30 @@ class _HomeTabState extends State<_HomeTab> {
   bool _isLoadingInitial = false;
   bool _isLoadingMore = false;
   bool _hasLoaded = false;
+
+  @override
+  void didUpdateWidget(covariant _HomeTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.presenceRevision != widget.presenceRevision && _hasLoaded) {
+      unawaited(_refreshPresenceSnapshot());
+    }
+  }
+
+  Future<void> _refreshPresenceSnapshot() async {
+    if (!WinnaApiConfig.isConfigured || _feedItems.isEmpty) return;
+    try {
+      final page = await _feedService.fetchPage(limit: 20);
+      if (!mounted) return;
+      final refreshed = {for (final item in page.items) item.id: item};
+      setState(() {
+        for (var i = 0; i < _feedItems.length; i++) {
+          final latest = refreshed[_feedItems[i].id];
+          if (latest != null) _feedItems[i] = _feedItems[i].copyWithPresence(
+            isLive: latest.isLive, isOnline: latest.isOnline);
+        }
+      });
+    } catch (_) { /* Keep the last known presence snapshot. */ }
+  }
 
   @override
   void initState() {
@@ -1143,9 +1169,10 @@ class _HomeFeatureCard extends StatelessWidget {
 }
 
 class _DiscoverTab extends StatefulWidget {
-  const _DiscoverTab({required this.onRequireAuth});
+  const _DiscoverTab({required this.onRequireAuth, required this.presenceRevision});
 
   final Future<bool> Function() onRequireAuth;
+  final int presenceRevision;
 
   @override
   State<_DiscoverTab> createState() => _DiscoverTabState();
@@ -1199,6 +1226,14 @@ class _DiscoverTabState extends State<_DiscoverTab> {
 
   void _load() {
     setState(() => _future = _service.fetchPage(type: _type, limit: 20));
+  }
+
+  @override
+  void didUpdateWidget(covariant _DiscoverTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.presenceRevision != widget.presenceRevision && WinnaApiConfig.isConfigured) {
+      _load();
+    }
   }
 
   void _clearDiscoverFilters() {
@@ -1628,8 +1663,9 @@ class _ListenTabState extends State<_ListenTab> {
 }
 
 class _WatchTab extends StatefulWidget {
-  const _WatchTab({required this.isVisible, required this.ensureSignedIn});
+  const _WatchTab({required this.isVisible, required this.ensureSignedIn, required this.presenceRevision});
 
+  final int presenceRevision;
   final bool isVisible;
   final Future<bool> Function() ensureSignedIn;
 
@@ -1809,6 +1845,31 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
   void didUpdateWidget(covariant _WatchTab oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.isVisible != widget.isVisible) setState(() {});
+    if (oldWidget.presenceRevision != widget.presenceRevision && !widget.isVisible) {
+      unawaited(_refreshWatchPresence());
+    }
+  }
+
+  Future<void> _refreshWatchPresence() async {
+    final currentFuture = _future;
+    if (currentFuture == null || !WinnaApiConfig.isConfigured) return;
+    try {
+      final current = await currentFuture;
+      if (!mounted) return;
+      String? token;
+      if (_selectedFeedMode == 'FOLLOWING' || _selectedFeedMode == 'FOR_YOU') {
+        token = await _authService.accessToken();
+      }
+      final latest = await _service.fetchPage(type: 'VIDEO', mode: _selectedFeedMode,
+        accessToken: token, limit: 20);
+      if (!mounted) return;
+      final byId = {for (final item in latest.items) item.id: item};
+      final updated = current.items.map((item) {
+        final fresh = byId[item.id];
+        return fresh == null ? item : item.copyWithPresence(isLive: fresh.isLive, isOnline: fresh.isOnline);
+      }).toList(growable: false);
+      setState(() => _future = Future.value(PublicFeedPage(items: updated, nextCursor: current.nextCursor)));
+    } catch (_) { /* Keep the last known Watch feed and playback state. */ }
   }
 
   @override
