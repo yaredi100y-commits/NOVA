@@ -611,6 +611,8 @@ model MediaAsset {
   width            Int?
   height           Int?
   durationSeconds  Int?             @map("duration_seconds")
+  trimStartSeconds Float?           @map("trim_start_seconds")
+  trimEndSeconds   Float?           @map("trim_end_seconds")
   processingError  String?          @map("processing_error") @db.VarChar(500)
   createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
