@@ -533,7 +533,6 @@ class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
                                             _replyToCommentId = comment['id']?.toString();
                                             _replyToName = name;
                                           });
-                                          FocusScope.of(context).requestFocus(FocusNode());
                                         },
                                         child: const Text('Reply', style: TextStyle(fontSize: 12)),
                                       ),
