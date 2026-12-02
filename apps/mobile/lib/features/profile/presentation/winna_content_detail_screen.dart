@@ -431,6 +431,25 @@ class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
     }
   }
 
+  Future<void> _toggleCommentLike(Map<String, dynamic> comment) async {
+    final id = comment['id']?.toString();
+    if (id == null || id.isEmpty) return;
+    final reactions = comment['reactions'] is List ? comment['reactions'] as List : const [];
+    final liked = reactions.whereType<Map>().any((reaction) => reaction['type']?.toString() == 'LIKE');
+    try {
+      if (liked) {
+        await widget.profileService.unlikeComment(id);
+      } else {
+        await widget.profileService.likeComment(id);
+      }
+      await _load();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update comment reaction: $error')),
+      );
+    }
+  }
+
   Future<void> _send() async {
     final body = _controller.text.trim();
     if (body.isEmpty || _sending) return;
@@ -520,9 +539,20 @@ class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
                                     const SizedBox(height: 4),
                                     Text(comment['body']?.toString() ?? ''),
                                     const SizedBox(height: 4),
-                                    Align(
-                                      alignment: Alignment.centerLeft,
-                                      child: TextButton(
+                                    Row(mainAxisSize: MainAxisSize.min, children: [
+                                      TextButton.icon(
+                                        onPressed: () => _toggleCommentLike(comment),
+                                        icon: Icon(
+                                          (comment['reactions'] is List && (comment['reactions'] as List).whereType<Map>().any((reaction) => reaction['type']?.toString() == 'LIKE')) ? Icons.favorite : Icons.favorite_border,
+                                          size: 16,
+                                          color: (comment['reactions'] is List && (comment['reactions'] as List).whereType<Map>().any((reaction) => reaction['type']?.toString() == 'LIKE')) ? Colors.redAccent : Colors.black54,
+                                        ),
+                                        label: Text('${(comment['_count'] is Map ? (comment['_count'] as Map)['reactions'] : 0) ?? 0}'),
+                                        style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                                      ),
+                                      Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: TextButton(
                                         style: TextButton.styleFrom(
                                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                           minimumSize: Size.zero,
@@ -536,7 +566,8 @@ class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
                                         },
                                         child: const Text('Reply', style: TextStyle(fontSize: 12)),
                                       ),
-                                    ),
+                                      ),
+                                    ]),
                                     if (comment['replies'] is List)
                                       ...((comment['replies'] as List).whereType<Map>().map((reply) {
                                         final replyAuthor = reply['author'] is Map
