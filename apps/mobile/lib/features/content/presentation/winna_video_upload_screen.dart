@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+import 'package:video_player/video_player.dart';
 
 import '../../../core/network/winna_api_config.dart';
 
@@ -21,6 +22,8 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
   final _storage = const FlutterSecureStorage();
   final _client = http.Client();
   PlatformFile? _file;
+  VideoPlayerController? _previewController;
+  String? _previewError;
   String _visibility = 'PUBLIC';
   String _stage = 'Choose a video to get started';
   bool _busy = false;
@@ -48,10 +51,37 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
       }
       setState(() {
         _file = file;
+        _previewError = null;
         _stage = 'Ready to upload';
       });
+      await _loadPreview(file);
     } catch (error) {
       _message('Could not select video: ' + error.toString());
+    }
+  }
+
+  Future<void> _loadPreview(PlatformFile file) async {
+    final previous = _previewController;
+    _previewController = null;
+    if (previous != null) await previous.dispose();
+    if (!mounted || file.path == null) return;
+
+    final controller = VideoPlayerController.file(File(file.path!));
+    _previewController = controller;
+    try {
+      await controller.initialize();
+      await controller.setLooping(true);
+      await controller.setVolume(0);
+      await controller.pause();
+      if (mounted && identical(_previewController, controller)) {
+        setState(() => _previewError = null);
+      }
+    } catch (_) {
+      await controller.dispose();
+      if (identical(_previewController, controller)) {
+        _previewController = null;
+      }
+      if (mounted) setState(() => _previewError = 'Preview is unavailable for this video.');
     }
   }
 
@@ -193,6 +223,7 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
 
   @override
   void dispose() {
+    _previewController?.dispose();
     _caption.dispose();
     _client.close();
     super.dispose();
@@ -242,6 +273,64 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
                 ),
               ),
             ),
+            if (file != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                constraints: const BoxConstraints(maxHeight: 320),
+                decoration: BoxDecoration(
+                  color: Colors.black,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: _previewController != null &&
+                        _previewController!.value.isInitialized
+                    ? AspectRatio(
+                        aspectRatio: _previewController!.value.aspectRatio,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            VideoPlayer(_previewController!),
+                            ValueListenableBuilder<VideoPlayerValue>(
+                              valueListenable: _previewController!,
+                              builder: (context, value, child) => IconButton.filled(
+                                onPressed: _busy
+                                    ? null
+                                    : () => value.isPlaying
+                                        ? _previewController!.pause()
+                                        : _previewController!.play(),
+                                style: IconButton.styleFrom(
+                                  backgroundColor: Colors.black54,
+                                  foregroundColor: Colors.white,
+                                ),
+                                iconSize: 34,
+                                icon: Icon(value.isPlaying
+                                    ? Icons.pause_rounded
+                                    : Icons.play_arrow_rounded),
+                              ),
+                            ),
+                            Positioned(
+                              right: 10,
+                              bottom: 8,
+                              child: const Text(
+                                'Muted preview',
+                                style: TextStyle(color: Colors.white70, fontSize: 11),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : SizedBox(
+                        height: 120,
+                        child: Center(
+                          child: Text(
+                            _previewError ?? 'Preparing video preview…',
+                            style: const TextStyle(color: Colors.white70),
+                          ),
+                        ),
+                      ),
+              ),
+            ],
             const SizedBox(height: 20),
             const Text('Caption', style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
