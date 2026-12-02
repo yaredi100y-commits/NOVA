@@ -27,6 +27,15 @@ class WinnaHomeFeedVideo extends StatefulWidget {
 class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
     with WidgetsBindingObserver {
   static _WinnaHomeFeedVideoState? _activePlayer;
+  static final Set<_WinnaHomeFeedVideoState> _players = {};
+
+  /// Re-evaluate visible cards after returning from a detail route.
+  static void resumeVisible() {
+    for (final player in _players.toList()) {
+      player._visibleEnough = false;
+      player._scheduleVisibilityCheck();
+    }
+  }
 
   VideoPlayerController? _controller;
   bool _visibleEnough = false;
@@ -39,6 +48,7 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _players.add(this);
     widget.scrollController.addListener(_scheduleVisibilityCheck);
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkVisibility());
   }
@@ -131,6 +141,7 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
   }
 
   void _pause({bool release = false}) {
+    _visibleEnough = false;
     final controller = _controller;
     if (controller != null) {
       if (controller.value.isPlaying) controller.pause();
@@ -176,6 +187,7 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
   void dispose() {
     widget.scrollController.removeListener(_scheduleVisibilityCheck);
     WidgetsBinding.instance.removeObserver(this);
+    _players.remove(this);
     if (identical(_activePlayer, this)) _activePlayer = null;
     _controller?.dispose();
     super.dispose();
