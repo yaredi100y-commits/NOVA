@@ -31,6 +31,7 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
   String _storyExpiry = 'ONE_DAY';
   String _stage = 'Choose a photo or video to get started';
   bool _busy = false;
+  bool _showPostDetails = false;
 
   String get _base => WinnaApiConfig.baseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
   Uri _uri(String path) => Uri.parse(_base + '/api/v1/' + path);
@@ -337,9 +338,19 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9FC),
       appBar: AppBar(
-        title: const Text('Create post'),
+        title: Text(_publishAs == 'STORY'
+            ? 'Create Story'
+            : (_showPostDetails ? 'Post Details' : 'Media Editor')),
+        leading: _showPostDetails
+            ? IconButton(
+                tooltip: 'Back to editor',
+                icon: const Icon(Icons.arrow_back_rounded),
+                onPressed: _busy ? null : () => setState(() => _showPostDetails = false),
+              )
+            : null,
         backgroundColor: Colors.white,
-        foregroundColor: Colors.black87,
+        foregroundColor: const Color(0xFF14243A),
+        elevation: 0,
       ),
       body: SafeArea(
         child: ListView(
@@ -503,7 +514,9 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
                       ),
               ),
             ],
-            const Text('Publish as', style: TextStyle(fontWeight: FontWeight.w700)),
+            if (!_showPostDetails) ...[
+            const Text('Publish as', style: TextStyle(
+              color: Color(0xFF14243A), fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             SegmentedButton<String>(
               segments: const [
@@ -538,6 +551,7 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
                 selectedBackgroundColor: _blue,
               ),
             ),
+            ],
             if (_publishAs == 'STORY') ...[
               const SizedBox(height: 14),
               const Text('Story expiry', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -563,8 +577,10 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
                       },
               ),
             ],
+            if (_publishAs == 'STORY' || _showPostDetails) ...[
             const SizedBox(height: 20),
-            const Text('Caption', style: TextStyle(fontWeight: FontWeight.w700)),
+            const Text('Caption', style: TextStyle(
+              color: Color(0xFF14243A), fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             TextField(
               controller: _caption, enabled: !_busy, maxLength: _publishAs == 'STORY' ? 500 : 50000, maxLines: 4,
@@ -574,8 +590,11 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
               ),
             ),
+            ],
+            if (_publishAs == 'WATCH' && _showPostDetails) ...[
             const SizedBox(height: 12),
-            const Text('Who can watch?', style: TextStyle(fontWeight: FontWeight.w700)),
+            const Text('Who can watch?', style: TextStyle(
+              color: Color(0xFF14243A), fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               value: _visibility,
@@ -592,6 +611,7 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
                 if (value != null) setState(() => _visibility = value);
               },
             ),
+            ],
             const SizedBox(height: 18),
             if (_busy) const LinearProgressIndicator(color: _blue),
             const SizedBox(height: 10),
@@ -600,18 +620,30 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
             SizedBox(
               height: 52,
               child: FilledButton.icon(
-                onPressed: _busy || file == null ? null : _publish,
-                style: FilledButton.styleFrom(backgroundColor: _blue, foregroundColor: Colors.white),
+                onPressed: _busy || file == null
+                    ? null
+                    : (_publishAs == 'WATCH' && !_showPostDetails
+                        ? () => setState(() => _showPostDetails = true)
+                        : _publish),
+                style: FilledButton.styleFrom(
+                  backgroundColor: _blue, foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                ),
                 icon: _busy
                     ? const SizedBox(width: 18, height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : const Icon(Icons.cloud_upload_outlined),
-                label: Text(_busy ? 'Please wait…' : _publishAs == 'STORY' ? 'Share Story' : 'Post'),
+                    : Icon(_publishAs == 'WATCH' && !_showPostDetails
+                        ? Icons.arrow_forward_rounded : Icons.cloud_upload_outlined),
+                label: Text(_busy ? 'Please wait…'
+                    : _publishAs == 'STORY' ? 'Share Story'
+                    : (_showPostDetails ? 'Post' : 'Next')),
               ),
             ),
             const SizedBox(height: 10),
             const Text(
-              'Photos and videos are checked and processed securely before publishing.',
+              _publishAs == 'WATCH' && !_showPostDetails
+                ? 'Review your media, then continue to add post details.'
+                : 'Photos and videos are checked and processed securely before publishing.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.black45, fontSize: 12),
             ),
