@@ -1340,6 +1340,32 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
   final PageController _pageController = PageController();
   int _activePage = 0;
   bool _appResumed = true;
+  String _selectedCategory = 'All';
+
+  static const List<String> _watchCategories = [
+    'All', 'Music', 'Gaming', 'Sports', 'Education', 'Lifestyle', 'Comedy',
+  ];
+
+  static const Map<String, List<String>> _categoryKeywords = {
+    'Music': ['music', 'song', 'audio', 'sing', 'singer', 'beat', 'dj', 'concert'],
+    'Gaming': ['game', 'gaming', 'gamer', 'playstation', 'xbox', 'mobile game'],
+    'Sports': ['sport', 'football', 'soccer', 'basketball', 'tennis', 'match', 'team'],
+    'Education': ['learn', 'lesson', 'education', 'tutorial', 'how to', 'study', 'class'],
+    'Lifestyle': ['lifestyle', 'travel', 'food', 'fashion', 'beauty', 'daily', 'fitness'],
+    'Comedy': ['comedy', 'funny', 'joke', 'humor', 'humour', 'laugh', 'prank'],
+  };
+
+  bool _matchesCategory(PublicContentItem item) {
+    if (_selectedCategory == 'All') return true;
+    final keywords = _categoryKeywords[_selectedCategory] ?? const <String>[];
+    final text = [
+      item.title ?? '',
+      item.body ?? '',
+      item.authorName ?? '',
+      item.username ?? '',
+    ].join(' ').toLowerCase();
+    return keywords.any(text.contains);
+  }
 
   @override
   void initState() {
@@ -1404,14 +1430,35 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
             ),
           );
         }
-        final videos = (snapshot.data?.items ?? const <PublicContentItem>[])
+        final allVideos = (snapshot.data?.items ?? const <PublicContentItem>[])
             .where((item) => item.mediaUrl?.isNotEmpty == true)
             .toList(growable: false);
-        if (videos.isEmpty) {
+        final videos = allVideos.where(_matchesCategory).toList(growable: false);
+        if (allVideos.isEmpty) {
           return const _WatchMessage(
             icon: Icons.video_library_outlined,
             title: 'No public videos yet',
             message: 'When creators publish public videos, they will appear here.',
+          );
+        }
+        if (videos.isEmpty) {
+          return Stack(
+            children: [
+              const _WatchMessage(
+                icon: Icons.filter_alt_off_outlined,
+                title: 'No videos in this topic',
+                message: 'Try another category to see more public videos.',
+              ),
+              _WatchCategoryBar(
+                categories: _watchCategories,
+                selected: _selectedCategory,
+                onSelected: (category) => setState(() {
+                  _selectedCategory = category;
+                  _activePage = 0;
+                  if (_pageController.hasClients) _pageController.jumpToPage(0);
+                }),
+              ),
+            ],
           );
         }
         return Stack(
@@ -1430,6 +1477,15 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
                 ensureSignedIn: widget.ensureSignedIn,
               ),
             ),
+            _WatchCategoryBar(
+              categories: _watchCategories,
+              selected: _selectedCategory,
+              onSelected: (category) => setState(() {
+                _selectedCategory = category;
+                _activePage = 0;
+                if (_pageController.hasClients) _pageController.jumpToPage(0);
+              }),
+            ),
             Positioned(
               top: 8,
               right: 12,
@@ -1443,12 +1499,15 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
                     onPressed: () async {
                       final selected = await showSearch<PublicContentItem?>(
                         context: context,
-                        delegate: _WatchVideoSearchDelegate(videos),
+                        delegate: _WatchVideoSearchDelegate(allVideos),
                       );
                       if (!mounted || selected == null) return;
-                      final index = videos.indexWhere((video) => video.id == selected.id);
+                      final index = allVideos.indexWhere((video) => video.id == selected.id);
                       if (index >= 0) {
-                        setState(() => _activePage = index);
+                        setState(() {
+                          _selectedCategory = 'All';
+                          _activePage = index;
+                        });
                         _pageController.jumpToPage(index);
                       }
                     },
@@ -1462,6 +1521,55 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
       },
     );
   }
+}
+
+class _WatchCategoryBar extends StatelessWidget {
+  const _WatchCategoryBar({
+    required this.categories,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final List<String> categories;
+  final String selected;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    top: 8,
+    left: 12,
+    right: 62,
+    child: SafeArea(
+      child: SizedBox(
+        height: 40,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: categories.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 7),
+          itemBuilder: (context, index) {
+            final category = categories[index];
+            final active = category == selected;
+            return ChoiceChip(
+              label: Text(category),
+              selected: active,
+              onSelected: (_) => onSelected(category),
+              backgroundColor: Colors.black45,
+              selectedColor: _blue,
+              side: BorderSide(color: active ? _blue : Colors.white38),
+              labelStyle: TextStyle(
+                color: active ? Colors.black : Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+              visualDensity: VisualDensity.compact,
+              showCheckmark: false,
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+            );
+          },
+        ),
+      ),
+    ),
+  );
 }
 
 class _WatchVideoSearchDelegate extends SearchDelegate<PublicContentItem?> {
