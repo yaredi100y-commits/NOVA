@@ -114,8 +114,8 @@ class _WinnaLiveRoomScreenState extends State<WinnaLiveRoomScreen> {
       if(url.isEmpty||token.isEmpty) throw StateError('Live credentials are missing.');
       await _room.connect(url,token,roomOptions:const RoomOptions(adaptiveStream:true,dynacast:true));
       if(widget.isHost){await _room.localParticipant?.setCameraEnabled(true);await _room.localParticipant?.setMicrophoneEnabled(true);}
-      if(mounted)setState(()=>{_connected=true,_connecting=false});
-    } catch(error){if(mounted)setState(()=>{_error=error.toString(),_connecting=false});}
+      if (mounted) setState(() { _connected = true; _connecting = false; });
+    } catch(error){if (mounted) setState(() { _error = error.toString(); _connecting = false; });}
   }
   void _roomChanged(){if(mounted)setState((){});}
   Future<void> _toggleCamera() async {final next=!_cameraOn;await _room.localParticipant?.setCameraEnabled(next);if(mounted)setState(()=>_cameraOn=next);}
