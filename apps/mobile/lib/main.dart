@@ -580,11 +580,13 @@ class _WinnaFeedCreatorAvatar extends StatefulWidget {
   const _WinnaFeedCreatorAvatar({
     required this.imageUrl,
     required this.isLive,
+    required this.isOnline,
     required this.radius,
   });
 
   final String imageUrl;
   final bool isLive;
+  final bool isOnline;
   final double radius;
 
   @override
@@ -630,7 +632,7 @@ class _WinnaFeedCreatorAvatarState extends State<_WinnaFeedCreatorAvatar>
           : null,
     );
     if (!widget.isLive) return avatar;
-    return AnimatedBuilder(
+    final liveAvatar = AnimatedBuilder(
       animation: _rotation,
       builder: (context, child) => Transform.rotate(
         angle: _rotation.value * 6.283185307179586,
@@ -649,6 +651,15 @@ class _WinnaFeedCreatorAvatarState extends State<_WinnaFeedCreatorAvatar>
         ),
       ),
     );
+    if (!widget.isOnline) return liveAvatar;
+    return Stack(clipBehavior: Clip.none, children: [
+      liveAvatar,
+      Positioned(right: -1, bottom: -1, child: Container(
+        width: 11, height: 11,
+        decoration: BoxDecoration(color: const Color(0xFF22C55E), shape: BoxShape.circle,
+          border: Border.all(color: Colors.white, width: 2)),
+      )),
+    ]);
   }
 }
 
@@ -976,7 +987,7 @@ class _PublicPostCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              _WinnaFeedCreatorAvatar(imageUrl: item.avatarUrl ?? '', isLive: item.isLive, radius: 18),
+              _WinnaFeedCreatorAvatar(imageUrl: item.avatarUrl ?? '', isLive: item.isLive, isOnline: item.isOnline, radius: 18),
               const SizedBox(width: 10),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(author, style: TextStyle(fontWeight: FontWeight.bold, color: item.isLive ? const Color(0xFF8B5CF6) : const Color(0xFF111827))),
@@ -2428,7 +2439,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
                     padding: const EdgeInsets.symmetric(vertical: 3),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       if (widget.item.isLive) ...[
-                        _WinnaFeedCreatorAvatar(imageUrl: widget.item.avatarUrl ?? '', isLive: true, radius: 15),
+                        _WinnaFeedCreatorAvatar(imageUrl: widget.item.avatarUrl ?? '', isLive: true, isOnline: widget.item.isOnline, radius: 15),
                         const SizedBox(width: 8),
                       ],
                       Flexible(
