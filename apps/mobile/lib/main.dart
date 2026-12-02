@@ -4,6 +4,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:file_picker/file_picker.dart';
 import 'features/push/data/winna_push_service.dart';
 import 'package:flutter/material.dart';
+import 'package:gal/gal.dart';
 import 'package:nova_mobile/features/feed/presentation/winna_home_feed_actions.dart';
 import 'package:nova_mobile/features/messages/presentation/winna_inbox_screen.dart';
 import 'package:nova_mobile/features/messages/data/winna_messages_service.dart';
@@ -3186,18 +3187,50 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
 
   Future<void> _downloadVideo() async {
     final mediaUrl = widget.item.mediaUrl;
+    if (!widget.item.allowDownloads) {
+      _showError('Download unavailable', 'The creator has not enabled downloads.');
+      return;
+    }
     if (mediaUrl == null || mediaUrl.isEmpty) {
       _showError('Download unavailable', 'The media link is not available.');
       return;
     }
+    if (_busy) return;
+    setState(() => _busy = true);
+    Directory? tempDirectory;
     try {
-      final opened = await launchUrl(
-        Uri.parse(mediaUrl),
-        mode: LaunchMode.externalApplication,
-      );
-      if (!opened) _showError('Could not open download', 'Please try again.');
+      final uri = Uri.tryParse(mediaUrl);
+      if (uri == null || !uri.hasScheme || !{'http', 'https'}.contains(uri.scheme)) {
+        throw const FormatException('Invalid video URL.');
+      }
+      final response = await http.get(uri);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw HttpException('Video download failed (HTTP ${response.statusCode}).');
+      }
+      if (response.bodyBytes.isEmpty) {
+        throw const FormatException('The downloaded video is empty.');
+      }
+      final extension = uri.path.toLowerCase().endsWith('.mov') ? 'mov' : 'mp4';
+      tempDirectory = await Directory.systemTemp.createTemp('winna_video_');
+      final file = File('${tempDirectory.path}/winna_${widget.item.id}.$extension');
+      await file.writeAsBytes(response.bodyBytes, flush: true);
+      await Gal.putVideo(file.path, album: 'WINNA');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Video saved to your Gallery in the WINNA album.')),
+        );
+      }
     } catch (error) {
-      _showError('Could not open download', error);
+      _showError('Could not save video to Gallery', error);
+    } finally {
+      if (tempDirectory != null) {
+        try {
+          await tempDirectory.delete(recursive: true);
+        } catch (_) {
+          // Gallery has its own saved copy; temporary cleanup can be retried by the OS.
+        }
+      }
+      if (mounted) setState(() => _busy = false);
     }
   }
 
