@@ -2476,6 +2476,58 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
     }
   }
 
+  Future<void> _openCreatorLive() async {
+    if (!widget.item.isLive) return;
+    final authenticated = await widget.ensureSignedIn();
+    if (!authenticated || !mounted) return;
+    final authorId = widget.item.authorId;
+    if (authorId == null || authorId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Creator Live session could not be identified.')),
+      );
+      return;
+    }
+    final service = WinnaLiveService();
+    try {
+      final sessions = await service.fetchActive();
+      Map<String, dynamic>? match;
+      for (final session in sessions) {
+        final user = session['user'] is Map ? session['user'] as Map : null;
+        final sessionUserId =
+            (session['userId'] ?? session['creatorId'] ?? user?['id'])?.toString();
+        if (sessionUserId == authorId) {
+          match = session;
+          break;
+        }
+      }
+      if (match == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('This creator is no longer live.')),
+          );
+        }
+        return;
+      }
+      final sessionId = match['id']?.toString();
+      if (sessionId == null || sessionId.isEmpty) {
+        throw const FormatException('Live session ID is missing.');
+      }
+      final connection = await service.join(sessionId);
+      if (!mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => WinnaLiveRoomScreen(connection: connection, isHost: false),
+      ));
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Unable to open Live: $error')),
+        );
+      }
+    } finally {
+      await service.close();
+    }
+  }
+
   Future<void> _recordWatchProgress({required bool completed}) async {
     if (completed && _completionRecorded) return;
     if (_recordingView) {
@@ -2726,7 +2778,16 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
                     padding: const EdgeInsets.symmetric(vertical: 3),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       if (widget.item.isLive || widget.item.isOnline) ...[
-                        _WinnaFeedCreatorAvatar(imageUrl: widget.item.avatarUrl ?? '', isLive: widget.item.isLive, isOnline: widget.item.isOnline, radius: 15),
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: widget.item.isLive ? _openCreatorLive : null,
+                          child: _WinnaFeedCreatorAvatar(
+                            imageUrl: widget.item.avatarUrl ?? '',
+                            isLive: widget.item.isLive,
+                            isOnline: widget.item.isOnline,
+                            radius: 15,
+                          ),
+                        ),
                         const SizedBox(width: 8),
                       ],
                       Flexible(
