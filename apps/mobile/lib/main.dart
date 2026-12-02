@@ -2483,6 +2483,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
   late final WinnaAuthService _viewAuthService;
   bool _failed = false;
   bool _initializing = false;
+  bool _userPausedPlayback = false;
   bool _completionRecorded = false;
   bool _recordingView = false;
   bool _completionPending = false;
@@ -2516,7 +2517,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
 
   void _resumePlaybackIfAllowed() {
     final controller = _controller;
-    if (widget.isActive &&
+    if (!_userPausedPlayback && widget.isActive &&
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
         controller != null &&
         controller.value.isInitialized) {
@@ -2810,8 +2811,10 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
               },
               onTap: () {
                 if (controller.value.isPlaying) {
+                  _userPausedPlayback = true;
                   unawaited(controller.pause());
                 } else if (widget.isActive) {
+                  _userPausedPlayback = false;
                   unawaited(controller.play());
                 }
                 setState(() {});
