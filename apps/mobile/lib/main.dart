@@ -176,6 +176,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingO
   int _unreadNotificationCount = 0;
   Timer? _notificationRefreshTimer;
   Timer? _presenceHeartbeatTimer;
+  Timer? _presencePollingTimer;
   DateTime? _lastPresenceTokenRefresh;
   StreamSubscription<RemoteMessage>? _foregroundPushSubscription;
   StreamSubscription<RemoteMessage>? _openedPushSubscription;
@@ -190,6 +191,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingO
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _syncPresenceHeartbeat();
+    _startPresencePolling();
     _refreshUnreadNotificationCount();
     _startRealtimeEvents();
     _registerPushIfReady();
@@ -213,13 +215,26 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingO
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _syncPresenceHeartbeat();
+      _startPresencePolling();
       _startRealtimeEvents();
     } else {
       // Do not report a backgrounded app as actively online.
       // The server's 90-second expiry handles abrupt process termination.
       _presenceHeartbeatTimer?.cancel();
       _presenceHeartbeatTimer = null;
+      _presencePollingTimer?.cancel();
+      _presencePollingTimer = null;
     }
+  }
+
+  void _startPresencePolling() {
+    _presencePollingTimer?.cancel();
+    if (!WinnaApiConfig.isConfigured) return;
+    _presencePollingTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (!mounted || _selectedIndex == 4) return;
+      // Polling fallback keeps presence indicators fresh if the SSE stream drops.
+      setState(() => _profileRefreshKey++);
+    });
   }
 
   Future<void> _syncPresenceHeartbeat() async {
@@ -263,6 +278,9 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingO
       await _realtimeSubscription?.cancel();
       _realtimeSubscription = _realtimeService.messageEvents().listen((event) {
         final type = event['event']?.toString();
+        if (type == 'presence') {
+          if (mounted && _selectedIndex == 4) setState(() => _profileRefreshKey++);
+        }
         if (type == 'notification' || type == 'notification_read' ||
             type == 'notifications_read_all' || type == 'message') {
           _refreshUnreadNotificationCount();
@@ -418,6 +436,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingO
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _presenceHeartbeatTimer?.cancel();
+    _presencePollingTimer?.cancel();
     _notificationRefreshTimer?.cancel();
     _foregroundPushSubscription?.cancel();
     _openedPushSubscription?.cancel();
