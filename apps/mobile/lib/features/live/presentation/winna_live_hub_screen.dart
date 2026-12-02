@@ -179,21 +179,56 @@ class _WinnaLiveRoomScreenState extends State<WinnaLiveRoomScreen> {
     );
     if (shouldEnd == true && mounted) await _leave();
   }
-  VideoTrack? _videoFor(Participant participant){
+  VideoTrack? _videoFor(Participant participant, {bool isLocal = false}) {
     for (final publication in participant.trackPublications.values) {
-      if (publication.kind != TrackType.VIDEO) continue;
+      if (publication.kind != TrackType.VIDEO || publication.muted) continue;
+      // Local publications are not remote subscriptions; requiring
+      // "subscribed" for them can hide the host's own camera preview.
+      if (!isLocal && !publication.subscribed) continue;
       final track = publication.track;
-      if (track is VideoTrack && publication.subscribed && !publication.muted) return track;
+      if (track is VideoTrack) return track;
     }
     return null;
   }
-  Widget _videoSurface(){
-    if(widget.isHost){final local=_room.localParticipant;final track=local==null?null:_videoFor(local);
-      if(track!=null)return VideoTrackRenderer(track,fit:VideoViewFit.cover);}
-    else{for(final participant in _room.remoteParticipants.values){final track=_videoFor(participant);
-      if(track!=null)return VideoTrackRenderer(track,fit:VideoViewFit.cover);}}
-    return Container(color:const Color(0xFF101827),alignment:Alignment.center,
-      child:Icon(widget.isHost?Icons.videocam_off:Icons.live_tv,color:Colors.white54,size:70));
+
+  Widget _videoSurface() {
+    if (widget.isHost) {
+      final local = _room.localParticipant;
+      final track = local == null ? null : _videoFor(local, isLocal: true);
+      if (track != null) {
+        return VideoTrackRenderer(track, fit: VideoViewFit.cover);
+      }
+    } else {
+      for (final participant in _room.remoteParticipants.values) {
+        final track = _videoFor(participant);
+        if (track != null) {
+          return VideoTrackRenderer(track, fit: VideoViewFit.cover);
+        }
+      }
+    }
+
+    final message = widget.isHost
+        ? 'Your camera is off'
+        : 'Waiting for the creator’s video';
+    return Container(
+      color: const Color(0xFF101827),
+      alignment: Alignment.center,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            widget.isHost ? Icons.videocam_off : Icons.live_tv,
+            color: Colors.white54,
+            size: 70,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            message,
+            style: const TextStyle(color: Colors.white70, fontSize: 15),
+          ),
+        ],
+      ),
+    );
   }
   Future<void> _leave() async {
     if (_ending || !mounted) return;
