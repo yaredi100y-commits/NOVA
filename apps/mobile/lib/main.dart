@@ -772,7 +772,7 @@ class _PublicPostCard extends StatelessWidget {
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => WinnaPublicContentDetailScreen(item: item),
     ));
-    if (mounted) WinnaHomeFeedVideo.resumeVisible();
+    if (context.mounted) WinnaHomeFeedVideo.resumeVisible();
   }
 
   Widget _mediaPreview(BuildContext context) {
