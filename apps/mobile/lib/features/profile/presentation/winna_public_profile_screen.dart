@@ -6,6 +6,81 @@ import 'winna_content_detail_screen.dart';
 
 const _publicBlue = Color(0xFF20BFFF);
 
+class _WinnaLiveAvatarRing extends StatefulWidget {
+  const _WinnaLiveAvatarRing({
+    required this.imageUrl,
+    required this.radius,
+  });
+
+  final String imageUrl;
+  final double radius;
+
+  @override
+  State<_WinnaLiveAvatarRing> createState() => _WinnaLiveAvatarRingState();
+}
+
+class _WinnaLiveAvatarRingState extends State<_WinnaLiveAvatarRing>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _rotationController;
+
+  @override
+  void initState() {
+    super.initState();
+    _rotationController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2200),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _rotationController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _rotationController,
+      builder: (context, child) => Transform.rotate(
+        angle: _rotationController.value * 6.283185307179586,
+        child: Container(
+          width: widget.radius * 2,
+          height: widget.radius * 2,
+          padding: const EdgeInsets.all(3),
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: SweepGradient(
+              colors: [
+                Color(0xFF20BFFF),
+                Color(0xFF8B5CF6),
+                Color(0xFF20BFFF),
+              ],
+            ),
+          ),
+          child: Transform.rotate(
+            angle: -_rotationController.value * 6.283185307179586,
+            child: CircleAvatar(
+              backgroundColor: Colors.white,
+              child: CircleAvatar(
+                radius: widget.radius - 7,
+                backgroundColor: const Color(0xFFE1F5FE),
+                backgroundImage: widget.imageUrl.isNotEmpty
+                    ? NetworkImage(widget.imageUrl)
+                    : null,
+                child: widget.imageUrl.isEmpty
+                    ? const Icon(Icons.person, color: _publicBlue, size: 40)
+                    : null,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
 class WinnaPublicProfileScreen extends StatefulWidget {
   const WinnaPublicProfileScreen({
     super.key,
@@ -261,6 +336,8 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
     final bio = profile['bio']?.toString() ?? '';
     final avatar = profile['avatarUrl']?.toString() ?? '';
     final cover = profile['coverUrl']?.toString() ?? '';
+    // Enabled by the API while this creator has an active live session.
+    final isLive = profile['isLive'] == true;
     final isPrivate = profile['isPrivate'] == true;
     final canViewContent = profile['canViewContent'] == true;
     final isSelf = _followStatus == 'SELF';
@@ -283,20 +360,37 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
               errorBuilder: (_, __, ___) => const Icon(Icons.landscape_outlined, color: _publicBlue, size: 46))
               : const Center(child: Icon(Icons.landscape_outlined, color: _publicBlue, size: 46)),
           ),
-          Positioned(left: 16, bottom: 12, child: CircleAvatar(
-            radius: 42, backgroundColor: Colors.white,
-            child: CircleAvatar(
-              radius: 38, backgroundColor: const Color(0xFFE1F5FE),
-              backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
-              child: avatar.isEmpty ? const Icon(Icons.person, color: _publicBlue, size: 40) : null,
-            ),
-          )),
+          Positioned(
+            left: 16,
+            bottom: 12,
+            child: isLive
+                ? _WinnaLiveAvatarRing(imageUrl: avatar, radius: 42)
+                : CircleAvatar(
+                    radius: 42,
+                    backgroundColor: Colors.white,
+                    child: CircleAvatar(
+                      radius: 38,
+                      backgroundColor: const Color(0xFFE1F5FE),
+                      backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
+                      child: avatar.isEmpty
+                          ? const Icon(Icons.person, color: _publicBlue, size: 40)
+                          : null,
+                    ),
+                  ),
+          ),
         ]),
       ),
       const SizedBox(height: 16),
       Row(children: [
         Flexible(
-          child: Text(name, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
+          child: Text(
+            name,
+            style: TextStyle(
+              fontSize: 23,
+              fontWeight: FontWeight.bold,
+              color: isLive ? const Color(0xFF8B5CF6) : Colors.black,
+            ),
+          ),
         ),
         if (profile['isVerified'] == true) ...[
           const SizedBox(width: 6),
