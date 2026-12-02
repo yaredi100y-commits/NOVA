@@ -40,7 +40,7 @@ export class StoriesService {
     expiresAt: Date;
     mediaAsset: { processedObjectKey: string | null; thumbnailObjectKey: string | null };
     user: { profile: { displayName: string; username: string; avatarObjectKey: string | null } | null };
-  }, hasViewed = false, isOwner = false, viewCount = 0) {
+  }, hasViewed = false, isOwner = false, viewCount = 0, isLive = false) {
     if (!story.mediaAsset.processedObjectKey) throw new NotFoundException('Story media is unavailable');
     const delivery = await this.media.createContentDeliveryUrls(
       story.userId,
@@ -73,6 +73,7 @@ export class StoriesService {
             displayName: story.user.profile.displayName,
             username: story.user.profile.username,
             avatarUrl,
+            isLive,
           }
         : null,
     };
@@ -125,14 +126,21 @@ export class StoriesService {
         user: { select: { profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } },
       },
     });
-    const counts = await this.prisma.storyView.groupBy({
-      by: ['storyId'],
-      where: { storyId: { in: stories.map((story) => story.id) } },
-      _count: { _all: true },
-    });
+    const [counts, activeSessions] = await Promise.all([
+      this.prisma.storyView.groupBy({
+        by: ['storyId'],
+        where: { storyId: { in: stories.map((story) => story.id) } },
+        _count: { _all: true },
+      }),
+      this.prisma.liveSession.findMany({
+        where: { userId, status: 'LIVE' },
+        select: { userId: true },
+      }),
+    ]);
+    const isLive = activeSessions.length > 0;
     const countByStory = new Map(counts.map((item) => [item.storyId, item._count._all] as const));
     return Promise.all(stories.map((story) =>
-      this.present(story, false, true, countByStory.get(story.id) ?? 0),
+      this.present(story, false, true, countByStory.get(story.id) ?? 0, isLive),
     ));
   }
 
@@ -163,17 +171,21 @@ export class StoriesService {
         user: { select: { profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } },
       },
     });
-    const [viewed, counts] = await Promise.all([this.prisma.storyView.findMany({
+    const [viewed, counts, activeSessions] = await Promise.all([this.prisma.storyView.findMany({
       where: { viewerId, storyId: { in: stories.map((story) => story.id) } },
       select: { storyId: true },
     }), this.prisma.storyView.groupBy({
       by: ['storyId'],
       where: { storyId: { in: stories.map((story) => story.id) } },
       _count: { _all: true },
+    }), this.prisma.liveSession.findMany({
+      where: { userId: { in: visibleUserIds }, status: 'LIVE' },
+      select: { userId: true },
     })]);
     const countByStory = new Map(counts.map((item) => [item.storyId, item._count._all] as const));
     const viewedIds = new Set(viewed.map((item) => item.storyId));
-    return Promise.all(stories.map((story) => this.present(story, viewedIds.has(story.id), story.userId === viewerId, countByStory.get(story.id) ?? 0)));
+    const liveUserIds = new Set(activeSessions.map((item) => item.userId));
+    return Promise.all(stories.map((story) => this.present(story, viewedIds.has(story.id), story.userId === viewerId, countByStory.get(story.id) ?? 0, liveUserIds.has(story.userId))));
   }
 
   async viewers(ownerId: string, storyId: string) {
