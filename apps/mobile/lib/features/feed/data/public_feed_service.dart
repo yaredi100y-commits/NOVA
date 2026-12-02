@@ -135,13 +135,11 @@ class PublicFeedService {
 }
 ), '');
     if (base.isEmpty) throw const PublicFeedException('WINNA server is not connected yet.');
+    final followingQuery = <String, String>{'mode': mode, 'limit': '$limit'};
+    if (type != null && type.isNotEmpty) followingQuery['type'] = type;
+    if (cursor != null && cursor.isNotEmpty) followingQuery['cursor'] = cursor;
     final uri = mode == 'FOLLOWING'
-        ? Uri.parse('$base/api/v1/content/feed').replace(queryParameters: {
-            'type': if (type != null && type.isNotEmpty) type,
-            'cursor': if (cursor != null && cursor.isNotEmpty) cursor,
-            'mode': mode,
-            'limit': '$limit',
-          })
+        ? Uri.parse('$base/api/v1/content/feed').replace(queryParameters: followingQuery)
         : WinnaApiConfig.publicFeedUri(
             type: type,
             cursor: cursor,
