@@ -18,6 +18,7 @@ class PublicContentItem {
     required this.type,
     this.title,
     this.body,
+    this.authorId,
     this.authorName,
     this.username,
     this.mediaUrl,
@@ -30,6 +31,7 @@ class PublicContentItem {
   final String type;
   final String? title;
   final String? body;
+  final String? authorId;
   final String? authorName;
   final String? username;
   final String? mediaUrl;
@@ -52,6 +54,7 @@ class PublicContentItem {
       type: json['type']?.toString() ?? 'POST',
       title: json['title']?.toString(),
       body: json['body']?.toString(),
+      authorId: author['id']?.toString(),
       authorName: profile['displayName']?.toString(),
       username: profile['username']?.toString(),
       mediaUrl: (media['mediaUrl'] ?? media['url'])?.toString(),
