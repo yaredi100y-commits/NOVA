@@ -116,7 +116,22 @@ class _WinnaLiveRoomScreenState extends State<WinnaLiveRoomScreen> {
       await _room.connect(url,token,roomOptions:const RoomOptions(adaptiveStream:true,dynacast:true));
       if(widget.isHost){await _room.localParticipant?.setCameraEnabled(true);await _room.localParticipant?.setMicrophoneEnabled(true);}
       if (mounted) setState(() { _connected = true; _connecting = false; });
-    } catch(error){if (mounted) setState(() { _error = error.toString(); _connecting = false; });}
+    } catch (error) {
+      // A camera/microphone permission failure can happen after the room
+      // connects. Tear down any partial connection before offering retry.
+      try {
+        await _room.disconnect();
+      } catch (_) {
+        // Preserve the original connection/permission error for the user.
+      }
+      if (mounted) {
+        setState(() {
+          _connected = false;
+          _error = error.toString();
+          _connecting = false;
+        });
+      }
+    }
   }
   void _roomChanged(){if(mounted)setState((){});}
   Future<void> _toggleCamera() async {
