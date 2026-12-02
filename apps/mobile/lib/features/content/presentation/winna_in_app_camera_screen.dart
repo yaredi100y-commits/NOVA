@@ -73,6 +73,21 @@ class _WinnaInAppCameraScreenState extends State<WinnaInAppCameraScreen> {
     );
   }
 
+  Future<void> _pickFromGallery() async {
+    if (_recording || _takingPhoto) return;
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.media,
+        allowMultiple: false,
+        withData: false,
+      );
+      if (!mounted || result == null || result.files.isEmpty) return;
+      Navigator.of(context).pop(result.files.single);
+    } catch (error) {
+      if (mounted) _showError('Could not open gallery: $error');
+    }
+  }
+
   Future<void> _capturePhoto() async {
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized ||
@@ -226,7 +241,21 @@ class _WinnaInAppCameraScreenState extends State<WinnaInAppCameraScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                 child: Row(
                   children: [
-                    const SizedBox(width: 52),
+                    SizedBox(
+                      width: 52,
+                      child: _recording
+                          ? const SizedBox.shrink()
+                          : IconButton(
+                              key: const ValueKey('camera_open_gallery'),
+                              tooltip: 'Open gallery',
+                              onPressed: _initializing ? null : _pickFromGallery,
+                              icon: const Icon(
+                                Icons.photo_library_outlined,
+                                color: _blue,
+                                size: 27,
+                              ),
+                            ),
+                    ),
                     Expanded(
                       child: Center(
                         child: GestureDetector(
