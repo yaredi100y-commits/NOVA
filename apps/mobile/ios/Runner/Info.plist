@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>WINNA needs permission to save videos to your photo library.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>WINNA needs access to your photo library to save videos to the WINNA album.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>WINNA uses the camera for posts, stories, and live broadcasts.</string>
 	<key>NSMicrophoneUsageDescription</key>
