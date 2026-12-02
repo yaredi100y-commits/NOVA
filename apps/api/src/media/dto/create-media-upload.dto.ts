@@ -1,4 +1,4 @@
-import { IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsEnum, IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { MediaPurpose } from '@prisma/client';
 
 export class CreateMediaUploadDto {
@@ -18,4 +18,14 @@ export class CreateMediaUploadDto {
   @IsString()
   @MaxLength(255)
   filename?: string;
+
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0)
+  trimStartSeconds?: number;
+
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0)
+  trimEndSeconds?: number;
 }
