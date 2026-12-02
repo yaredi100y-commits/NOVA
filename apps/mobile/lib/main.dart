@@ -1520,10 +1520,20 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
             .toList(growable: false);
         final videos = allVideos;
         if (allVideos.isEmpty) {
-          return const _WatchMessage(
+          final emptyTitle = switch (_selectedFeedMode) {
+            'FOLLOWING' => 'No videos from followed creators yet',
+            'TRENDING' => 'No trending videos this week yet',
+            _ => 'No public videos yet',
+          };
+          final emptyMessage = _selectedFeedMode == 'FOLLOWING'
+              ? 'Videos from accounts you follow will appear here.'
+              : _selectedFeedMode == 'TRENDING'
+                  ? 'Popular public videos from the last seven days will appear here.'
+                  : 'When creators publish public videos, they will appear here.';
+          return _WatchMessage(
             icon: Icons.video_library_outlined,
-            title: 'No public videos yet',
-            message: 'When creators publish public videos, they will appear here.',
+            title: emptyTitle,
+            message: emptyMessage,
           );
         }
         return Stack(
