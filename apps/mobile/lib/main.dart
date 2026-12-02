@@ -767,11 +767,12 @@ class _PublicPostCard extends StatelessWidget {
   final ScrollController? scrollController;
   final bool isVisible;
 
-  void _open(BuildContext context) {
+  Future<void> _open(BuildContext context) async {
     WinnaHomeFeedVideo.pauseAll();
-    Navigator.of(context).push(MaterialPageRoute<void>(
+    await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => WinnaPublicContentDetailScreen(item: item),
     ));
+    if (mounted) WinnaHomeFeedVideo.resumeVisible();
   }
 
   Widget _mediaPreview(BuildContext context) {
