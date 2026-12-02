@@ -2066,7 +2066,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
 }
 
 class _WatchVideoActions extends StatefulWidget {
-  const _WatchVideoActions({required this.item, required this.ensureSignedIn});
+  const _WatchVideoActions({super.key, required this.item, required this.ensureSignedIn});
 
   final PublicContentItem item;
   final Future<bool> Function() ensureSignedIn;
