@@ -25,6 +25,7 @@ class PublicContentItem {
     this.thumbnailUrl,
     this.mimeType,
     this.durationSeconds,
+    this.allowDownloads = true,
   });
 
   final String id;
@@ -38,6 +39,7 @@ class PublicContentItem {
   final String? thumbnailUrl;
   final String? mimeType;
   final int? durationSeconds;
+  final bool allowDownloads;
 
   factory PublicContentItem.fromJson(Map<String, dynamic> json) {
     final author = json['author'] is Map
@@ -61,6 +63,7 @@ class PublicContentItem {
       thumbnailUrl: (media['thumbnailUrl'] ?? media['thumbnail_url'])?.toString(),
       mimeType: media['mimeType']?.toString(),
       durationSeconds: int.tryParse(media['durationSeconds']?.toString() ?? ''),
+      allowDownloads: json['allowDownloads'] != false,
     );
   }
 }
