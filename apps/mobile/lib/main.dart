@@ -392,6 +392,21 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     }
   }
 
+  Future<void> _handleCreatePost() async {
+    final authenticated = await _ensureSignedIn();
+    if (!mounted || !authenticated) return;
+    final published = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => const WinnaVideoUploadScreen(),
+      ),
+    );
+    if (published == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Your post has been published.')),
+      );
+    }
+  }
+
   Future<bool> _ensureSignedIn() async {
     try {
       if (await _authService.hasSession()) return true;
@@ -507,6 +522,25 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
                           ),
                         ),
                     ],
+                  ),
+                ),
+                const SizedBox(width: 2),
+                IconButton(
+                  key: const ValueKey('create_home_post'),
+                  tooltip: 'Create a post',
+                  onPressed: _handleCreatePost,
+                  icon: Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: _blue,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: const Icon(
+                      Icons.add_rounded,
+                      size: 25,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
