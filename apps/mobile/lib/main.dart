@@ -231,8 +231,8 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingO
     _presencePollingTimer?.cancel();
     if (!WinnaApiConfig.isConfigured) return;
     _presencePollingTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (!mounted || _selectedIndex == 4) return;
-      // Polling fallback keeps presence indicators fresh if the SSE stream drops.
+      if (!mounted) return;
+      // Polling fallback keeps the profile presence snapshot fresh if SSE drops.
       setState(() => _profileRefreshKey++);
     });
   }
@@ -279,7 +279,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingO
       _realtimeSubscription = _realtimeService.messageEvents().listen((event) {
         final type = event['event']?.toString();
         if (type == 'presence') {
-          if (mounted && _selectedIndex == 4) setState(() => _profileRefreshKey++);
+          if (mounted) setState(() => _profileRefreshKey++);
         }
         if (type == 'notification' || type == 'notification_read' ||
             type == 'notifications_read_all' || type == 'message') {
