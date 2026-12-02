@@ -49,6 +49,7 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
   bool _busy = false;
   bool _showPostDetails = false;
   bool _allowComments = true;
+  bool _allowDownloads = true;
   bool _imageBusy = false;
   double _trimStartSeconds = 0;
   double _trimEndSeconds = 0;
@@ -418,6 +419,7 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
           if (caption.isNotEmpty) 'body': caption,
           'mediaObjectKey': objectKey,
           'allowComments': _allowComments,
+          'allowDownloads': _allowDownloads,
           'publish': true,
         });
       }
@@ -921,6 +923,15 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
               title: const Text('Allow comments'),
               subtitle: const Text('People can comment on this post.'),
               onChanged: _busy ? null : (value) => setState(() => _allowComments = value),
+            ),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _allowDownloads,
+              activeThumbColor: _blue,
+              title: const Text('Allow downloads'),
+              subtitle: const Text('Let viewers save a copy of this video.'),
+              onChanged: _busy ? null : (value) => setState(() => _allowDownloads = value),
             ),
             const SizedBox(height: 8),
             const Text('Who can watch?', style: TextStyle(
