@@ -1355,6 +1355,47 @@ class _DiscoverTabState extends State<_DiscoverTab> {
             ),
           ),
           const SizedBox(height: 16),
+          InkWell(
+            key: const ValueKey('discover_live_hub_card'),
+            borderRadius: BorderRadius.circular(18),
+            onTap: () async {
+              if (!await widget.onRequireAuth() || !mounted) return;
+              await Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const WinnaLiveHubScreen(),
+              ));
+            },
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF20BFFF), Color(0xFF8B5CF6)],
+                ),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.sensors_rounded, color: Colors.white, size: 28),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('WINNA Live', style: TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16,
+                        )),
+                        SizedBox(height: 3),
+                        Text('Discover creators broadcasting now', style: TextStyle(
+                          color: Colors.white, fontSize: 12,
+                        )),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.arrow_forward_ios_rounded, color: Colors.white, size: 17),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
           if (!configured)
             const Card(
               color: _panel,
