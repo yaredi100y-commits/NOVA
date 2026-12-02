@@ -26,8 +26,11 @@ class WatchPlaybackProgressTracker {
     if (!isNaturalPlaybackStep) return false;
 
     _watchedMilliseconds += delta.inMilliseconds;
-    return duration > Duration.zero &&
+    final reachedEnd = duration > Duration.zero &&
         position >= duration - const Duration(milliseconds: 800);
+    final watchedEnoughToComplete =
+        _watchedMilliseconds >= (duration.inMilliseconds * 0.8).round();
+    return reachedEnd && watchedEnoughToComplete;
   }
 
   /// Call before/after seeking, pausing, or changing playback lifecycle.
