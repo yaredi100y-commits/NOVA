@@ -1953,10 +1953,26 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
             icon: Icons.video_library_outlined,
             title: emptyTitle,
             message: emptyMessage,
-            action: FilledButton.icon(
-              onPressed: _openVideoUpload,
-              icon: const Icon(Icons.cloud_upload_outlined),
-              label: const Text('Upload video'),
+            action: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FilledButton.icon(
+                  onPressed: _openVideoUpload,
+                  icon: const Icon(Icons.cloud_upload_outlined),
+                  label: const Text('Upload video'),
+                ),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: () async {
+                    if (!await widget.ensureSignedIn() || !mounted) return;
+                    await Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => const WinnaLiveHubScreen(),
+                    ));
+                  },
+                  icon: const Icon(Icons.sensors_rounded, color: Colors.red),
+                  label: const Text('Open WINNA Live'),
+                ),
+              ],
             ),
           );
         }
