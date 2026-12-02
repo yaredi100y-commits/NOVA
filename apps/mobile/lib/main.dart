@@ -997,11 +997,12 @@ class _HomeTabState extends State<_HomeTab> {
 }
 
 class _PublicPostCard extends StatelessWidget {
-  const _PublicPostCard({required this.item, required this.onRequireAuth, this.scrollController, this.isVisible = true});
+  const _PublicPostCard({required this.item, required this.onRequireAuth, this.scrollController, this.isVisible = true, this.showLiveRing = false});
   final PublicContentItem item;
   final Future<bool> Function() onRequireAuth;
   final ScrollController? scrollController;
   final bool isVisible;
+  final bool showLiveRing;
 
   Future<void> _open(BuildContext context) async {
     WinnaHomeFeedVideo.pauseAll();
@@ -1090,7 +1091,7 @@ class _PublicPostCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              _WinnaFeedCreatorAvatar(imageUrl: item.avatarUrl ?? '', isLive: false, isOnline: item.isOnline, radius: 18),
+              _WinnaFeedCreatorAvatar(imageUrl: item.avatarUrl ?? '', isLive: showLiveRing && item.isLive, isOnline: item.isOnline, radius: 18),
               const SizedBox(width: 10),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(author, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF111827))),
@@ -1462,7 +1463,7 @@ class _DiscoverTabState extends State<_DiscoverTab> {
                         style: const TextStyle(color: Colors.black54, fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                     ),
-                    ...items.map((item) => _PublicPostCard(item: item, onRequireAuth: widget.onRequireAuth)),
+                    ...items.map((item) => _PublicPostCard(item: item, onRequireAuth: widget.onRequireAuth, showLiveRing: true)),
                   ],
                 );
               },
