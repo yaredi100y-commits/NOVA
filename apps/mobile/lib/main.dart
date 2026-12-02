@@ -1288,7 +1288,6 @@ class _DiscoverTabState extends State<_DiscoverTab> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     _service = PublicFeedService();
     if (WinnaApiConfig.isConfigured) _load();
     _search.addListener(() => setState(() {}));
