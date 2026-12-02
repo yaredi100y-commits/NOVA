@@ -283,7 +283,17 @@ export class ContentService {
     };
   }
 
-  async feed(viewerId: string, type?: ContentType, cursor?: string, requestedLimit?: string) {
+  async feed(
+    viewerId: string,
+    type?: ContentType,
+    cursor?: string,
+    requestedLimit?: string,
+    mode = 'FOR_YOU',
+  ) {
+    const normalizedMode = mode.toUpperCase();
+    if (!['FOR_YOU', 'FOLLOWING', 'TRENDING'].includes(normalizedMode)) {
+      throw new BadRequestException('mode must be FOR_YOU, FOLLOWING, or TRENDING');
+    }
     if (type && !Object.values(ContentType).includes(type)) {
       throw new BadRequestException('type must be POST, ARTICLE, VIDEO, or AUDIO');
     }
@@ -295,14 +305,37 @@ export class ContentService {
       throw new BadRequestException('cursor must be a valid content ID');
     }
 
+    const followed = normalizedMode === 'FOLLOWING'
+      ? await this.prisma.followRequest.findMany({
+          where: { senderId: viewerId, status: 'ACCEPTED' },
+          select: { recipientId: true },
+        })
+      : [];
+    const followedIds = followed.map((relation) => relation.recipientId);
+    if (normalizedMode === 'FOLLOWING' && followedIds.length === 0) {
+      return { items: [], nextCursor: null };
+    }
+    const recentWindow = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
     const candidates = await this.prisma.contentItem.findMany({
       where: {
         status: ContentStatus.PUBLISHED,
-        visibility: { in: [ContentVisibility.PUBLIC, ContentVisibility.FOLLOWERS] },
-        publishedAt: { not: null },
+        visibility: normalizedMode === 'TRENDING'
+          ? ContentVisibility.PUBLIC
+          : { in: [ContentVisibility.PUBLIC, ContentVisibility.FOLLOWERS] },
+        publishedAt: normalizedMode === 'TRENDING'
+          ? { not: null, gte: recentWindow }
+          : { not: null },
+        ...(normalizedMode === 'FOLLOWING' ? { authorId: { in: followedIds } } : {}),
         ...(type ? { type } : {}),
       },
-      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+      orderBy: normalizedMode === 'TRENDING'
+        ? [
+            { reactions: { _count: 'desc' } },
+            { comments: { _count: 'desc' } },
+            { publishedAt: 'desc' },
+            { id: 'desc' },
+          ]
+        : [{ publishedAt: 'desc' }, { id: 'desc' }],
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       take: limit + 1,
       include: { author: { select: { id: true, status: true, deletedAt: true, profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } } },
