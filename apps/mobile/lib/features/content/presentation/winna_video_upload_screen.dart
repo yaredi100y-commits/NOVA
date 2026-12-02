@@ -640,7 +640,7 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
               ),
             ),
             const SizedBox(height: 10),
-            const Text(
+            Text(
               _publishAs == 'WATCH' && !_showPostDetails
                 ? 'Review your media, then continue to add post details.'
                 : 'Photos and videos are checked and processed securely before publishing.',
