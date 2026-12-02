@@ -251,6 +251,7 @@ model User {
   stories Story[]
   storyViews StoryView[]
   contentViews ContentView[]
+  liveSessions LiveSession[]
 
   @@index([status, createdAt])
   @@map("users")
@@ -633,6 +634,25 @@ enum StoryExpiry {
   ONE_DAY
   THREE_DAYS
   ONE_WEEK
+}
+
+enum LiveSessionStatus {
+  LIVE
+  ENDED
+}
+
+model LiveSession {
+  id        String            @id @default(uuid()) @db.Uuid
+  userId    String            @map("user_id") @db.Uuid
+  title     String?           @db.VarChar(120)
+  status    LiveSessionStatus @default(LIVE)
+  startedAt DateTime          @default(now()) @map("started_at") @db.Timestamptz(6)
+  endedAt   DateTime?         @map("ended_at") @db.Timestamptz(6)
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, startedAt])
+  @@index([userId, status])
+  @@map("live_sessions")
 }
 
 model Story {
