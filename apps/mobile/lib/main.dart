@@ -3430,6 +3430,64 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
     return value.toString();
   }
 
+  Widget _creatorFollowAvatar() {
+    final avatarUrl = widget.item.avatarUrl?.trim() ?? '';
+    final canFollow = !_isSelf && !_isFollowing;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: SizedBox(
+        width: 50,
+        height: 54,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.topCenter,
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 1.5),
+                image: avatarUrl.isNotEmpty
+                    ? DecorationImage(image: NetworkImage(avatarUrl), fit: BoxFit.cover)
+                    : null,
+                color: Colors.black54,
+              ),
+              child: avatarUrl.isEmpty
+                  ? const Icon(Icons.person, color: Colors.white, size: 25)
+                  : null,
+            ),
+            if (canFollow)
+              Positioned(
+                bottom: 0,
+                child: GestureDetector(
+                  onTap: _followLoading ? null : _toggleFollow,
+                  child: Container(
+                    width: 21,
+                    height: 21,
+                    decoration: BoxDecoration(
+                      color: _blue,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.5),
+                    ),
+                    child: _followLoading
+                        ? const Padding(
+                            padding: EdgeInsets.all(4),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 1.5,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.add, color: Colors.white, size: 16),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _button(
     IconData icon,
     String tooltip,
@@ -3538,14 +3596,9 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
     final liked = _engagement['myReaction']?.toString() == 'LIKE';
     final saved = _engagement['isSaved'] == true;
     return Column(mainAxisSize: MainAxisSize.min, children: [
-      if (widget.item.authorId != null && widget.item.authorId!.isNotEmpty &&
-          _followStatusLoaded && !_isSelf)
-        _button(
-          _isFollowing ? Icons.person : Icons.person_add_alt_1,
-          _isFollowing ? 'Unfollow creator' : 'Follow creator',
-          _toggleFollow,
-          active: _isFollowing,
-        ),
+      if (widget.item.authorId != null &&
+          widget.item.authorId!.isNotEmpty && _followStatusLoaded)
+        _creatorFollowAvatar(),
       _button(
         liked ? Icons.favorite : Icons.favorite_border,
         'Like video',
