@@ -1389,6 +1389,9 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
   final PageController _pageController = PageController();
   int _activePage = 0;
   bool _appResumed = true;
+  String _selectedFeedMode = 'FOR_YOU';
+  final WinnaAuthService _authService = WinnaAuthService();
+
   @override
   void initState() {
     super.initState();
@@ -1399,7 +1402,66 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
   }
 
   void _load() {
-    setState(() => _future = _service.fetchPage(type: 'VIDEO', limit: 20));
+    if (_selectedFeedMode == 'FOLLOWING') {
+      unawaited(_loadFollowing());
+      return;
+    }
+    setState(() => _future = _service.fetchPage(
+      type: 'VIDEO',
+      mode: _selectedFeedMode,
+      limit: 20,
+    ));
+  }
+
+  Future<void> _loadFollowing() async {
+    final signedIn = await widget.ensureSignedIn();
+    if (!signedIn) return;
+    final token = await _authService.accessToken();
+    if (token == null || token.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please sign in again to view Following videos.')),
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _future = _service.fetchPage(
+      type: 'VIDEO',
+      mode: 'FOLLOWING',
+      accessToken: token,
+      limit: 20,
+    ));
+  }
+
+  Future<void> _selectFeedMode(String mode) async {
+    if (mode == _selectedFeedMode) return;
+    String? token;
+    if (mode == 'FOLLOWING') {
+      final signedIn = await widget.ensureSignedIn();
+      if (!signedIn) return;
+      token = await _authService.accessToken();
+      if (token == null || token.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Please sign in again to view Following videos.')),
+          );
+        }
+        return;
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _selectedFeedMode = mode;
+      _activePage = 0;
+      _future = _service.fetchPage(
+        type: 'VIDEO',
+        mode: mode,
+        accessToken: token,
+        limit: 20,
+      );
+    });
+    if (_pageController.hasClients) _pageController.jumpToPage(0);
   }
 
   @override
@@ -1419,6 +1481,7 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _pageController.dispose();
     _service.close();
+    _authService.close();
     super.dispose();
   }
 
@@ -1467,7 +1530,7 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
           fit: StackFit.expand,
           children: [
             PageView.builder(
-              key: const ValueKey('watch_video_feed'),
+              key: ValueKey('watch_video_feed_$_selectedFeedMode'),
               controller: _pageController,
               scrollDirection: Axis.vertical,
               itemCount: videos.length,
@@ -1477,6 +1540,39 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
                 item: videos[index],
                 isActive: widget.isVisible && _appResumed && index == _activePage,
                 ensureSignedIn: widget.ensureSignedIn,
+              ),
+            ),
+            Positioned(
+              top: 8,
+              left: 12,
+              child: SafeArea(
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: Colors.black45,
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _WatchFeedModeButton(
+                        label: 'For You',
+                        selected: _selectedFeedMode == 'FOR_YOU',
+                        onTap: () => _selectFeedMode('FOR_YOU'),
+                      ),
+                      _WatchFeedModeButton(
+                        label: 'Following',
+                        selected: _selectedFeedMode == 'FOLLOWING',
+                        onTap: () => _selectFeedMode('FOLLOWING'),
+                      ),
+                      _WatchFeedModeButton(
+                        label: 'Trending',
+                        selected: _selectedFeedMode == 'TRENDING',
+                        onTap: () => _selectFeedMode('TRENDING'),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
             Positioned(
@@ -1509,6 +1605,41 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
           ],
         );
       },
+    );
+  }
+}
+
+class _WatchFeedModeButton extends StatelessWidget {
+  const _WatchFeedModeButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        foregroundColor: Colors.white,
+        backgroundColor: selected ? _blue.withValues(alpha: 0.9) : Colors.transparent,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: const StadiumBorder(),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: 12,
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        ),
+      ),
     );
   }
 }
