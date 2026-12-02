@@ -754,7 +754,7 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
                       max: _trimEndSeconds > _trimStartSeconds
                           ? _trimEndSeconds
                           : _trimStartSeconds + 0.001,
-                      divisions: ((_trimEndSeconds - _trimStartSeconds).ceil()).clamp(1, 1000),
+                      divisions: ((_trimEndSeconds - _trimStartSeconds).ceil()).clamp(1, 1000).toInt(),
                       activeColor: _blue,
                       label: _formatPreviewTime(Duration(
                         milliseconds: (_coverAtSeconds * 1000).round())),
