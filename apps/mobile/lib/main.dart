@@ -2765,7 +2765,8 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
                   final displayedPositionMs = (_isSeeking && _seekPositionMs != null
                           ? _seekPositionMs!
                           : livePositionMs)
-                      .clamp(0, safeDurationMs.toDouble());
+                      .clamp(0, safeDurationMs.toDouble())
+                      .toDouble();
                   return SliderTheme(
                     data: SliderTheme.of(context).copyWith(
                       trackHeight: 2,
