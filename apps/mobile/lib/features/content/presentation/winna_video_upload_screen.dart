@@ -21,6 +21,17 @@ class WinnaVideoUploadScreen extends StatefulWidget {
 }
 
 class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialFile;
+    if (initial != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _useSelectedFile(initial);
+      });
+    }
+  }
+
   static const _blue = Color(0xFF20BFFF);
   final _caption = TextEditingController();
   final _storage = const FlutterSecureStorage();
@@ -453,7 +464,7 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
                   child: LinearProgressIndicator(color: _blue),
                 ),
             ],
-            if (file != null) ...[
+            if (file != null && _isVideo(file)) ...[
               const SizedBox(height: 12),
               Container(
                 width: double.infinity,
