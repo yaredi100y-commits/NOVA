@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show FontFeature;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -24,6 +25,7 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
   PlatformFile? _file;
   VideoPlayerController? _previewController;
   String? _previewError;
+  bool _previewMuted = true;
   String _visibility = 'PUBLIC';
   String _stage = 'Choose a video to get started';
   bool _busy = false;
@@ -71,7 +73,7 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
     try {
       await controller.initialize();
       await controller.setLooping(true);
-      await controller.setVolume(0);
+      await controller.setVolume(_previewMuted ? 0 : 1);
       await controller.pause();
       if (mounted && identical(_previewController, controller)) {
         setState(() => _previewError = null);
@@ -83,6 +85,23 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
       }
       if (mounted) setState(() => _previewError = 'Preview is unavailable for this video.');
     }
+  }
+
+  String _formatPreviewTime(Duration duration) {
+    final minutes = duration.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = duration.inSeconds.remainder(60).toString().padLeft(2, '0');
+    final hours = duration.inHours;
+    return hours > 0
+        ? '$hours:$minutes:$seconds'
+        : '$minutes:$seconds';
+  }
+
+  Future<void> _togglePreviewSound() async {
+    final controller = _previewController;
+    if (controller == null || !controller.value.isInitialized || _busy) return;
+    final nextMuted = !_previewMuted;
+    await controller.setVolume(nextMuted ? 0 : 1);
+    if (mounted) setState(() => _previewMuted = nextMuted);
   }
 
   Map<String, dynamic> _decode(String body) {
@@ -293,28 +312,96 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
                             VideoPlayer(_previewController!),
                             ValueListenableBuilder<VideoPlayerValue>(
                               valueListenable: _previewController!,
-                              builder: (context, value, child) => IconButton.filled(
-                                onPressed: _busy
-                                    ? null
-                                    : () => value.isPlaying
-                                        ? _previewController!.pause()
-                                        : _previewController!.play(),
-                                style: IconButton.styleFrom(
-                                  backgroundColor: Colors.black54,
-                                  foregroundColor: Colors.white,
-                                ),
-                                iconSize: 34,
-                                icon: Icon(value.isPlaying
-                                    ? Icons.pause_rounded
-                                    : Icons.play_arrow_rounded),
-                              ),
-                            ),
-                            Positioned(
-                              right: 10,
-                              bottom: 8,
-                              child: const Text(
-                                'Muted preview',
-                                style: TextStyle(color: Colors.white70, fontSize: 11),
+                              builder: (context, value, child) => Stack(
+                                children: [
+                                  Center(
+                                    child: AnimatedOpacity(
+                                      opacity: value.isPlaying ? 0.0 : 1.0,
+                                      duration: const Duration(milliseconds: 180),
+                                      child: IconButton.filled(
+                                        onPressed: _busy
+                                            ? null
+                                            : () => _previewController!.play(),
+                                        style: IconButton.styleFrom(
+                                          backgroundColor: Colors.black54,
+                                          foregroundColor: Colors.white,
+                                        ),
+                                        iconSize: 38,
+                                        icon: const Icon(Icons.play_arrow_rounded),
+                                      ),
+                                    ),
+                                  ),
+                                  Positioned(
+                                    left: 0,
+                                    right: 0,
+                                    bottom: 0,
+                                    child: Container(
+                                      padding: const EdgeInsets.fromLTRB(10, 18, 8, 5),
+                                      decoration: const BoxDecoration(
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors: [Colors.transparent, Colors.black87],
+                                        ),
+                                      ),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          VideoProgressIndicator(
+                                            _previewController!,
+                                            allowScrubbing: !_busy,
+                                            colors: const VideoProgressColors(
+                                              playedColor: _blue,
+                                              bufferedColor: Colors.white38,
+                                              backgroundColor: Colors.white24,
+                                            ),
+                                            padding: const EdgeInsets.symmetric(vertical: 5),
+                                          ),
+                                          Row(
+                                            children: [
+                                              Text(
+                                                _formatPreviewTime(value.position),
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 11,
+                                                  fontFeatures: [FontFeature.tabularFigures()],
+                                                ),
+                                              ),
+                                              const SizedBox(width: 4),
+                                              const Text(
+                                                '/',
+                                                style: TextStyle(color: Colors.white60, fontSize: 11),
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                _formatPreviewTime(value.duration),
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 11,
+                                                  fontFeatures: [FontFeature.tabularFigures()],
+                                                ),
+                                              ),
+                                              const Spacer(),
+                                              IconButton(
+                                                visualDensity: VisualDensity.compact,
+                                                constraints: const BoxConstraints(
+                                                  minWidth: 36, minHeight: 36,
+                                                ),
+                                                padding: EdgeInsets.zero,
+                                                onPressed: _busy ? null : _togglePreviewSound,
+                                                color: Colors.white,
+                                                icon: Icon(_previewMuted
+                                                    ? Icons.volume_off_rounded
+                                                    : Icons.volume_up_rounded),
+                                                tooltip: _previewMuted ? 'Turn sound on' : 'Mute preview',
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
