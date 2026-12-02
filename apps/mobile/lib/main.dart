@@ -2615,6 +2615,25 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
     super.dispose();
   }
 
+  Future<void> _seekToPosition(VideoPlayerController controller, double value) async {
+    try {
+      await controller.seekTo(Duration(milliseconds: value.round()));
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not seek video: $error')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSeeking = false;
+          _seekPositionMs = null;
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
@@ -2790,15 +2809,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
                           ? (value) => setState(() => _seekPositionMs = value)
                           : null,
                       onChangeEnd: durationMs > 0
-                          ? (value) {
-                              setState(() {
-                                _isSeeking = false;
-                                _seekPositionMs = null;
-                              });
-                              unawaited(controller.seekTo(
-                                Duration(milliseconds: value.round()),
-                              ));
-                            }
+                          ? (value) => unawaited(_seekToPosition(controller, value))
                           : null,
                     ),
                   );
