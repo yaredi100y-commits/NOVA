@@ -234,6 +234,18 @@ class WinnaProfileService {
     return Map<String, dynamic>.from(decoded);
   }
 
+  Future<Map<String, dynamic>> reportVideo({
+    required String contentId,
+    required String reason,
+    String? description,
+  }) => _engagementRequest('POST', '/moderation/reports', body: {
+    'targetType': 'VIDEO',
+    'targetId': contentId,
+    'reason': reason,
+    if (description != null && description.trim().isNotEmpty)
+      'description': description.trim(),
+  });
+
   Future<Map<String, dynamic>> fetchContentEngagement(String contentId) async {
     return _engagementRequest('GET', '/content/$contentId/engagement');
   }
