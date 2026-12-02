@@ -1972,22 +1972,16 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
     unawaited(_initialize());
   }
 
-  Future<void> _retryPlayback() async {
+  Future<void> _disposePlaybackController() async {
     final previous = _controller;
     _controller = null;
-    if (previous != null) {
-      previous.removeListener(_handlePlaybackProgress);
+    if (previous == null) return;
+    previous.removeListener(_handlePlaybackProgress);
+    try {
       await previous.dispose();
+    } catch (_) {
+      // A failed native player must not prevent the next automatic attempt.
     }
-    if (!mounted) return;
-    setState(() {
-      _failed = false;
-      _completionRecorded = false;
-      _recordingView = false;
-      _completionPending = false;
-      _lastReportedSecond = 0;
-    });
-    await _initialize();
   }
 
   Future<void> _initialize() async {
@@ -1996,21 +1990,51 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
       if (mounted) setState(() => _failed = true);
       return;
     }
-    try {
-      final controller = VideoPlayerController.networkUrl(Uri.parse(url));
-      _controller = controller;
-      await controller.initialize();
-      await controller.setLooping(true);
-      controller.addListener(_handlePlaybackProgress);
-      if (!mounted) {
-        await controller.dispose();
-        return;
+
+    // Retry transient network/player failures silently, with a short backoff.
+    const maxAttempts = 3;
+    for (var attempt = 0; attempt < maxAttempts; attempt++) {
+      if (!mounted) return;
+      if (attempt > 0) {
+        await Future<void>.delayed(Duration(milliseconds: 700 * attempt));
+        if (!mounted) return;
       }
-      setState(() {});
-      if (widget.isActive) await controller.play();
-    } catch (_) {
-      if (mounted) setState(() => _failed = true);
+
+      VideoPlayerController? controller;
+      try {
+        await _disposePlaybackController();
+        controller = VideoPlayerController.networkUrl(Uri.parse(url));
+        _controller = controller;
+        await controller.initialize();
+        await controller.setLooping(true);
+        controller.addListener(_handlePlaybackProgress);
+        if (!mounted) {
+          await controller.dispose();
+          return;
+        }
+        setState(() {
+          _failed = false;
+          _completionRecorded = false;
+          _recordingView = false;
+          _completionPending = false;
+          _lastReportedSecond = 0;
+        });
+        if (widget.isActive) await controller.play();
+        return;
+      } catch (_) {
+        if (controller != null) {
+          controller.removeListener(_handlePlaybackProgress);
+          if (identical(_controller, controller)) _controller = null;
+          try {
+            await controller.dispose();
+          } catch (_) {
+            // Continue with the next silent attempt.
+          }
+        }
+      }
     }
+
+    if (mounted) setState(() => _failed = true);
   }
 
   void _handlePlaybackProgress() {
@@ -2146,19 +2170,10 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
           else
             Center(
               child: _failed
-                  ? Column(mainAxisSize: MainAxisSize.min, children: [
-                      const Icon(Icons.broken_image_outlined, color: Colors.white70, size: 44),
-                      const SizedBox(height: 10),
-                      const Text('This video could not be played.', style: TextStyle(color: Colors.white)),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        onPressed: _retryPlayback,
-                        icon: const Icon(Icons.refresh_rounded, color: Colors.white),
-                        label: const Text('Try again', style: TextStyle(color: Colors.white)),
-                        style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: Colors.white70),
-                        ),
-                      ),
+                  ? const Column(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.videocam_off_outlined, color: Colors.white70, size: 44),
+                      SizedBox(height: 10),
+                      Text('Video is currently unavailable.', style: TextStyle(color: Colors.white)),
                     ])
                   : const CircularProgressIndicator(color: _blue),
             ),
