@@ -10,15 +10,80 @@ describe('MessagingService', () => {
     directMessage: { findMany: jest.fn(), findFirst: jest.fn(), count: jest.fn(), create: jest.fn() },
     messageReceipt: { updateMany: jest.fn() },
     mediaAsset: { findMany: jest.fn() },
+    userPresence: {
+      findUnique: jest.fn(),
+      upsert: jest.fn(),
+      updateMany: jest.fn(),
+      findMany: jest.fn(),
+    },
   };
   const media = { createMessageAttachmentDownloadUrl: jest.fn() };
-  const notifications = { create: jest.fn() };
+  const notifications = { create: jest.fn(), publishPresenceEvent: jest.fn().mockResolvedValue(undefined) };
   let service: MessagingService;
 
   beforeEach(() => {
     jest.clearAllMocks();
     prisma.block.findFirst.mockResolvedValue(null);
+    prisma.userPresence.findMany.mockResolvedValue([]);
+    prisma.userPresence.updateMany.mockResolvedValue({ count: 0 });
     service = new MessagingService(prisma as never, media as never, notifications as never);
+  });
+
+
+  it('publishes online only when a heartbeat transitions a user from offline', async () => {
+    prisma.userPresence.findUnique.mockResolvedValue({ isOnline: false, lastSeenAt: new Date(Date.now() - 120000) });
+    prisma.userPresence.upsert.mockImplementation(async (args: any) => ({ lastSeenAt: args.create.lastSeenAt }));
+
+    await expect(service.heartbeat('user-a')).resolves.toEqual(expect.objectContaining({ isOnline: true }));
+    expect(prisma.userPresence.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({ userId: 'user-a', isOnline: true }),
+      update: expect.objectContaining({ isOnline: true }),
+    }));
+    expect(notifications.publishPresenceEvent).toHaveBeenCalledWith(expect.objectContaining({
+      userId: 'user-a', isOnline: true,
+    }));
+  });
+
+  it('publishes offline once when the user explicitly goes offline', async () => {
+    prisma.userPresence.updateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
+
+    await expect(service.goOffline('user-a')).resolves.toEqual({ isOnline: false });
+    await service.goOffline('user-a');
+
+    expect(prisma.userPresence.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'user-a', isOnline: true },
+      data: { isOnline: false },
+    });
+    expect(notifications.publishPresenceEvent).toHaveBeenCalledTimes(1);
+    expect(notifications.publishPresenceEvent).toHaveBeenCalledWith(expect.objectContaining({
+      userId: 'user-a', isOnline: false,
+    }));
+  });
+
+  it('expires stale online users and emits offline only when its conditional update wins', async () => {
+    const staleAt = new Date(Date.now() - 120000);
+    prisma.userPresence.findMany.mockResolvedValue([
+      { userId: 'stale-user', lastSeenAt: staleAt },
+      { userId: 'recent-heartbeat-user', lastSeenAt: staleAt },
+    ]);
+    prisma.userPresence.updateMany
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 0 });
+
+    await (service as any).expireStalePresence();
+
+    expect(prisma.userPresence.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { isOnline: true, lastSeenAt: { lte: expect.any(Date) } },
+      take: 500,
+    }));
+    expect(prisma.userPresence.updateMany).toHaveBeenNthCalledWith(1, {
+      where: { userId: 'stale-user', isOnline: true, lastSeenAt: staleAt },
+      data: { isOnline: false },
+    });
+    expect(notifications.publishPresenceEvent).toHaveBeenCalledTimes(1);
+    expect(notifications.publishPresenceEvent).toHaveBeenCalledWith(expect.objectContaining({
+      userId: 'stale-user', isOnline: false,
+    }));
   });
 
   it('creates or reuses a direct conversation using a stable participant key', async () => {
