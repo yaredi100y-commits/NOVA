@@ -273,6 +273,12 @@ class WinnaProfileService {
   Future<Map<String, dynamic>> createCommentReply(String commentId, String body) =>
       _engagementRequest('POST', '/comments/${Uri.encodeComponent(commentId)}/replies', body: {'body': body});
 
+  Future<Map<String, dynamic>> likeComment(String commentId) =>
+      _engagementRequest('PUT', '/comments/${Uri.encodeComponent(commentId)}/reaction', body: {'type': 'LIKE'});
+
+  Future<Map<String, dynamic>> unlikeComment(String commentId) =>
+      _engagementRequest('DELETE', '/comments/${Uri.encodeComponent(commentId)}/reaction');
+
   Future<Map<String, dynamic>> _engagementRequest(
     String method,
     String path, {
