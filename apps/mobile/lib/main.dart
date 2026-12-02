@@ -176,6 +176,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingO
   int _unreadNotificationCount = 0;
   Timer? _notificationRefreshTimer;
   Timer? _presenceHeartbeatTimer;
+  DateTime? _lastPresenceTokenRefresh;
   StreamSubscription<RemoteMessage>? _foregroundPushSubscription;
   StreamSubscription<RemoteMessage>? _openedPushSubscription;
   final WinnaAuthService _authService = WinnaAuthService();
@@ -227,17 +228,22 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingO
     if (!WinnaApiConfig.isConfigured) return;
     try {
       if (!await _authService.hasSession()) return;
+      _lastPresenceTokenRefresh = DateTime.now();
       await _realtimeService.heartbeat();
       _presenceHeartbeatTimer = Timer.periodic(
         const Duration(seconds: 30),
         (_) async {
           if (!mounted) return;
           try {
-            final token = await _authService.accessToken();
-            if (token == null || token.isEmpty) {
-              _presenceHeartbeatTimer?.cancel();
-              _presenceHeartbeatTimer = null;
-              return;
+            final lastRefresh = _lastPresenceTokenRefresh;
+            if (lastRefresh == null ||
+                DateTime.now().difference(lastRefresh) >= const Duration(minutes: 10)) {
+              if (!await _authService.hasSession()) {
+                _presenceHeartbeatTimer?.cancel();
+                _presenceHeartbeatTimer = null;
+                return;
+              }
+              _lastPresenceTokenRefresh = DateTime.now();
             }
             await _realtimeService.heartbeat();
           } catch (_) {
