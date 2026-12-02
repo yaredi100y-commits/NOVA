@@ -2484,6 +2484,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
   bool _failed = false;
   bool _initializing = false;
   bool _userPausedPlayback = false;
+  bool _routeCovered = false;
   bool _completionRecorded = false;
   bool _recordingView = false;
   bool _completionPending = false;
@@ -2517,7 +2518,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
 
   void _resumePlaybackIfAllowed() {
     final controller = _controller;
-    if (!_userPausedPlayback && widget.isActive &&
+    if (!_userPausedPlayback && !_routeCovered && widget.isActive &&
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
         controller != null &&
         controller.value.isInitialized) {
@@ -2527,6 +2528,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
 
   @override
   void didPushNext() {
+    _routeCovered = true;
     final controller = _controller;
     if (controller != null && controller.value.isInitialized) {
       unawaited(controller.pause());
@@ -2535,6 +2537,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
 
   @override
   void didPopNext() {
+    _routeCovered = false;
     _resumePlaybackIfAllowed();
   }
 
@@ -2547,7 +2550,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
       }
       return;
     }
-    if (!widget.isActive) return;
+    if (!widget.isActive || _routeCovered) return;
     if (controller == null || !controller.value.isInitialized) {
       unawaited(_initialize());
     } else {
@@ -2605,7 +2608,8 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
           _completionPending = false;
           _lastReportedSecond = 0;
         });
-        if (widget.isActive && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        if (!_userPausedPlayback && !_routeCovered && widget.isActive &&
+            WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
           await controller.play();
         }
         return;
@@ -2743,7 +2747,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
       return;
     }
 
-    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+    if (_routeCovered || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
     if (controller == null || !controller.value.isInitialized) {
       unawaited(_initialize());
       return;
