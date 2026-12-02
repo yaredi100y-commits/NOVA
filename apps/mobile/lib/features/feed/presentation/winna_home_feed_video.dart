@@ -49,7 +49,7 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
     if (oldWidget.isVisible != widget.isVisible) {
       if (!widget.isVisible) {
         _visibleEnough = false;
-        _pause();
+        _pause(release: true);
       } else {
         _scheduleVisibilityCheck();
       }
@@ -58,7 +58,7 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) _pause();
+    if (state != AppLifecycleState.resumed) _pause(release: true);
     else _scheduleVisibilityCheck();
   }
 
@@ -89,7 +89,7 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
     if (shouldPlay) {
       _activate();
     } else {
-      _pause();
+      _pause(release: true);
     }
   }
 
@@ -130,9 +130,15 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
     if (mounted) setState(() {});
   }
 
-  void _pause() {
+  void _pause({bool release = false}) {
     final controller = _controller;
-    if (controller?.value.isPlaying == true) controller!.pause();
+    if (controller != null) {
+      if (controller.value.isPlaying) controller.pause();
+      if (release) {
+        _controller = null;
+        controller.dispose();
+      }
+    }
     if (identical(_activePlayer, this)) _activePlayer = null;
     if (mounted) setState(() {});
   }
