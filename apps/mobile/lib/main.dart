@@ -2413,6 +2413,8 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
   bool _recordingView = false;
   bool _completionPending = false;
   int _lastReportedSecond = 0;
+  bool _isSeeking = false;
+  double? _seekPositionMs;
 
   @override
   void initState() {
@@ -2751,26 +2753,51 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
             Positioned(
               left: 14,
               right: 76,
-              bottom: 88 + bottomInset,
+              bottom: bottomInset,
               child: ValueListenableBuilder<VideoPlayerValue>(
                 valueListenable: controller,
                 builder: (context, value, child) {
                   final durationMs = value.duration.inMilliseconds;
-                  final positionMs = value.position.inMilliseconds.clamp(0, durationMs > 0 ? durationMs : 1);
+                  final safeDurationMs = durationMs > 0 ? durationMs : 1;
+                  final livePositionMs = value.position.inMilliseconds
+                      .clamp(0, safeDurationMs)
+                      .toDouble();
+                  final displayedPositionMs = (_isSeeking && _seekPositionMs != null
+                          ? _seekPositionMs!
+                          : livePositionMs)
+                      .clamp(0, safeDurationMs.toDouble());
                   return SliderTheme(
                     data: SliderTheme.of(context).copyWith(
                       trackHeight: 2,
                       thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
                       overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
+                      trackShape: const RoundedRectSliderTrackShape(),
                     ),
                     child: Slider(
-                      value: positionMs.toDouble(),
+                      value: displayedPositionMs,
                       min: 0,
-                      max: durationMs > 0 ? durationMs.toDouble() : 1,
+                      max: safeDurationMs.toDouble(),
                       activeColor: _blue,
                       inactiveColor: Colors.white38,
+                      onChangeStart: durationMs > 0
+                          ? (value) => setState(() {
+                                _isSeeking = true;
+                                _seekPositionMs = value;
+                              })
+                          : null,
                       onChanged: durationMs > 0
-                          ? (value) => controller.seekTo(Duration(milliseconds: value.round()))
+                          ? (value) => setState(() => _seekPositionMs = value)
+                          : null,
+                      onChangeEnd: durationMs > 0
+                          ? (value) {
+                              setState(() {
+                                _isSeeking = false;
+                                _seekPositionMs = null;
+                              });
+                              unawaited(controller.seekTo(
+                                Duration(milliseconds: value.round()),
+                              ));
+                            }
                           : null,
                     ),
                   );
@@ -2798,7 +2825,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
           Positioned(
             left: 18,
             right: 78,
-            bottom: 22 + bottomInset,
+            bottom: 34 + bottomInset,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
