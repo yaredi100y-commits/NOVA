@@ -38,7 +38,7 @@ export class MessagingService {
       select: { lastSeenAt: true },
     });
     if (!wasOnline) {
-      this.notifications.publishPresenceEvent({
+      await this.notifications.publishPresenceEvent({
         userId,
         isOnline: true,
         changedAt: now,
