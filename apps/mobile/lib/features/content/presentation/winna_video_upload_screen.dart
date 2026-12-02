@@ -27,6 +27,8 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
   String? _previewError;
   bool _previewMuted = true;
   String _visibility = 'PUBLIC';
+  String _publishAs = 'WATCH';
+  String _storyExpiry = 'ONE_DAY';
   String _stage = 'Choose a video to get started';
   bool _busy = false;
 
@@ -216,14 +218,22 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
 
       if (mounted) setState(() => _stage = 'Publishing to Watch…');
       final caption = _caption.text.trim();
-      await _request('POST', 'content', token, {
-        'type': 'VIDEO',
-        'visibility': _visibility,
-        if (caption.isNotEmpty) 'body': caption,
-        'mediaObjectKey': objectKey,
-        'allowComments': true,
-        'publish': true,
-      });
+      if (_publishAs == 'STORY') {
+        await _request('POST', 'stories', token, {
+          'mediaAssetId': id,
+          if (caption.isNotEmpty) 'caption': caption,
+          'expiry': _storyExpiry,
+        });
+      } else {
+        await _request('POST', 'content', token, {
+          'type': 'VIDEO',
+          'visibility': _visibility,
+          if (caption.isNotEmpty) 'body': caption,
+          'mediaObjectKey': objectKey,
+          'allowComments': true,
+          'publish': true,
+        });
+      }
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } catch (error) {
@@ -418,11 +428,71 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
                       ),
               ),
             ],
+            const Text('Publish as', style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(
+                  value: 'WATCH',
+                  icon: Icon(Icons.play_circle_outline),
+                  label: Text('Watch Post'),
+                ),
+                ButtonSegment(
+                  value: 'STORY',
+                  icon: Icon(Icons.circle_outlined),
+                  label: Text('Story'),
+                ),
+              ],
+              selected: {_publishAs},
+              onSelectionChanged: _busy
+                  ? null
+                  : (selection) {
+                      setState(() {
+                        _publishAs = selection.first;
+                        if (_publishAs == 'STORY' && _caption.text.length > 500) {
+                          _caption.text = _caption.text.substring(0, 500);
+                          _caption.selection = TextSelection.collapsed(
+                            offset: _caption.text.length,
+                          );
+                        }
+                      });
+                    },
+              style: SegmentedButton.styleFrom(
+                foregroundColor: Colors.black87,
+                selectedForegroundColor: Colors.white,
+                selectedBackgroundColor: _blue,
+              ),
+            ),
+            if (_publishAs == 'STORY') ...[
+              const SizedBox(height: 14),
+              const Text('Story expiry', style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                value: _storyExpiry,
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: Colors.white,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                items: const [
+                  DropdownMenuItem(value: 'ONE_DAY', child: Text('1 day')),
+                  DropdownMenuItem(value: 'THREE_DAYS', child: Text('3 days')),
+                  DropdownMenuItem(value: 'ONE_WEEK', child: Text('1 week')),
+                ],
+                onChanged: _busy
+                    ? null
+                    : (value) {
+                        if (value != null) setState(() => _storyExpiry = value);
+                      },
+              ),
+            ],
             const SizedBox(height: 20),
             const Text('Caption', style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             TextField(
-              controller: _caption, enabled: !_busy, maxLength: 50000, maxLines: 4,
+              controller: _caption, enabled: !_busy, maxLength: _publishAs == 'STORY' ? 500 : 50000, maxLines: 4,
               decoration: InputDecoration(
                 hintText: 'Add a caption to your video…',
                 filled: true, fillColor: Colors.white,
@@ -461,7 +531,7 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
                     ? const SizedBox(width: 18, height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                     : const Icon(Icons.cloud_upload_outlined),
-                label: Text(_busy ? 'Please wait…' : 'Publish video'),
+                label: Text(_busy ? 'Please wait…' : _publishAs == 'STORY' ? 'Publish Story' : 'Publish to Watch'),
               ),
             ),
             const SizedBox(height: 10),
