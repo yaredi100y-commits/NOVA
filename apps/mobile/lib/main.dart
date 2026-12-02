@@ -3199,22 +3199,24 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
     if (_busy) return;
     setState(() => _busy = true);
     Directory? tempDirectory;
+    final client = http.Client();
     try {
       final uri = Uri.tryParse(mediaUrl);
       if (uri == null || !uri.hasScheme || !{'http', 'https'}.contains(uri.scheme)) {
         throw const FormatException('Invalid video URL.');
       }
-      final response = await http.get(uri);
+      final request = http.Request('GET', uri);
+      final response = await client.send(request);
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw HttpException('Video download failed (HTTP ${response.statusCode}).');
-      }
-      if (response.bodyBytes.isEmpty) {
-        throw const FormatException('The downloaded video is empty.');
       }
       final extension = uri.path.toLowerCase().endsWith('.mov') ? 'mov' : 'mp4';
       tempDirectory = await Directory.systemTemp.createTemp('winna_video_');
       final file = File('${tempDirectory.path}/winna_${widget.item.id}.$extension');
-      await file.writeAsBytes(response.bodyBytes, flush: true);
+      await response.stream.pipe(file.openWrite());
+      if (await file.length() == 0) {
+        throw const FormatException('The downloaded video is empty.');
+      }
       await Gal.putVideo(file.path, album: 'WINNA');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -3224,6 +3226,7 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
     } catch (error) {
       _showError('Could not save video to Gallery', error);
     } finally {
+      client.close();
       if (tempDirectory != null) {
         try {
           await tempDirectory.delete(recursive: true);
