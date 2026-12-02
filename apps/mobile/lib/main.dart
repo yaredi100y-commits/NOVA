@@ -2594,6 +2594,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
         : 'WINNA creator';
     final title = widget.item.title?.trim();
     final body = widget.item.body?.trim();
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     return Container(
       color: Colors.black,
       child: Stack(
@@ -2717,7 +2718,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
             Positioned(
               left: 14,
               right: 14,
-              bottom: 88,
+              bottom: 88 + bottomInset,
               child: ValueListenableBuilder<VideoPlayerValue>(
                 valueListenable: controller,
                 builder: (context, value, child) {
@@ -2746,13 +2747,13 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
           ],
           Positioned(
             right: 8,
-            bottom: 108,
+            bottom: 108 + bottomInset,
             child: _WatchVideoActions(key: _actionsKey, item: widget.item, ensureSignedIn: widget.ensureSignedIn),
           ),
           Positioned(
             left: 18,
             right: 78,
-            bottom: 22,
+            bottom: 22 + bottomInset,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
