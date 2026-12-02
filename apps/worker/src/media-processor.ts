@@ -15,6 +15,7 @@ type Asset = {
   id: string; owner_id: string; purpose: string; status: string;
   object_key: string; mime_type: string; size_bytes: string; expires_at: Date;
   trim_start_seconds: number | null; trim_end_seconds: number | null;
+  cover_at_seconds: number | null;
 };
 type StatusRow = { [column: string]: any; status: string };
 type Probe = {
@@ -116,7 +117,7 @@ export class MediaProcessor {
 
   private async processWithLock(assetId: string) {
     const found = await this.db.query<Asset>(
-      'SELECT id, owner_id, purpose, status, object_key, mime_type, size_bytes::text, expires_at, trim_start_seconds, trim_end_seconds FROM media_assets WHERE id = $1',
+      'SELECT id, owner_id, purpose, status, object_key, mime_type, size_bytes::text, expires_at, trim_start_seconds, trim_end_seconds, cover_at_seconds FROM media_assets WHERE id = $1',
       [assetId],
     );
     const asset = found.rows[0];
@@ -188,12 +189,16 @@ export class MediaProcessor {
         const max = Number(process.env[video ? 'MEDIA_MAX_VIDEO_DURATION_SECONDS' : 'MEDIA_MAX_AUDIO_DURATION_SECONDS'] ?? (video ? 3600 : 14400));
         const trimStart = asset.trim_start_seconds;
         const trimEnd = asset.trim_end_seconds;
+        const requestedCoverAt = asset.cover_at_seconds;
         if ((trimStart === null) !== (trimEnd === null) || (trimStart !== null && !video)) {
           throw new PermanentMediaError('Invalid media trim settings');
         }
         if (trimStart !== null && trimEnd !== null &&
             (trimStart < 0 || trimEnd <= trimStart || trimEnd - trimStart < 1 || trimEnd > seconds + 0.05)) {
           throw new PermanentMediaError('Video trim range is outside the source duration');
+        }
+        if (requestedCoverAt !== null && (!video || requestedCoverAt < 0 || requestedCoverAt > seconds)) {
+          throw new PermanentMediaError('Video cover position is outside the source duration');
         }
         if (seconds > max) throw new PermanentMediaError('Media duration exceeds limits');
         duration = Math.ceil(seconds);
@@ -215,8 +220,12 @@ export class MediaProcessor {
             '-crf', '24', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k',
             '-movflags', '+faststart', '-f', 'mp4', output,
           ]);
+          const coverPosition = requestedCoverAt ?? (effectiveStart + Math.min(1, effectiveDuration / 2));
+          if (coverPosition < effectiveStart || coverPosition > effectiveStart + effectiveDuration) {
+            throw new PermanentMediaError('Video cover position must be inside the selected trim range');
+          }
           await run('ffmpeg', [
-            '-y', '-ss', String(effectiveStart + Math.min(1, effectiveDuration / 2)), '-i', source,
+            '-y', '-ss', String(coverPosition), '-i', source,
             '-frames:v', '1', '-vf', 'scale=640:-1', '-q:v', '4', thumbnail,
           ]);
           outputMime = 'video/mp4';
