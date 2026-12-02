@@ -377,6 +377,57 @@ export class ContentService {
     };
   }
 
+
+  async recordView(
+    viewerId: string,
+    contentId: string,
+    watchedSeconds: number,
+    completed = false,
+  ) {
+    if (watchedSeconds < 3 && !completed) return { recorded: false };
+
+    const item = await this.prisma.contentItem.findUnique({
+      where: { id: contentId },
+      include: {
+        author: { select: { id: true, status: true, deletedAt: true } },
+      },
+    });
+    if (
+      !item ||
+      item.type !== ContentType.VIDEO ||
+      item.status !== ContentStatus.PUBLISHED ||
+      item.author.status !== 'ACTIVE' ||
+      item.author.deletedAt
+    ) {
+      throw new NotFoundException('Video not found');
+    }
+    if (item.authorId !== viewerId) {
+      await this.assertCanView(viewerId, item);
+    }
+
+    const key = { userId: viewerId, contentId };
+    const previous = await this.prisma.contentView.findUnique({
+      where: { userId_contentId: key },
+      select: { watchedSeconds: true, completed: true },
+    });
+    const saved = await this.prisma.contentView.upsert({
+      where: { userId_contentId: key },
+      create: {
+        ...key,
+        watchedSeconds,
+        completed,
+        lastViewedAt: new Date(),
+      },
+      update: {
+        watchedSeconds: Math.max(previous?.watchedSeconds ?? 0, watchedSeconds),
+        completed: Boolean(previous?.completed || completed),
+        lastViewedAt: new Date(),
+      },
+      select: { watchedSeconds: true, completed: true, lastViewedAt: true },
+    });
+    return { recorded: true, ...saved };
+  }
+
   async assertCanView(viewerId: string, item: {
     authorId: string;
     visibility: ContentVisibility;
