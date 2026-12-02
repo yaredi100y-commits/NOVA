@@ -24,13 +24,27 @@ export class MessagingService {
 
 
   async heartbeat(userId: string) {
-    const presence = await this.prisma.userPresence.upsert({
+    const now = new Date();
+    const previous = await this.prisma.userPresence.findUnique({
       where: { userId },
-      create: { userId, lastSeenAt: new Date() },
-      update: { lastSeenAt: new Date() },
       select: { lastSeenAt: true },
     });
-    return { lastSeenAt: presence.lastSeenAt };
+    const wasOnline = !!previous?.lastSeenAt &&
+      now.getTime() - previous.lastSeenAt.getTime() < 90000;
+    const presence = await this.prisma.userPresence.upsert({
+      where: { userId },
+      create: { userId, lastSeenAt: now },
+      update: { lastSeenAt: now },
+      select: { lastSeenAt: true },
+    });
+    if (!wasOnline) {
+      this.notifications.publishPresenceEvent({
+        userId,
+        isOnline: true,
+        changedAt: now,
+      });
+    }
+    return { lastSeenAt: presence.lastSeenAt, isOnline: true };
   }
 
   async setTyping(userId: string, conversationId: string, isTyping: boolean) {
