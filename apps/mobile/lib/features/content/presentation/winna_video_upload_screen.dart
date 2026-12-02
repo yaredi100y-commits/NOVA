@@ -34,6 +34,7 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
 
   static const _blue = Color(0xFF20BFFF);
   final _caption = TextEditingController();
+  final _title = TextEditingController();
   final _storage = const FlutterSecureStorage();
   final _client = http.Client();
   PlatformFile? _file;
@@ -46,6 +47,7 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
   String _stage = 'Choose a photo or video to get started';
   bool _busy = false;
   bool _showPostDetails = false;
+  bool _allowComments = true;
   bool _imageBusy = false;
   double _trimStartSeconds = 0;
   double _trimEndSeconds = 0;
@@ -380,9 +382,10 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
         await _request('POST', 'content', token, {
           'type': _isVideo(selected) ? 'VIDEO' : 'POST',
           'visibility': _visibility,
+          if (_title.text.trim().isNotEmpty) 'title': _title.text.trim(),
           if (caption.isNotEmpty) 'body': caption,
           'mediaObjectKey': objectKey,
-          'allowComments': true,
+          'allowComments': _allowComments,
           'publish': true,
         });
       }
@@ -406,6 +409,7 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
   void dispose() {
     _previewController?.dispose();
     _caption.dispose();
+    _title.dispose();
     _client.close();
     super.dispose();
   }
@@ -858,7 +862,32 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
             ),
             ],
             if (_publishAs == 'WATCH' && _showPostDetails) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 20),
+            const Text('Post title (optional)', style: TextStyle(
+              color: Color(0xFF14243A), fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _title,
+              enabled: !_busy,
+              maxLength: 200,
+              maxLines: 1,
+              decoration: InputDecoration(
+                hintText: 'Add a title for your post',
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _allowComments,
+              activeThumbColor: _blue,
+              title: const Text('Allow comments'),
+              subtitle: const Text('People can comment on this post.'),
+              onChanged: _busy ? null : (value) => setState(() => _allowComments = value),
+            ),
+            const SizedBox(height: 8),
             const Text('Who can watch?', style: TextStyle(
               color: Color(0xFF14243A), fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
