@@ -2625,6 +2625,8 @@ class _WatchVideoPageState extends State<_WatchVideoPage> with WidgetsBindingObs
   @override
   void didUpdateWidget(covariant _WatchVideoPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.isActive == widget.isActive) return;
+
     final controller = _controller;
     if (!widget.isActive) {
       if (controller != null && controller.value.isInitialized) {
@@ -2632,6 +2634,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage> with WidgetsBindingObs
       }
       return;
     }
+
     if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
     if (controller == null || !controller.value.isInitialized) {
       unawaited(_initialize());
