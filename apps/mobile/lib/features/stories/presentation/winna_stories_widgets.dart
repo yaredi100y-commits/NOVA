@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import '../data/winna_stories_service.dart';
+import '../../live/data/winna_live_service.dart';
+import '../../live/presentation/winna_live_hub_screen.dart';
 
 const _storiesBlue = Color(0xFF20BFFF);
 
@@ -149,6 +151,48 @@ class _WinnaStoriesStripState extends State<WinnaStoriesStrip> {
                   child: InkWell(
                     borderRadius: BorderRadius.circular(14),
                     onTap: () async {
+                      if (isLive) {
+                        final authorId = (firstStory['userId'] ??
+                                firstStory['authorId'] ?? profile['id'] ??
+                                profile['userId'] ?? '')
+                            .toString();
+                        final liveService = WinnaLiveService();
+                        try {
+                          final sessions = await liveService.fetchActive();
+                          Map<String, dynamic>? liveSession;
+                          for (final session in sessions) {
+                            final sessionUserId = (session['userId'] ??
+                                    session['creatorId'] ??
+                                    (session['user'] is Map
+                                        ? session['user']['id']
+                                        : null))
+                                ?.toString();
+                            if (authorId.isNotEmpty && sessionUserId == authorId) {
+                              liveSession = session;
+                              break;
+                            }
+                          }
+                          if (liveSession != null && mounted) {
+                            final connection = await liveService.join(
+                              liveSession['id'].toString(),
+                            );
+                            if (!mounted) return;
+                            await Navigator.of(context).push(MaterialPageRoute<void>(
+                              builder: (_) => WinnaLiveRoomScreen(
+                                connection: connection,
+                                isHost: false,
+                              ),
+                            ));
+                            if (mounted) await _load();
+                            return;
+                          }
+                        } catch (_) {
+                          // If the live session cannot be opened, retain Story access.
+                        } finally {
+                          await liveService.close();
+                        }
+                      }
+                      if (!mounted) return;
                       await Navigator.of(context).push(MaterialPageRoute<void>(
                         builder: (_) => WinnaStoryViewerScreen(
                           storyGroups: _storiesByAuthor,
