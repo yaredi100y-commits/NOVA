@@ -250,6 +250,9 @@ class WinnaProfileService {
     return _engagementRequest('GET', '/content/$contentId/engagement');
   }
 
+  Future<Map<String, dynamic>> recordContentShare(String contentId) =>
+      _engagementRequest('POST', '/content/$contentId/share');
+
   Future<Map<String, dynamic>> fetchCommentContext(String commentId) =>
       _engagementRequest('GET', '/comments/${Uri.encodeComponent(commentId)}/context');
 
