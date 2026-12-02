@@ -227,34 +227,21 @@ class _WinnaInAppCameraScreenState extends State<WinnaInAppCameraScreen> {
             ),
             if (_error == null) ...[
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 26),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _modeChip('Video', true),
-                    const SizedBox(width: 10),
-                    _modeChip('Photo', false),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     SizedBox(
-                      width: 52,
-                      child: _recording
-                          ? const SizedBox.shrink()
-                          : IconButton(
-                              key: const ValueKey('camera_open_gallery'),
-                              tooltip: 'Open gallery',
-                              onPressed: _initializing ? null : _pickFromGallery,
-                              icon: const Icon(
-                                Icons.photo_library_outlined,
-                                color: _blue,
-                                size: 27,
-                              ),
-                            ),
+                      width: 82,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _modeChip('Video', true),
+                          const SizedBox(height: 6),
+                          _modeChip('Photo', false),
+                        ],
+                      ),
                     ),
                     Expanded(
                       child: Center(
@@ -290,12 +277,23 @@ class _WinnaInAppCameraScreenState extends State<WinnaInAppCameraScreen> {
                       ),
                     ),
                     SizedBox(
-                      width: 52,
-                      child: _recording
-                          ? const Icon(Icons.fiber_manual_record,
-                              color: Color(0xFFE5484D), size: 13)
-                          : const Icon(Icons.flash_off_rounded,
-                              color: Color(0xFF9AA7B7), size: 22),
+                      width: 82,
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: _recording
+                            ? const Icon(Icons.fiber_manual_record,
+                                color: Color(0xFFE5484D), size: 13)
+                            : IconButton(
+                                key: const ValueKey('camera_open_gallery'),
+                                tooltip: 'Open gallery',
+                                onPressed: _initializing ? null : _pickFromGallery,
+                                icon: const Icon(
+                                  Icons.photo_library_outlined,
+                                  color: _blue,
+                                  size: 27,
+                                ),
+                              ),
+                      ),
                     ),
                   ],
                 ),
