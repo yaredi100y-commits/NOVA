@@ -960,7 +960,31 @@ class _DiscoverTabState extends State<_DiscoverTab> {
   late final PublicFeedService _service;
   final TextEditingController _search = TextEditingController();
   String? _type;
+  String _selectedCategory = 'All';
   Future<PublicFeedPage>? _future;
+
+  static const List<String> _discoverCategories = [
+    'All', 'Music', 'Gaming', 'Sports', 'Education', 'Lifestyle', 'Comedy',
+  ];
+
+  static const Map<String, List<String>> _categoryKeywords = {
+    'Music': ['music', 'song', 'audio', 'sing', 'singer', 'beat', 'dj', 'concert'],
+    'Gaming': ['game', 'gaming', 'gamer', 'playstation', 'xbox', 'mobile game'],
+    'Sports': ['sport', 'football', 'soccer', 'basketball', 'tennis', 'match', 'team'],
+    'Education': ['learn', 'lesson', 'education', 'tutorial', 'how to', 'study', 'class'],
+    'Lifestyle': ['lifestyle', 'travel', 'food', 'fashion', 'beauty', 'daily', 'fitness'],
+    'Comedy': ['comedy', 'funny', 'joke', 'humor', 'humour', 'laugh', 'prank'],
+  };
+
+  bool _matchesCategory(PublicContentItem item) {
+    if (_selectedCategory == 'All') return true;
+    final keywords = _categoryKeywords[_selectedCategory] ?? const <String>[];
+    final searchable = [
+      item.title ?? '', item.body ?? '', item.authorName ?? '', item.username ?? '',
+    ].join(' ').toLowerCase();
+    return keywords.any(searchable.contains);
+  }
+
 
   @override
   void initState() {
@@ -1031,6 +1055,30 @@ class _DiscoverTabState extends State<_DiscoverTab> {
               }).toList(),
             ),
           ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 42,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _discoverCategories.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, index) {
+                final category = _discoverCategories[index];
+                final selected = _selectedCategory == category;
+                return ChoiceChip(
+                  label: Text(category),
+                  selected: selected,
+                  onSelected: (_) => setState(() => _selectedCategory = category),
+                  selectedColor: _blue.withValues(alpha: 0.2),
+                  backgroundColor: _panel,
+                  labelStyle: TextStyle(
+                    color: selected ? const Color(0xFF075985) : const Color(0xFF374151),
+                    fontWeight: FontWeight.w600,
+                  ),
+                );
+              },
+            ),
+          ),
           const SizedBox(height: 16),
           if (!configured)
             const Card(
@@ -1071,6 +1119,7 @@ class _DiscoverTabState extends State<_DiscoverTab> {
                 }
                 final query = _search.text.trim().toLowerCase();
                 final items = (snapshot.data?.items ?? const <PublicContentItem>[]).where((item) {
+                  if (!_matchesCategory(item)) return false;
                   if (query.isEmpty) return true;
                   return [
                     item.title ?? '', item.body ?? '', item.authorName ?? '', item.username ?? '',
@@ -1340,33 +1389,6 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
   final PageController _pageController = PageController();
   int _activePage = 0;
   bool _appResumed = true;
-  String _selectedCategory = 'All';
-
-  static const List<String> _watchCategories = [
-    'All', 'Music', 'Gaming', 'Sports', 'Education', 'Lifestyle', 'Comedy',
-  ];
-
-  static const Map<String, List<String>> _categoryKeywords = {
-    'Music': ['music', 'song', 'audio', 'sing', 'singer', 'beat', 'dj', 'concert'],
-    'Gaming': ['game', 'gaming', 'gamer', 'playstation', 'xbox', 'mobile game'],
-    'Sports': ['sport', 'football', 'soccer', 'basketball', 'tennis', 'match', 'team'],
-    'Education': ['learn', 'lesson', 'education', 'tutorial', 'how to', 'study', 'class'],
-    'Lifestyle': ['lifestyle', 'travel', 'food', 'fashion', 'beauty', 'daily', 'fitness'],
-    'Comedy': ['comedy', 'funny', 'joke', 'humor', 'humour', 'laugh', 'prank'],
-  };
-
-  bool _matchesCategory(PublicContentItem item) {
-    if (_selectedCategory == 'All') return true;
-    final keywords = _categoryKeywords[_selectedCategory] ?? const <String>[];
-    final text = [
-      item.title ?? '',
-      item.body ?? '',
-      item.authorName ?? '',
-      item.username ?? '',
-    ].join(' ').toLowerCase();
-    return keywords.any(text.contains);
-  }
-
   @override
   void initState() {
     super.initState();
@@ -1433,32 +1455,12 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
         final allVideos = (snapshot.data?.items ?? const <PublicContentItem>[])
             .where((item) => item.mediaUrl?.isNotEmpty == true)
             .toList(growable: false);
-        final videos = allVideos.where(_matchesCategory).toList(growable: false);
+        final videos = allVideos;
         if (allVideos.isEmpty) {
           return const _WatchMessage(
             icon: Icons.video_library_outlined,
             title: 'No public videos yet',
             message: 'When creators publish public videos, they will appear here.',
-          );
-        }
-        if (videos.isEmpty) {
-          return Stack(
-            children: [
-              const _WatchMessage(
-                icon: Icons.filter_alt_off_outlined,
-                title: 'No videos in this topic',
-                message: 'Try another category to see more public videos.',
-              ),
-              _WatchCategoryBar(
-                categories: _watchCategories,
-                selected: _selectedCategory,
-                onSelected: (category) => setState(() {
-                  _selectedCategory = category;
-                  _activePage = 0;
-                  if (_pageController.hasClients) _pageController.jumpToPage(0);
-                }),
-              ),
-            ],
           );
         }
         return Stack(
@@ -1476,15 +1478,6 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
                 isActive: widget.isVisible && _appResumed && index == _activePage,
                 ensureSignedIn: widget.ensureSignedIn,
               ),
-            ),
-            _WatchCategoryBar(
-              categories: _watchCategories,
-              selected: _selectedCategory,
-              onSelected: (category) => setState(() {
-                _selectedCategory = category;
-                _activePage = 0;
-                if (_pageController.hasClients) _pageController.jumpToPage(0);
-              }),
             ),
             Positioned(
               top: 8,
@@ -1521,55 +1514,6 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
       },
     );
   }
-}
-
-class _WatchCategoryBar extends StatelessWidget {
-  const _WatchCategoryBar({
-    required this.categories,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  final List<String> categories;
-  final String selected;
-  final ValueChanged<String> onSelected;
-
-  @override
-  Widget build(BuildContext context) => Positioned(
-    top: 8,
-    left: 12,
-    right: 62,
-    child: SafeArea(
-      child: SizedBox(
-        height: 40,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: categories.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 7),
-          itemBuilder: (context, index) {
-            final category = categories[index];
-            final active = category == selected;
-            return ChoiceChip(
-              label: Text(category),
-              selected: active,
-              onSelected: (_) => onSelected(category),
-              backgroundColor: Colors.black45,
-              selectedColor: _blue,
-              side: BorderSide(color: active ? _blue : Colors.white38),
-              labelStyle: TextStyle(
-                color: active ? Colors.black : Colors.white,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
-              visualDensity: VisualDensity.compact,
-              showCheckmark: false,
-              padding: const EdgeInsets.symmetric(horizontal: 5),
-            );
-          },
-        ),
-      ),
-    ),
-  );
 }
 
 class _WatchVideoSearchDelegate extends SearchDelegate<PublicContentItem?> {
