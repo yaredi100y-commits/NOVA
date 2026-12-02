@@ -2410,6 +2410,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
   late final PublicFeedService _viewService;
   late final WinnaAuthService _viewAuthService;
   bool _failed = false;
+  bool _initializing = false;
   bool _completionRecorded = false;
   bool _recordingView = false;
   bool _completionPending = false;
@@ -2422,7 +2423,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
     super.initState();
     _viewService = PublicFeedService();
     _viewAuthService = WinnaAuthService();
-    unawaited(_initialize());
+    if (widget.isActive) unawaited(_initialize());
   }
 
   Future<void> _disposePlaybackController() async {
@@ -2438,6 +2439,9 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
   }
 
   Future<void> _initialize() async {
+    if (_initializing) return;
+    _initializing = true;
+    try {
     final url = widget.item.mediaUrl;
     if (url == null || url.isEmpty) {
       if (mounted) setState(() => _failed = true);
@@ -2488,8 +2492,11 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
     }
 
     if (mounted) setState(() => _failed = true);
+  
+    } finally {
+      _initializing = false;
+    }
   }
-
   void _handlePlaybackProgress() {
     final controller = _controller;
     if (!widget.isActive || controller == null || !controller.value.isPlaying) return;
@@ -2598,8 +2605,12 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) return;
     if (widget.isActive) {
-      unawaited(controller.play());
-    } else {
+      if (controller != null && controller.value.isInitialized) {
+        unawaited(controller.play());
+      } else {
+        unawaited(_initialize());
+      }
+    } else if (controller != null && controller.value.isInitialized) {
       unawaited(controller.pause());
     }
   }
