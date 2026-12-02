@@ -1780,11 +1780,18 @@ class _WatchVideoPage extends StatefulWidget {
 
 class _WatchVideoPageState extends State<_WatchVideoPage> {
   VideoPlayerController? _controller;
+  late final PublicFeedService _viewService;
+  late final WinnaAuthService _viewAuthService;
   bool _failed = false;
+  bool _viewRecorded = false;
+  bool _completionRecorded = false;
+  bool _recordingView = false;
 
   @override
   void initState() {
     super.initState();
+    _viewService = PublicFeedService();
+    _viewAuthService = WinnaAuthService();
     unawaited(_initialize());
   }
 
@@ -1799,6 +1806,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
       _controller = controller;
       await controller.initialize();
       await controller.setLooping(true);
+      controller.addListener(_handlePlaybackProgress);
       if (!mounted) {
         await controller.dispose();
         return;
@@ -1807,6 +1815,44 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
       if (widget.isActive) await controller.play();
     } catch (_) {
       if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  void _handlePlaybackProgress() {
+    final controller = _controller;
+    if (!widget.isActive || controller == null || !controller.value.isPlaying) return;
+    final value = controller.value;
+    if (!_viewRecorded && value.position >= const Duration(seconds: 3)) {
+      unawaited(_recordWatchProgress(completed: false));
+    }
+    final duration = value.duration;
+    if (!_completionRecorded &&
+        duration > Duration.zero &&
+        value.position >= duration - const Duration(milliseconds: 800)) {
+      unawaited(_recordWatchProgress(completed: true));
+    }
+  }
+
+  Future<void> _recordWatchProgress({required bool completed}) async {
+    if (_recordingView || (completed ? _completionRecorded : _viewRecorded)) return;
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+    _recordingView = true;
+    try {
+      final token = await _viewAuthService.accessToken();
+      if (token == null || token.isEmpty) return;
+      await _viewService.recordWatchProgress(
+        contentId: widget.item.id,
+        accessToken: token,
+        watchedSeconds: controller.value.position.inSeconds,
+        completed: completed,
+      );
+      _viewRecorded = true;
+      if (completed) _completionRecorded = true;
+    } catch (_) {
+      // Keep video playback independent from history recording.
+    } finally {
+      _recordingView = false;
     }
   }
 
@@ -1825,7 +1871,12 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
   @override
   void dispose() {
     final controller = _controller;
-    if (controller != null) unawaited(controller.dispose());
+    if (controller != null) {
+      controller.removeListener(_handlePlaybackProgress);
+      unawaited(controller.dispose());
+    }
+    _viewService.close();
+    _viewAuthService.close();
     super.dispose();
   }
 
