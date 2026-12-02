@@ -12,7 +12,6 @@ import 'package:nova_mobile/features/messages/data/winna_messages_service.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:nova_mobile/core/network/winna_api_config.dart';
