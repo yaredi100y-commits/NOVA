@@ -1089,10 +1089,10 @@ class _PublicPostCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              _WinnaFeedCreatorAvatar(imageUrl: item.avatarUrl ?? '', isLive: item.isLive, isOnline: item.isOnline, radius: 18),
+              _WinnaFeedCreatorAvatar(imageUrl: item.avatarUrl ?? '', isLive: false, isOnline: item.isOnline, radius: 18),
               const SizedBox(width: 10),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(author, style: TextStyle(fontWeight: FontWeight.bold, color: item.isLive ? const Color(0xFF8B5CF6) : const Color(0xFF111827))),
+                Text(author, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF111827))),
                 if (username != null && username.isNotEmpty)
                   Text('@$username', style: const TextStyle(color: Colors.black54, fontSize: 12)),
               ])),
@@ -2590,12 +2590,12 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
                     padding: const EdgeInsets.symmetric(vertical: 3),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       if (widget.item.isLive || widget.item.isOnline) ...[
-                        _WinnaFeedCreatorAvatar(imageUrl: widget.item.avatarUrl ?? '', isLive: widget.item.isLive, isOnline: widget.item.isOnline, radius: 15),
+                        _WinnaFeedCreatorAvatar(imageUrl: widget.item.avatarUrl ?? '', isLive: false, isOnline: widget.item.isOnline, radius: 15),
                         const SizedBox(width: 8),
                       ],
                       Flexible(
                         child: Text(author, style: TextStyle(
-                          color: widget.item.isLive ? const Color(0xFFB794F6) : Colors.white, fontWeight: FontWeight.bold, fontSize: 16,
+                          color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16,
                           decoration: TextDecoration.underline,
                           decorationColor: Colors.white70,
                         )),
