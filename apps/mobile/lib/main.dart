@@ -2548,8 +2548,6 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
             _share();
           } else if (value == 'report') {
             _reportVideo();
-          } else if (value == 'download') {
-            _downloadVideo();
           }
         },
         itemBuilder: (context) => const [
@@ -2560,15 +2558,6 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
               contentPadding: EdgeInsets.zero,
               leading: Icon(Icons.share_outlined),
               title: Text('Share video'),
-            ),
-          ),
-          PopupMenuItem<String>(
-            value: 'download',
-            child: ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.download_outlined),
-              title: Text('Download video'),
             ),
           ),
           PopupMenuItem<String>(
