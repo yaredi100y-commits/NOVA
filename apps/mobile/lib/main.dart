@@ -462,7 +462,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     final l10n = AppLocalizations.of(context);
     final pages = <Widget>[
       _HomeTab(onOpenInbox: _openInbox, onAddStory: _handleAddStory, onRequireAuth: _ensureSignedIn, isVisible: _selectedIndex == 0),
-      const _DiscoverTab(),
+      _DiscoverTab(onRequireAuth: _ensureSignedIn),
       const _WatchTab(),
       _ListenTab(isVisible: _selectedIndex == 3),
       _ProfileTab(key: ValueKey(_profileRefreshKey), locale: widget.locale, onLocaleChanged: widget.onLocaleChanged, onOpenAccount: _openAccount, authService: _authService, onSessionChanged: _profileSessionChanged),
@@ -938,7 +938,9 @@ class _HomeFeatureCard extends StatelessWidget {
 }
 
 class _DiscoverTab extends StatefulWidget {
-  const _DiscoverTab();
+  const _DiscoverTab({required this.onRequireAuth});
+
+  final Future<bool> Function() onRequireAuth;
 
   @override
   State<_DiscoverTab> createState() => _DiscoverTabState();
@@ -1079,7 +1081,7 @@ class _DiscoverTabState extends State<_DiscoverTab> {
                       style: TextStyle(color: Colors.black54)),
                   ));
                 }
-                return Column(children: items.map((item) => _PublicPostCard(item: item)).toList());
+                return Column(children: items.map((item) => _PublicPostCard(item: item, onRequireAuth: widget.onRequireAuth)).toList());
               },
             ),
         ],
