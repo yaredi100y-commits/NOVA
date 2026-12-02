@@ -30,7 +30,8 @@ export class ContentService {
     body?: string | null;
     mediaObjectKey?: string | null;
   }) {
-    if ((type === ContentType.POST || type === ContentType.ARTICLE) && !data.body?.trim()) {
+    if ((type === ContentType.POST && !data.mediaObjectKey?.trim() && !data.body?.trim()) ||
+        (type === ContentType.ARTICLE && !data.body?.trim())) {
       throw new BadRequestException('Text content requires a body');
     }
     if (type === ContentType.ARTICLE && !data.title?.trim()) {
