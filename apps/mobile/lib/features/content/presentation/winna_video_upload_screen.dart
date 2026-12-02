@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'winna_in_app_camera_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
@@ -36,36 +37,89 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
 
   Future<void> _pick() async {
     if (_busy) return;
+    final source = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(width: 42, height: 4,
+                decoration: BoxDecoration(color: Colors.black12,
+                  borderRadius: BorderRadius.circular(8))),
+              const SizedBox(height: 18),
+              const Text('Add media', style: TextStyle(
+                fontSize: 18, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 14),
+              ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0x1F20BFFF),
+                  child: Icon(Icons.camera_alt_rounded, color: _blue)),
+                title: const Text('Camera'),
+                subtitle: const Text('Take a photo or record a video'),
+                onTap: () => Navigator.pop(sheetContext, 'camera'),
+              ),
+              ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0x1F20BFFF),
+                  child: Icon(Icons.photo_library_outlined, color: _blue)),
+                title: const Text('Gallery'),
+                subtitle: const Text('Choose an existing photo or video'),
+                onTap: () => Navigator.pop(sheetContext, 'gallery'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || source == null) return;
+    if (source == 'camera') {
+      final captured = await Navigator.of(context).push<PlatformFile>(
+        MaterialPageRoute<PlatformFile>(
+          builder: (_) => const WinnaInAppCameraScreen(),
+        ),
+      );
+      if (captured != null) await _useSelectedFile(captured);
+      return;
+    }
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.media, allowMultiple: false, withData: false,
       );
       if (!mounted || result == null || result.files.isEmpty) return;
-      final file = result.files.single;
-      final ext = file.extension?.toLowerCase();
-      if (!['mp4', 'webm', 'jpg', 'jpeg', 'png', 'webp'].contains(ext)) {
-        _message('Choose an MP4, WebM, JPG, PNG or WebP file.');
-        return;
-      }
-      if (file.size < 1 || file.size > 500 * 1024 * 1024 ||
-          file.path == null || file.path!.isEmpty) {
-        _message('The video must be accessible and no larger than 500 MB.');
-        return;
-      }
-      setState(() {
-        _file = file;
-        _previewError = null;
-        _stage = 'Ready to upload';
-      });
-      if (_isVideo(file)) {
-        await _loadPreview(file);
-      } else {
-        final previous = _previewController;
-        _previewController = null;
-        if (previous != null) await previous.dispose();
-      }
+      await _useSelectedFile(result.files.single);
     } catch (error) {
       _message('Could not select media: ' + error.toString());
+    }
+  }
+
+  Future<void> _useSelectedFile(PlatformFile file) async {
+    final ext = file.extension?.toLowerCase();
+    if (!['mp4', 'webm', 'jpg', 'jpeg', 'png', 'webp'].contains(ext)) {
+      _message('Choose an MP4, WebM, JPG, PNG or WebP file.');
+      return;
+    }
+    if (file.size < 1 || file.size > 500 * 1024 * 1024 ||
+        file.path == null || file.path!.isEmpty) {
+      _message('The selected media must be accessible and no larger than 500 MB.');
+      return;
+    }
+    setState(() {
+      _file = file;
+      _previewError = null;
+      _stage = 'Ready to edit';
+    });
+    if (_isVideo(file)) {
+      await _loadPreview(file);
+    } else {
+      final previous = _previewController;
+      _previewController = null;
+      if (previous != null) await previous.dispose();
     }
   }
 
@@ -283,7 +337,7 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9FC),
       appBar: AppBar(
-        title: const Text('Upload video'),
+        title: const Text('Create post'),
         backgroundColor: Colors.white,
         foregroundColor: Colors.black87,
       ),
