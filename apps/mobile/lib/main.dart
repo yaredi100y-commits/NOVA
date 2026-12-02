@@ -1571,6 +1571,7 @@ class _ListenTabState extends State<_ListenTab>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _service = PublicFeedService();
     if (WinnaApiConfig.isConfigured) {
       final player = AudioPlayer();
