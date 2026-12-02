@@ -38,7 +38,7 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
     if (_busy) return;
     try {
       final result = await FilePicker.platform.pickFiles(
-        type: FileType.video, allowMultiple: false, withData: false,
+        type: FileType.media, allowMultiple: false, withData: false,
       );
       if (!mounted || result == null || result.files.isEmpty) return;
       final file = result.files.single;
@@ -57,13 +57,13 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
         _previewError = null;
         _stage = 'Ready to upload';
       });
-      await _loadPreview(file);
+      if (_isVideo(file)) {\n        await _loadPreview(file);\n      } else {\n        final previous = _previewController;\n        _previewController = null;\n        if (previous != null) await previous.dispose();\n      }
     } catch (error) {
       _message('Could not select video: ' + error.toString());
     }
   }
 
-  Future<void> _loadPreview(PlatformFile file) async {
+  bool _isVideo(PlatformFile file) =>\n      const ['mp4', 'webm'].contains(file.extension?.toLowerCase());\n\n  String _mimeType(PlatformFile file) {\n    switch (file.extension?.toLowerCase()) {\n      case 'webm': return 'video/webm';\n      case 'jpg':\n      case 'jpeg': return 'image/jpeg';\n      case 'png': return 'image/png';\n      case 'webp': return 'image/webp';\n      default: return 'video/mp4';\n    }\n  }\n\n  Future<void> _loadPreview(PlatformFile file) async {
     final previous = _previewController;
     _previewController = null;
     if (previous != null) await previous.dispose();
@@ -208,14 +208,14 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
       }
       final headers = rawHeaders.map((key, value) =>
           MapEntry(key.toString(), value.toString()));
-      if (mounted) setState(() => _stage = 'Uploading video securely…');
+      if (mounted) setState(() => _stage = 'Uploading media securely…');
       await _sendFile(file, Uri.parse(uploadUrl), headers, size);
 
       if (mounted) setState(() => _stage = 'Confirming upload…');
       await _request('POST', 'media/uploads/' + Uri.encodeComponent(id) + '/complete', token);
       await _waitReady(id, token);
 
-      if (mounted) setState(() => _stage = 'Publishing to Watch…');
+      if (mounted) setState(() => _stage = _publishAs == 'STORY'\n          ? 'Publishing Story…' : 'Publishing Post…');
       final caption = _caption.text.trim();
       if (_publishAs == 'STORY') {
         await _request('POST', 'stories', token, {
@@ -225,7 +225,7 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
         });
       } else {
         await _request('POST', 'content', token, {
-          'type': 'VIDEO',
+          'type': _isVideo(selected) ? 'VIDEO' : 'POST',
           'visibility': _visibility,
           if (caption.isNotEmpty) 'body': caption,
           'mediaObjectKey': objectKey,
@@ -284,17 +284,17 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.video_library_outlined, size: 48, color: _blue),
+                    Icon(_file == null ? Icons.add_photo_alternate_outlined :\n                      (_isVideo(_file!) ? Icons.video_library_outlined : Icons.image_outlined),\n                      size: 48, color: _blue),
                     const SizedBox(height: 12),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Text(file?.name ?? 'Choose a video',
+                      child: Text(file?.name ?? 'Choose a photo or video',
                         maxLines: 2, overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.center,
                         style: const TextStyle(fontWeight: FontWeight.w700)),
                     ),
                     const SizedBox(height: 6),
-                    Text(file == null ? 'MP4 or WebM • Up to 500 MB'
+                    Text(file == null ? 'Photo or video • Up to 500 MB'
                         : (file.size / (1024 * 1024)).toStringAsFixed(1) + ' MB • Tap to change',
                       style: const TextStyle(color: Colors.black54, fontSize: 12)),
                   ],
@@ -493,7 +493,7 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
             TextField(
               controller: _caption, enabled: !_busy, maxLength: _publishAs == 'STORY' ? 500 : 50000, maxLines: 4,
               decoration: InputDecoration(
-                hintText: 'Add a caption to your video…',
+                hintText: 'Write a caption…',
                 filled: true, fillColor: Colors.white,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
               ),
@@ -530,12 +530,12 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
                     ? const SizedBox(width: 18, height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                     : const Icon(Icons.cloud_upload_outlined),
-                label: Text(_busy ? 'Please wait…' : _publishAs == 'STORY' ? 'Publish Story' : 'Publish to Watch'),
+                label: Text(_busy ? 'Please wait…' : _publishAs == 'STORY' ? 'Share Story' : 'Post'),
               ),
             ),
             const SizedBox(height: 10),
             const Text(
-              'Videos are checked and processed securely before appearing in Watch.',
+              'Photos and videos are checked and processed securely before publishing.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.black45, fontSize: 12),
             ),
