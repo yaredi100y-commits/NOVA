@@ -2238,6 +2238,10 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
   bool _loaded = false;
   bool _busy = false;
   bool _loading = false;
+  bool _followLoading = false;
+  bool _followStatusLoaded = false;
+  bool _isFollowing = false;
+  bool _isSelf = false;
 
   @override
   void initState() {
@@ -2264,6 +2268,19 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
     try {
       final data = await _service.fetchContentEngagement(widget.item.id);
       if (mounted) setState(() { _engagement = data; _loaded = true; });
+      final creatorId = widget.item.authorId;
+      if (creatorId != null && creatorId.isNotEmpty) {
+        try {
+          final follow = await _service.fetchFollowStatus(creatorId);
+          if (mounted) setState(() {
+            _isFollowing = follow['isFollowing'] == true;
+            _isSelf = follow['isSelf'] == true;
+            _followStatusLoaded = true;
+          });
+        } catch (_) {
+          // Keep the video actions available if follow status is temporarily unavailable.
+        }
+      }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -2280,6 +2297,26 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
   void handleDoubleTapLike() {
     if (_engagement['myReaction']?.toString() != 'LIKE') {
       unawaited(_toggleLike());
+    }
+  }
+
+  Future<void> _toggleFollow() async {
+    final creatorId = widget.item.authorId;
+    if (_followLoading || creatorId == null || creatorId.isEmpty || _isSelf) return;
+    if (!await _authorize()) return;
+    setState(() => _followLoading = true);
+    try {
+      if (_isFollowing) {
+        await _service.unfollowUser(creatorId);
+      } else {
+        await _service.followUser(creatorId);
+      }
+      if (!mounted) return;
+      setState(() => _isFollowing = !_isFollowing);
+    } catch (error) {
+      _showError('Could not update follow', error);
+    } finally {
+      if (mounted) setState(() => _followLoading = false);
     }
   }
 
@@ -2398,6 +2435,10 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
     final liked = _engagement['myReaction']?.toString() == 'LIKE';
     final saved = _engagement['isSaved'] == true;
     return Column(mainAxisSize: MainAxisSize.min, children: [
+      if (widget.item.authorId != null && widget.item.authorId!.isNotEmpty &&
+          _followStatusLoaded && !_isSelf)
+        _button(_isFollowing ? Icons.person : Icons.person_add_alt_1,
+          _isFollowing ? 'Following' : 'Follow', _toggleFollow, active: _isFollowing),
       _button(liked ? Icons.favorite : Icons.favorite_border,
         _loaded ? '${_count('totalReactions')}' : 'Like', _toggleLike, active: liked),
       _button(Icons.mode_comment_outlined,
