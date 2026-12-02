@@ -8,6 +8,23 @@ import '../data/winna_profile_service.dart';
 
 const _detailBlue = Color(0xFF20BFFF);
 
+Future<void> showWinnaCommentsSheet({
+  required BuildContext context,
+  required WinnaProfileService profileService,
+  required String contentId,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.white,
+    useSafeArea: true,
+    builder: (_) => _WinnaCommentsSheet(
+      profileService: profileService,
+      contentId: contentId,
+    ),
+  );
+}
+
 class WinnaContentDetailScreen extends StatefulWidget {
   const WinnaContentDetailScreen({
     super.key,
