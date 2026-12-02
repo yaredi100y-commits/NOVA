@@ -1406,9 +1406,24 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
       unawaited(_loadFollowing());
       return;
     }
+    if (_selectedFeedMode == 'FOR_YOU') {
+      unawaited(_loadForYou());
+      return;
+    }
     setState(() => _future = _service.fetchPage(
       type: 'VIDEO',
       mode: _selectedFeedMode,
+      limit: 20,
+    ));
+  }
+
+  Future<void> _loadForYou() async {
+    final token = await _authService.accessToken();
+    if (!mounted) return;
+    setState(() => _future = _service.fetchPage(
+      type: 'VIDEO',
+      mode: 'FOR_YOU',
+      accessToken: token,
       limit: 20,
     ));
   }
@@ -1449,6 +1464,8 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
         }
         return;
       }
+    } else if (mode == 'FOR_YOU') {
+      token = await _authService.accessToken();
     }
     if (!mounted) return;
     setState(() {
