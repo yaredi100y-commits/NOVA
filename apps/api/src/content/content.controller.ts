@@ -16,6 +16,7 @@ import { ContentType } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CreateContentDto } from './dto/create-content.dto';
 import { UpdateContentDto } from './dto/update-content.dto';
+import { RecordContentViewDto } from './dto/record-content-view.dto';
 import { ContentService } from './content.service';
 
 type AuthenticatedRequest = { user: { sub: string } };
@@ -56,6 +57,21 @@ export class ContentController {
     @Param('userId', ParseUUIDPipe) userId: string,
   ) {
     return this.content.listUserContent(req.user.sub, userId);
+  }
+
+  @Post(':contentId/view')
+  @Header('Cache-Control', 'private, no-store')
+  recordView(
+    @Req() req: AuthenticatedRequest,
+    @Param('contentId', ParseUUIDPipe) contentId: string,
+    @Body() body: RecordContentViewDto,
+  ) {
+    return this.content.recordView(
+      req.user.sub,
+      contentId,
+      body.watchedSeconds,
+      body.completed ?? false,
+    );
   }
 
   @Get(':contentId/media')
