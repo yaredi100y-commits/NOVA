@@ -14,6 +14,7 @@ type Asset = {
   [column: string]: any;
   id: string; owner_id: string; purpose: string; status: string;
   object_key: string; mime_type: string; size_bytes: string; expires_at: Date;
+  trim_start_seconds: number | null; trim_end_seconds: number | null;
 };
 type StatusRow = { [column: string]: any; status: string };
 type Probe = {
@@ -115,7 +116,7 @@ export class MediaProcessor {
 
   private async processWithLock(assetId: string) {
     const found = await this.db.query<Asset>(
-      'SELECT id, owner_id, purpose, status, object_key, mime_type, size_bytes::text, expires_at FROM media_assets WHERE id = $1',
+      'SELECT id, owner_id, purpose, status, object_key, mime_type, size_bytes::text, expires_at, trim_start_seconds, trim_end_seconds FROM media_assets WHERE id = $1',
       [assetId],
     );
     const asset = found.rows[0];
@@ -128,7 +129,7 @@ export class MediaProcessor {
     }
 
     const claimed = await this.db.query<Asset>(
-      "UPDATE media_assets SET status = 'PROCESSING', processing_error = NULL WHERE id = $1 AND status IN ('UPLOADED', 'PROCESSING') RETURNING id, owner_id, purpose, status, object_key, mime_type, size_bytes::text, expires_at",
+      "UPDATE media_assets SET status = 'PROCESSING', processing_error = NULL WHERE id = $1 AND status IN ('UPLOADED', 'PROCESSING') RETURNING id, owner_id, purpose, status, object_key, mime_type, size_bytes::text, expires_at, trim_start_seconds, trim_end_seconds",
       [assetId],
     );
     if (!claimed.rows[0]) {
@@ -185,6 +186,15 @@ export class MediaProcessor {
         if (!Number.isFinite(seconds) || seconds <= 0) throw new PermanentMediaError('Invalid media duration');
         const video = asset.mime_type.startsWith('video/');
         const max = Number(process.env[video ? 'MEDIA_MAX_VIDEO_DURATION_SECONDS' : 'MEDIA_MAX_AUDIO_DURATION_SECONDS'] ?? (video ? 3600 : 14400));
+        const trimStart = asset.trim_start_seconds;
+        const trimEnd = asset.trim_end_seconds;
+        if ((trimStart === null) !== (trimEnd === null) || (trimStart !== null && !video)) {
+          throw new PermanentMediaError('Invalid media trim settings');
+        }
+        if (trimStart !== null && trimEnd !== null &&
+            (trimStart < 0 || trimEnd <= trimStart || trimEnd - trimStart < 1 || trimEnd > seconds + 0.05)) {
+          throw new PermanentMediaError('Video trim range is outside the source duration');
+        }
         if (seconds > max) throw new PermanentMediaError('Media duration exceeds limits');
         duration = Math.ceil(seconds);
         const stream = info.streams?.find(item => item.codec_type === 'video');
@@ -195,13 +205,18 @@ export class MediaProcessor {
           }
           width = stream.width; height = stream.height;
           output = join(dir, 'media.mp4'); thumbnail = join(dir, 'thumbnail.jpg');
+          const effectiveStart = trimStart ?? 0;
+          const effectiveDuration = trimEnd !== null ? trimEnd - effectiveStart : seconds;
+          duration = Math.ceil(effectiveDuration);
           await run('ffmpeg', [
-            '-y', '-i', source, '-map', '0:v:0', '-map', '0:a?', '-sn', '-dn', '-map_metadata', '-1', '-c:v', 'libx264', '-preset', 'veryfast',
+            '-y', '-i', source,
+            '-ss', String(effectiveStart), '-t', String(effectiveDuration),
+            '-map', '0:v:0', '-map', '0:a?', '-sn', '-dn', '-map_metadata', '-1', '-c:v', 'libx264', '-preset', 'veryfast',
             '-crf', '24', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k',
             '-movflags', '+faststart', '-f', 'mp4', output,
           ]);
           await run('ffmpeg', [
-            '-y', '-ss', String(Math.min(1, seconds / 2)), '-i', source,
+            '-y', '-ss', String(effectiveStart + Math.min(1, effectiveDuration / 2)), '-i', source,
             '-frames:v', '1', '-vf', 'scale=640:-1', '-q:v', '4', thumbnail,
           ]);
           outputMime = 'video/mp4';
