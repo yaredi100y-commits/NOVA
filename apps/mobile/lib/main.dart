@@ -631,26 +631,27 @@ class _WinnaFeedCreatorAvatarState extends State<_WinnaFeedCreatorAvatar>
           ? const Icon(Icons.person_outline, color: _blue, size: 20)
           : null,
     );
-    if (!widget.isLive) return avatar;
-    final liveAvatar = AnimatedBuilder(
-      animation: _rotation,
-      builder: (context, child) => Transform.rotate(
-        angle: _rotation.value * 6.283185307179586,
-        child: Container(
-          width: widget.radius * 2,
-          height: widget.radius * 2,
-          padding: const EdgeInsets.all(2.5),
-          decoration: const BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: SweepGradient(colors: [Color(0xFF20BFFF), Color(0xFF8B5CF6), Color(0xFF20BFFF)]),
-          ),
-          child: Transform.rotate(
-            angle: -_rotation.value * 6.283185307179586,
-            child: CircleAvatar(backgroundColor: Colors.white, child: avatar),
-          ),
-        ),
-      ),
-    );
+    final liveAvatar = widget.isLive
+        ? AnimatedBuilder(
+            animation: _rotation,
+            builder: (context, child) => Transform.rotate(
+              angle: _rotation.value * 6.283185307179586,
+              child: Container(
+                width: widget.radius * 2,
+                height: widget.radius * 2,
+                padding: const EdgeInsets.all(2.5),
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: SweepGradient(colors: [Color(0xFF20BFFF), Color(0xFF8B5CF6), Color(0xFF20BFFF)]),
+                ),
+                child: Transform.rotate(
+                  angle: -_rotation.value * 6.283185307179586,
+                  child: CircleAvatar(backgroundColor: Colors.white, child: avatar),
+                ),
+              ),
+            ),
+          )
+        : avatar;
     if (!widget.isOnline) return liveAvatar;
     return Stack(clipBehavior: Clip.none, children: [
       liveAvatar,
