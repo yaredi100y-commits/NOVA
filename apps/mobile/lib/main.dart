@@ -2222,12 +2222,52 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
           else
             Center(
               child: _failed
-                  ? const Column(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.videocam_off_outlined, color: Colors.white70, size: 44),
-                      SizedBox(height: 10),
-                      Text('Video is currently unavailable.', style: TextStyle(color: Colors.white)),
+                  ? Column(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.videocam_off_outlined, color: Colors.white70, size: 44),
+                      const SizedBox(height: 10),
+                      const Text('Video is currently unavailable.', style: TextStyle(color: Colors.white)),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          setState(() => _failed = false);
+                          unawaited(_initialize());
+                        },
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        label: const Text('Retry video'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(color: Colors.white70),
+                        ),
+                      ),
                     ])
                   : const CircularProgressIndicator(color: _blue),
+            ),
+          if (controller != null && controller.value.isInitialized)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: ValueListenableBuilder<VideoPlayerValue>(
+                  valueListenable: controller,
+                  builder: (context, value, child) => AnimatedOpacity(
+                    opacity: value.isBuffering ? 1 : 0,
+                    duration: const Duration(milliseconds: 180),
+                    child: Center(
+                      child: Container(
+                        width: 48,
+                        height: 48,
+                        decoration: const BoxDecoration(
+                          color: Colors.black45,
+                          shape: BoxShape.circle,
+                        ),
+                        padding: const EdgeInsets.all(12),
+                        child: const CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
           if (controller != null && controller.value.isInitialized) ...[
             Positioned(
