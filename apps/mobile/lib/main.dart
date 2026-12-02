@@ -3424,11 +3424,23 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
     );
   }
 
-  Widget _button(IconData icon, String label, VoidCallback onTap, {bool active = false}) {
+  String _formatActionCount(int value) {
+    if (value >= 1000000) return '${(value / 1000000).toStringAsFixed(value >= 10000000 ? 0 : 1)}M';
+    if (value >= 1000) return '${(value / 1000).toStringAsFixed(value >= 10000 ? 0 : 1)}K';
+    return value.toString();
+  }
+
+  Widget _button(
+    IconData icon,
+    String tooltip,
+    VoidCallback onTap, {
+    bool active = false,
+    String? count,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Tooltip(
-        message: label,
+        message: tooltip,
         child: InkWell(
           onTap: _busy ? null : onTap,
           borderRadius: BorderRadius.circular(24),
@@ -3447,11 +3459,13 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
                 ),
                 child: Icon(icon, color: active ? _blue : Colors.white, size: 21),
               ),
-              const SizedBox(height: 2),
-              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(
-                color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700,
-                shadows: [Shadow(color: Colors.black87, blurRadius: 5)],
-              )),
+              if (count != null) ...[
+                const SizedBox(height: 2),
+                Text(count, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(
+                  color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700,
+                  shadows: [Shadow(color: Colors.black87, blurRadius: 5)],
+                )),
+              ],
             ]),
           ),
         ),
@@ -3505,25 +3519,15 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
         ],
         child: const SizedBox(
           width: 48,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: Colors.black45,
-                shape: BoxShape.circle,
-                border: Border.fromBorderSide(BorderSide(color: Colors.white24)),
-              ),
-              child: SizedBox(
-                width: 38,
-                height: 38,
-                child: Icon(Icons.share_outlined, color: Colors.white, size: 21),
-              ),
+          height: 38,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: Colors.black45,
+              shape: BoxShape.circle,
+              border: Border.fromBorderSide(BorderSide(color: Colors.white24)),
             ),
-            SizedBox(height: 2),
-            Text('Share', maxLines: 1, style: TextStyle(
-              color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700,
-              shadows: [Shadow(color: Colors.black87, blurRadius: 5)],
-            )),
-          ]),
+            child: Icon(Icons.share_outlined, color: Colors.white, size: 21),
+          ),
         ),
       ),
     );
@@ -3536,15 +3540,32 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
     return Column(mainAxisSize: MainAxisSize.min, children: [
       if (widget.item.authorId != null && widget.item.authorId!.isNotEmpty &&
           _followStatusLoaded && !_isSelf)
-        _button(_isFollowing ? Icons.person : Icons.person_add_alt_1,
-          _isFollowing ? 'Following' : 'Follow', _toggleFollow, active: _isFollowing),
-      _button(liked ? Icons.favorite : Icons.favorite_border,
-        _loaded ? '${_count('totalReactions')}' : 'Like', _toggleLike, active: liked),
-      _button(Icons.mode_comment_outlined,
-        _loaded ? '${_count('comments')}' : 'Comment', _openComments),
+        _button(
+          _isFollowing ? Icons.person : Icons.person_add_alt_1,
+          _isFollowing ? 'Unfollow creator' : 'Follow creator',
+          _toggleFollow,
+          active: _isFollowing,
+        ),
+      _button(
+        liked ? Icons.favorite : Icons.favorite_border,
+        'Like video',
+        _toggleLike,
+        active: liked,
+        count: _loaded ? _formatActionCount(_count('totalReactions')) : null,
+      ),
+      _button(
+        Icons.mode_comment_outlined,
+        'Open comments',
+        _openComments,
+        count: _loaded ? _formatActionCount(_count('comments')) : null,
+      ),
       _shareActionMenu(),
-      _button(saved ? Icons.bookmark : Icons.bookmark_border,
-        'Save', _toggleSave, active: saved),
+      _button(
+        saved ? Icons.bookmark : Icons.bookmark_border,
+        saved ? 'Remove from saved' : 'Save video',
+        _toggleSave,
+        active: saved,
+      ),
     ]);
   }
 }
