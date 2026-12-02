@@ -24,6 +24,11 @@ export class FollowRequestsController {
     return this.requests.listBlockedUsers(req.user.sub);
   }
 
+  @Get(':userId/follow-status')
+  followStatus(@Req() req: AuthenticatedRequest, @Param('userId', ParseUUIDPipe) userId: string) {
+    return this.requests.followStatus(req.user.sub, userId);
+  }
+
   @Post(':userId/follow')
   follow(@Req() req: AuthenticatedRequest, @Param('userId', ParseUUIDPipe) userId: string) {
     return this.requests.follow(req.user.sub, userId);

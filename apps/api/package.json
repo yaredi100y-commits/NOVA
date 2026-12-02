@@ -40,7 +40,8 @@
     "bullmq": "^5.67.2",
     "@aws-sdk/cloudfront-signer": "^3.922.0",
     "ioredis": "^5.8.2",
-    "firebase-admin": "^13.6.0"
+    "firebase-admin": "^13.6.0",
+    "livekit-server-sdk": "^2.20.1"
   },
   "devDependencies": {
     "@nestjs/cli": "^11.0.0",

@@ -7,6 +7,8 @@ import { Queue } from 'bullmq';
 import { S3Client, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { recoverStalledMedia } from './media-recovery.js';
 import { cleanupExpiredMedia } from './media-cleanup.js';
+import { cleanupExpiredStories } from './story-cleanup.js';
+import { cleanupOrphanedStoryMedia } from './story-media-cleanup.js';
 
 const connection = new Redis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379', {
   maxRetriesPerRequest: null,
@@ -103,6 +105,7 @@ worker.on('error', error => {
 async function shutdown() {
   clearInterval(recoveryTimer);
   clearInterval(cleanupTimer);
+  clearInterval(storyMediaCleanupTimer);
   await new Promise<void>(resolve => metricsServer.close(() => resolve()));
   await worker.close();
   await recoveryQueue.close();
@@ -136,4 +139,30 @@ const cleanupTimer = setInterval(() => {
 cleanupTimer.unref();
 void cleanupExpiredMedia(database, deleteStoredMediaObject).catch(error => {
   process.stderr.write(JSON.stringify({ event: 'media_cleanup_error', error: error instanceof Error ? error.message.slice(0, 300) : 'Unknown cleanup error' }) + '\\n');
+});
+
+
+const storyCleanupTimer = setInterval(() => {
+  void cleanupExpiredStories(database).then(count => {
+    if (count > 0) process.stdout.write(JSON.stringify({ event: 'expired_stories_cleaned', count }) + '\\n');
+  }).catch(error => {
+    process.stderr.write(JSON.stringify({ event: 'story_cleanup_error', error: error instanceof Error ? error.message.slice(0, 300) : 'Unknown cleanup error' }) + '\\n');
+  });
+}, 60 * 60 * 1000);
+storyCleanupTimer.unref();
+void cleanupExpiredStories(database).catch(error => {
+  process.stderr.write(JSON.stringify({ event: 'story_cleanup_error', error: error instanceof Error ? error.message.slice(0, 300) : 'Unknown cleanup error' }) + '\\n');
+});
+
+
+const storyMediaCleanupTimer = setInterval(() => {
+  void cleanupOrphanedStoryMedia(database, deleteStoredMediaObject).then(count => {
+    if (count > 0) process.stdout.write(JSON.stringify({ event: 'orphaned_story_media_cleaned', count }) + '\\n');
+  }).catch(error => {
+    process.stderr.write(JSON.stringify({ event: 'story_media_cleanup_error', error: error instanceof Error ? error.message.slice(0, 300) : 'Unknown cleanup error' }) + '\\n');
+  });
+}, 60 * 60 * 1000);
+storyMediaCleanupTimer.unref();
+void cleanupOrphanedStoryMedia(database, deleteStoredMediaObject).catch(error => {
+  process.stderr.write(JSON.stringify({ event: 'story_media_cleanup_error', error: error instanceof Error ? error.message.slice(0, 300) : 'Unknown cleanup error' }) + '\\n');
 });

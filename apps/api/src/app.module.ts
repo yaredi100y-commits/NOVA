@@ -15,6 +15,9 @@ import { SecurityModule } from './security/security.module';
 import { AdminModule } from './admin/admin.module';
 import { AdvertisingModule } from './advertising/advertising.module';
 import { MessagingModule } from './messaging/messaging.module';
+import { PlaylistsModule } from './playlists/playlists.module';
+import { StoriesModule } from './stories/stories.module';
+import { LiveSessionsModule } from './live/live-sessions.module';
 
 @Module({
   imports: [
@@ -49,6 +52,9 @@ import { MessagingModule } from './messaging/messaging.module';
     AdminModule,
     AdvertisingModule,
     MessagingModule,
+    PlaylistsModule,
+    StoriesModule,
+    LiveSessionsModule,
   ],
 })
 export class AppModule {}

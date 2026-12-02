@@ -18,7 +18,7 @@ class WinnaNotification {
       title: j['title']?.toString() ?? 'WINNA notification', body: j['body']?.toString() ?? '',
       createdAt: DateTime.tryParse(j['createdAt']?.toString() ?? '')?.toLocal() ?? DateTime.now(),
       readAt: DateTime.tryParse(j['readAt']?.toString() ?? ''),
-      actorName: profile['displayName']?.toString(),
+      actorName: profile['displayName']?.toString() ?? profile['username']?.toString(),
       resourceType: j['resourceType']?.toString(), resourceId: j['resourceId']?.toString(),
     );
   }
@@ -58,6 +58,32 @@ class WinnaNotificationsService {
   Future<void> markAllRead() async {
     final r = await _client.patch(_uri('/read-all'), headers: await _headers()).timeout(const Duration(seconds:15));
     if (r.statusCode < 200 || r.statusCode >= 300) throw StateError('Could not mark notifications as read.');
+  }
+  Future<Map<String, bool>> fetchPreferences() async {
+    final r = await _client.get(_uri('/preferences'), headers: await _headers()).timeout(const Duration(seconds:15));
+    if (r.statusCode < 200 || r.statusCode >= 300) throw StateError('Could not load notification preferences.');
+    final data = jsonDecode(r.body);
+    if (data is! Map) throw const FormatException('Invalid notification preferences response.');
+    return {
+      'pushSocial': data['pushSocial'] != false,
+      'pushMessages': data['pushMessages'] != false,
+      'pushSystem': data['pushSystem'] != false,
+    };
+  }
+  Future<Map<String, bool>> updatePreferences(Map<String, bool> values) async {
+    final r = await _client.patch(
+      _uri('/preferences'),
+      headers: {...await _headers(), 'Content-Type':'application/json'},
+      body: jsonEncode(values),
+    ).timeout(const Duration(seconds:15));
+    if (r.statusCode < 200 || r.statusCode >= 300) throw StateError('Could not save notification preferences.');
+    final data = jsonDecode(r.body);
+    if (data is! Map) throw const FormatException('Invalid notification preferences response.');
+    return {
+      'pushSocial': data['pushSocial'] != false,
+      'pushMessages': data['pushMessages'] != false,
+      'pushSystem': data['pushSystem'] != false,
+    };
   }
   void close() => _client.close();
 }

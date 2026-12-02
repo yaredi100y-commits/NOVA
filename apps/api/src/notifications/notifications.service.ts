@@ -40,12 +40,47 @@ export class NotificationsService {
         select: { id: true, type: true, title: true, body: true, resourceType: true, resourceId: true, createdAt: true },
       });
       this.publish(input.recipientId, { type: 'notification', data: notification });
-      void this.fcm.sendToUser(input.recipientId, notification).catch(() => undefined);
+      const preferences = await this.prisma.notificationPreference.findUnique({
+        where: { userId: input.recipientId },
+        select: { pushSocial: true, pushMessages: true, pushSystem: true },
+      });
+      const isCriticalSecurity = input.resourceType === 'SECURITY';
+      const pushEnabled = isCriticalSecurity ||
+        (input.resourceType === 'MESSAGE'
+          ? (preferences?.pushMessages ?? true)
+          : input.type === 'SYSTEM'
+            ? (preferences?.pushSystem ?? true)
+            : (preferences?.pushSocial ?? true));
+      if (pushEnabled) {
+        void this.fcm.sendToUser(input.recipientId, notification).catch(() => undefined);
+      }
       return notification;
     } catch {
       this.logger.error('Failed to persist a notification');
       return null;
     }
+  }
+
+  async broadcastSystemAnnouncement(input: { title: string; body: string }) {
+    const recipients = await this.prisma.user.findMany({
+      where: { status: 'ACTIVE', deletedAt: null },
+      select: { id: true },
+    });
+    let deliveredCount = 0;
+    for (let offset = 0; offset < recipients.length; offset += 25) {
+      const batch = recipients.slice(offset, offset + 25);
+      const results = await Promise.all(batch.map((recipient) =>
+        this.create({
+          recipientId: recipient.id,
+          type: 'SYSTEM',
+          title: input.title.trim(),
+          body: input.body.trim(),
+          resourceType: 'SYSTEM_ANNOUNCEMENT',
+        }),
+      ));
+      deliveredCount += results.filter(Boolean).length;
+    }
+    return { recipientCount: recipients.length, deliveredCount };
   }
 
   stream(userId: string): Observable<MessageEvent> {
@@ -70,8 +105,59 @@ export class NotificationsService {
     });
   }
 
+  async publishPresenceEvent(data: { userId: string; isOnline: boolean; changedAt: Date }) {
+    // Presence is relevant to accepted followers, not every connected SSE client.
+    // Include the account's own sessions so its other signed-in devices stay in sync.
+    const blocked = await this.prisma.block.findMany({
+      where: { OR: [{ blockerId: data.userId }, { blockedId: data.userId }] },
+      select: { blockerId: true, blockedId: true },
+    });
+    const blockedIds = [...new Set(blocked.map((item) =>
+      item.blockerId === data.userId ? item.blockedId : item.blockerId,
+    ))];
+    const followers = await this.prisma.followRequest.findMany({
+      where: {
+        recipientId: data.userId,
+        status: 'ACCEPTED',
+        senderId: { notIn: blockedIds },
+        sender: { status: 'ACTIVE', deletedAt: null },
+      },
+      select: { senderId: true },
+    });
+    const recipients = new Set([data.userId, ...followers.map((item) => item.senderId)]);
+    const event: MessageEvent = { type: 'presence', data };
+    for (const recipientId of recipients) {
+      this.publish(recipientId, event);
+    }
+  }
+
+  publishMessageEvent(userId: string, data: { conversationId: string; messageId: string; senderId: string; createdAt: Date }) {
+    this.publish(userId, { type: 'message', data });
+  }
+
   private publish(userId: string, event: MessageEvent) {
     for (const stream of this.streams.get(userId) ?? []) stream.next(event);
+  }
+
+  async getPreferences(userId: string) {
+    const preferences = await this.prisma.notificationPreference.findUnique({
+      where: { userId },
+      select: { pushSocial: true, pushMessages: true, pushSystem: true },
+    });
+    return preferences ?? { pushSocial: true, pushMessages: true, pushSystem: true };
+  }
+
+  async updatePreferences(userId: string, input: {
+    pushSocial?: boolean;
+    pushMessages?: boolean;
+    pushSystem?: boolean;
+  }) {
+    return this.prisma.notificationPreference.upsert({
+      where: { userId },
+      create: { userId, ...input },
+      update: input,
+      select: { pushSocial: true, pushMessages: true, pushSystem: true },
+    });
   }
 
   async list(userId: string) {

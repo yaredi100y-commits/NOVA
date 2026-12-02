@@ -100,6 +100,22 @@ export class FollowRequestsService {
   }
 
 
+  async followStatus(viewerId: string, targetId: string) {
+    if (viewerId === targetId) return { status: 'SELF', isFollowing: false };
+    if (await this.isBlockedEitherWay(viewerId, targetId)) {
+      return { status: 'UNAVAILABLE', isFollowing: false };
+    }
+    const relation = await this.prisma.followRequest.findUnique({
+      where: { senderId_recipientId: { senderId: viewerId, recipientId: targetId } },
+      select: { status: true },
+    });
+    const status = relation?.status ?? 'NONE';
+    return {
+      status,
+      isFollowing: status === FollowRequestStatus.ACCEPTED,
+    };
+  }
+
   async follow(followerId: string, targetId: string) {
     return this.create(followerId, targetId);
   }

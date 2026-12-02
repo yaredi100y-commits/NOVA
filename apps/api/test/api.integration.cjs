@@ -128,6 +128,40 @@ async function main() {
   assert.equal(profile.data?.username, username);
   console.log('PASS: authenticated profile API returns the registered profile');
 
+  const defaultNotificationPreferences = await jsonRequest(`${API}/notifications/preferences`, {
+    token: login.data.accessToken,
+  });
+  assert.equal(defaultNotificationPreferences.response.status, 200, JSON.stringify(defaultNotificationPreferences.data));
+  assert.deepEqual(defaultNotificationPreferences.data, {
+    pushSocial: true,
+    pushMessages: true,
+    pushSystem: true,
+  });
+  console.log('PASS: notification preferences default to enabled for a new account');
+
+  const updatedNotificationPreferences = await jsonRequest(`${API}/notifications/preferences`, {
+    method: 'PATCH',
+    token: login.data.accessToken,
+    body: { pushSocial: false, pushMessages: false, pushSystem: false },
+  });
+  assert.equal(updatedNotificationPreferences.response.status, 200, JSON.stringify(updatedNotificationPreferences.data));
+  assert.deepEqual(updatedNotificationPreferences.data, {
+    pushSocial: false,
+    pushMessages: false,
+    pushSystem: false,
+  });
+  const persistedNotificationPreferences = await jsonRequest(`${API}/notifications/preferences`, {
+    token: login.data.accessToken,
+  });
+  assert.equal(persistedNotificationPreferences.response.status, 200);
+  assert.deepEqual(persistedNotificationPreferences.data, {
+    pushSocial: false,
+    pushMessages: false,
+    pushSystem: false,
+  });
+  console.log('PASS: notification preference changes persist in PostgreSQL');
+
+
   const content = await jsonRequest(`${API}/content`, {
     method: 'POST',
     token: login.data.accessToken,
