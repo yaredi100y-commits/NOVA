@@ -96,17 +96,59 @@ class PublicFeedService {
   Future<PublicFeedPage> fetchPage({
     String? type,
     String? cursor,
+    String mode = 'FOR_YOU',
+    String? accessToken,
     int limit = 20,
   }) async {
     if (limit < 1 || limit > 50) {
       throw ArgumentError.value(limit, 'limit', 'Must be between 1 and 50.');
     }
-    final uri = WinnaApiConfig.publicFeedUri(
-      type: type,
-      cursor: cursor,
-      limit: limit,
-      overrideBaseUrl: _baseUrl,
-    );
+    final base = (_baseUrl ?? WinnaApiConfig.baseUrl).trim().replaceFirst(RegExp(r'/+
+    try {
+      final response = await _client
+          .get(uri, headers: {
+            'Accept': 'application/json',
+            if (mode == 'FOLLOWING' && accessToken != null && accessToken.isNotEmpty)
+              'Authorization': 'Bearer $accessToken',
+          })
+          .timeout(const Duration(seconds: 15));
+      if (response.statusCode != 200) {
+        throw PublicFeedException(
+          'Feed request failed (HTTP ${response.statusCode}).',
+        );
+      }
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) {
+        throw const FormatException('Feed response must be a JSON object.');
+      }
+      return PublicFeedPage.fromJson(decoded);
+    } on PublicFeedException {
+      rethrow;
+    } on FormatException {
+      throw const PublicFeedException('The server returned an invalid feed response.');
+    } on Exception catch (error) {
+      throw PublicFeedException('Unable to load public content: $error');
+    }
+  }
+
+  void close() => _client.close();
+}
+), '');
+    if (base.isEmpty) throw const PublicFeedException('WINNA server is not connected yet.');
+    final uri = mode == 'FOLLOWING'
+        ? Uri.parse('$base/api/v1/content/feed').replace(queryParameters: {
+            'type': if (type != null && type.isNotEmpty) type,
+            'cursor': if (cursor != null && cursor.isNotEmpty) cursor,
+            'mode': mode,
+            'limit': '$limit',
+          })
+        : WinnaApiConfig.publicFeedUri(
+            type: type,
+            cursor: cursor,
+            mode: mode,
+            limit: limit,
+            overrideBaseUrl: _baseUrl,
+          );
     try {
       final response = await _client
           .get(uri, headers: const {'Accept': 'application/json'})
