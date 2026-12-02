@@ -334,6 +334,29 @@ export class ContentService {
       return { items: [], nextCursor: null };
     }
     const recentWindow = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const watchHistory = normalizedMode === 'FOR_YOU' && type === ContentType.VIDEO
+      ? await this.prisma.contentView.findMany({
+          where: {
+            userId: viewerId,
+            content: { is: { type: ContentType.VIDEO } },
+          },
+          orderBy: { lastViewedAt: 'desc' },
+          take: 50,
+          select: {
+            contentId: true,
+            watchedSeconds: true,
+            completed: true,
+            content: { select: { authorId: true } },
+          },
+        })
+      : [];
+    const viewedContentIds = new Set(watchHistory.map((view) => view.contentId));
+    const creatorAffinity = new Map<string, number>();
+    for (const view of watchHistory) {
+      const authorId = view.content.authorId;
+      const score = Math.min(view.watchedSeconds, 60) + (view.completed ? 30 : 0);
+      creatorAffinity.set(authorId, (creatorAffinity.get(authorId) ?? 0) + score);
+    }
     const candidates = await this.prisma.contentItem.findMany({
       where: {
         status: ContentStatus.PUBLISHED,
@@ -361,6 +384,19 @@ export class ContentService {
 
     const hasMore = candidates.length > limit;
     const page = candidates.slice(0, limit);
+    const nextCursor = hasMore ? page[page.length - 1]?.id ?? null : null;
+    if (normalizedMode === 'FOR_YOU' && type === ContentType.VIDEO && watchHistory.length > 0) {
+      page.sort((left, right) => {
+        const leftViewed = viewedContentIds.has(left.id) ? 1 : 0;
+        const rightViewed = viewedContentIds.has(right.id) ? 1 : 0;
+        if (leftViewed !== rightViewed) return leftViewed - rightViewed;
+        const affinityDifference =
+          (creatorAffinity.get(right.authorId) ?? 0) -
+          (creatorAffinity.get(left.authorId) ?? 0);
+        if (affinityDifference !== 0) return affinityDifference;
+        return (right.publishedAt?.getTime() ?? 0) - (left.publishedAt?.getTime() ?? 0);
+      });
+    }
     const visible = [];
     for (const item of page) {
       if (item.author.status !== 'ACTIVE' || item.author.deletedAt || !item.author.profile) continue;
@@ -373,7 +409,7 @@ export class ContentService {
     }
     return {
       items: await Promise.all(visible.map((item) => this.presentContentItem(item))),
-      nextCursor: hasMore ? page[page.length - 1]?.id ?? null : null,
+      nextCursor,
     };
   }
 
