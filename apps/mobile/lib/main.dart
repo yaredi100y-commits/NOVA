@@ -3625,7 +3625,7 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
         'Like video',
         _toggleLike,
         active: liked,
-        count: _loaded ? _formatActionCount(_count('totalReactions')) : null,
+        count: _loaded ? _formatActionCount(_count('likes')) : null,
       ),
       _button(
         Icons.mode_comment_outlined,
