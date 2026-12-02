@@ -43,8 +43,9 @@ export class ContentController {
     @Query('type') type?: ContentType,
     @Query('cursor') cursor?: string,
     @Query('limit') limit?: string,
+    @Query('mode') mode?: string,
   ) {
-    return this.content.feed(req.user.sub, type, cursor, limit);
+    return this.content.feed(req.user.sub, type, cursor, limit, mode);
   }
 
 
