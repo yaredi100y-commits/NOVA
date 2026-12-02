@@ -27,17 +27,6 @@ class WinnaContentDetailScreen extends StatefulWidget {
 }
 
 class _WinnaContentDetailScreenState extends State<WinnaContentDetailScreen> {
-  String _formatCommentTime(dynamic value) {
-    if (value == null) return '';
-    final parsed = DateTime.tryParse(value.toString());
-    if (parsed == null) return '';
-    final difference = DateTime.now().difference(parsed.toLocal());
-    if (difference.isNegative || difference.inSeconds < 60) return 'now';
-    if (difference.inMinutes < 60) return '${difference.inMinutes}m';
-    if (difference.inHours < 24) return '${difference.inHours}h';
-    if (difference.inDays < 7) return '${difference.inDays}d';
-    return DateFormat('d MMM').format(parsed.toLocal());
-  }
   Map<String, dynamic>? _item;
   VideoPlayerController? _video;
   final AudioPlayer _audio = AudioPlayer();
@@ -401,6 +390,18 @@ class _WinnaCommentsSheet extends StatefulWidget {
 }
 
 class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
+  String _formatCommentTime(dynamic value) {
+    if (value == null) return '';
+    final parsed = DateTime.tryParse(value.toString());
+    if (parsed == null) return '';
+    final difference = DateTime.now().difference(parsed.toLocal());
+    if (difference.isNegative || difference.inSeconds < 60) return 'now';
+    if (difference.inMinutes < 60) return '${difference.inMinutes}m';
+    if (difference.inHours < 24) return '${difference.inHours}h';
+    if (difference.inDays < 7) return '${difference.inDays}d';
+    return DateFormat('d MMM').format(parsed.toLocal());
+  }
+
   final TextEditingController _controller = TextEditingController();
   final ScrollController _commentsScrollController = ScrollController();
   List<Map<String, dynamic>> _comments = [];
