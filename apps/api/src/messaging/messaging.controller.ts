@@ -20,6 +20,11 @@ export class MessagingController {
     return this.messaging.heartbeat(req.user.sub);
   }
 
+  @Post('presence/offline')
+  goOffline(@Req() req: AuthenticatedRequest) {
+    return this.messaging.goOffline(req.user.sub);
+  }
+
   @Post('conversations/:conversationId/typing')
   setTyping(
     @Req() req: AuthenticatedRequest,
