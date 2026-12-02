@@ -59,6 +59,21 @@ export class MediaStorageService {
       throw new BadRequestException(`File exceeds the ${Math.floor(rule.maxBytes / (1024 * 1024))} MB limit`);
     }
 
+    const hasTrimStart = input.trimStartSeconds !== undefined;
+    const hasTrimEnd = input.trimEndSeconds !== undefined;
+    if (hasTrimStart !== hasTrimEnd) {
+      throw new BadRequestException('Both video trim start and end are required');
+    }
+    if (hasTrimStart) {
+      if (!mimeType.startsWith('video/')) {
+        throw new BadRequestException('Trimming is supported for video uploads only');
+      }
+      if (input.trimEndSeconds! <= input.trimStartSeconds! ||
+          input.trimEndSeconds! - input.trimStartSeconds! < 1) {
+        throw new BadRequestException('Video trim range must be at least one second');
+      }
+    }
+
     const id = randomUUID();
     const objectKey = `users/${ownerId}/${input.purpose.toLowerCase()}/${id}.${rule.extension}`;
     const expiresAt = new Date(Date.now() + this.ttl('MEDIA_UPLOAD_URL_TTL_SECONDS', 300) * 1000);
@@ -82,6 +97,8 @@ export class MediaStorageService {
         originalFilename: filename,
         mimeType,
         sizeBytes: BigInt(input.sizeBytes),
+        trimStartSeconds: input.trimStartSeconds ?? null,
+        trimEndSeconds: input.trimEndSeconds ?? null,
         expiresAt,
       },
       select: { id: true, purpose: true, status: true, objectKey: true, mimeType: true, sizeBytes: true, expiresAt: true },
