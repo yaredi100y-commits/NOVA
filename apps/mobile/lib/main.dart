@@ -219,8 +219,9 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingO
       _startPresencePolling();
       _startRealtimeEvents();
     } else {
-      // Do not report a backgrounded app as actively online.
-      // The server's 90-second expiry handles abrupt process termination.
+      // Explicitly publish offline when lifecycle callbacks are available.
+      // The 90-second server expiry remains the fallback for abrupt termination.
+      unawaited(_realtimeService.goOffline().catchError((_) {}));
       _presenceHeartbeatTimer?.cancel();
       _presenceHeartbeatTimer = null;
       _presencePollingTimer?.cancel();
