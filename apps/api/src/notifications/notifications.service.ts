@@ -105,10 +105,29 @@ export class NotificationsService {
     });
   }
 
-  publishPresenceEvent(data: { userId: string; isOnline: boolean; changedAt: Date }) {
+  async publishPresenceEvent(data: { userId: string; isOnline: boolean; changedAt: Date }) {
+    // Presence is relevant to accepted followers, not every connected SSE client.
+    // Include the account's own sessions so its other signed-in devices stay in sync.
+    const blocked = await this.prisma.block.findMany({
+      where: { OR: [{ blockerId: data.userId }, { blockedId: data.userId }] },
+      select: { blockerId: true, blockedId: true },
+    });
+    const blockedIds = [...new Set(blocked.map((item) =>
+      item.blockerId === data.userId ? item.blockedId : item.blockerId,
+    ))];
+    const followers = await this.prisma.followRequest.findMany({
+      where: {
+        recipientId: data.userId,
+        status: 'ACCEPTED',
+        senderId: { notIn: blockedIds },
+        sender: { status: 'ACTIVE', deletedAt: null },
+      },
+      select: { senderId: true },
+    });
+    const recipients = new Set([data.userId, ...followers.map((item) => item.senderId)]);
     const event: MessageEvent = { type: 'presence', data };
-    for (const streams of this.streams.values()) {
-      for (const stream of streams) stream.next(event);
+    for (const recipientId of recipients) {
+      this.publish(recipientId, event);
     }
   }
 
