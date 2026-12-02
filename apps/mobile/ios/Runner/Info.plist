@@ -51,7 +51,11 @@
 					<string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
 					<key>UISceneStoryboardFile</key>
 					<string>Main</string>
-				</dict>
+				\t<key>UIFileSharingEnabled</key>
+\t<true/>
+\t<key>LSSupportsOpeningDocumentsInPlace</key>
+\t<true/>
+</dict>
 			</array>
 		</dict>
 	</dict>
