@@ -1972,6 +1972,24 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
     unawaited(_initialize());
   }
 
+  Future<void> _retryPlayback() async {
+    final previous = _controller;
+    _controller = null;
+    if (previous != null) {
+      previous.removeListener(_handlePlaybackProgress);
+      await previous.dispose();
+    }
+    if (!mounted) return;
+    setState(() {
+      _failed = false;
+      _completionRecorded = false;
+      _recordingView = false;
+      _completionPending = false;
+      _lastReportedSecond = 0;
+    });
+    await _initialize();
+  }
+
   Future<void> _initialize() async {
     final url = widget.item.mediaUrl;
     if (url == null || url.isEmpty) {
@@ -2128,10 +2146,19 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
           else
             Center(
               child: _failed
-                  ? const Column(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.broken_image_outlined, color: Colors.white70, size: 44),
-                      SizedBox(height: 10),
-                      Text('This video could not be played.', style: TextStyle(color: Colors.white)),
+                  ? Column(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.broken_image_outlined, color: Colors.white70, size: 44),
+                      const SizedBox(height: 10),
+                      const Text('This video could not be played.', style: TextStyle(color: Colors.white)),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: _retryPlayback,
+                        icon: const Icon(Icons.refresh_rounded, color: Colors.white),
+                        label: const Text('Try again', style: TextStyle(color: Colors.white)),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: Colors.white70),
+                        ),
+                      ),
                     ])
                   : const CircularProgressIndicator(color: _blue),
             ),
