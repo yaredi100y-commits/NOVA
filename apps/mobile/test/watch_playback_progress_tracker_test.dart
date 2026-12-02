@@ -64,11 +64,11 @@ void main() {
         position: const Duration(seconds: 8), duration: duration, isPlaying: true,
       );
       expect(tracker.observe(
-        position: const Duration(milliseconds: 9500),
+        position: const Duration(seconds: 9),
         duration: duration, isPlaying: true,
       ), isFalse);
       expect(tracker.observe(
-        position: const Duration(milliseconds: 9800),
+        position: const Duration(milliseconds: 9500),
         duration: duration, isPlaying: true,
       ), isTrue);
 
