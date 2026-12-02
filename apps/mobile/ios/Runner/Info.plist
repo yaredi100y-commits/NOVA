@@ -51,10 +51,6 @@
 					<string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
 					<key>UISceneStoryboardFile</key>
 					<string>Main</string>
-				\t<key>UIFileSharingEnabled</key>
-\t<true/>
-\t<key>LSSupportsOpeningDocumentsInPlace</key>
-\t<true/>
 </dict>
 			</array>
 		</dict>
@@ -78,5 +74,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
 </dict>
 </plist>
