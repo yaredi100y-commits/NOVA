@@ -1797,6 +1797,8 @@ class _WatchVideoPage extends StatefulWidget {
 
 class _WatchVideoPageState extends State<_WatchVideoPage> {
   VideoPlayerController? _controller;
+  final GlobalKey<_WatchVideoActionsState> _actionsKey = GlobalKey<_WatchVideoActionsState>();
+  bool _showLikeBurst = false;
   late final PublicFeedService _viewService;
   late final WinnaAuthService _viewAuthService;
   bool _failed = false;
@@ -1926,6 +1928,13 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
           if (controller != null && controller.value.isInitialized)
             GestureDetector(
               behavior: HitTestBehavior.opaque,
+              onDoubleTap: () {
+                _actionsKey.currentState?.handleDoubleTapLike();
+                setState(() => _showLikeBurst = true);
+                Future<void>.delayed(const Duration(milliseconds: 650), () {
+                  if (mounted) setState(() => _showLikeBurst = false);
+                });
+              },
               onTap: () {
                 if (controller.value.isPlaying) {
                   unawaited(controller.pause());
@@ -1937,7 +1946,25 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
               child: Center(
                 child: AspectRatio(
                   aspectRatio: controller.value.aspectRatio,
-                  child: VideoPlayer(controller),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      VideoPlayer(controller),
+                      IgnorePointer(
+                        child: AnimatedOpacity(
+                          opacity: _showLikeBurst ? 1 : 0,
+                          duration: const Duration(milliseconds: 120),
+                          child: AnimatedScale(
+                            scale: _showLikeBurst ? 1 : 0.55,
+                            duration: const Duration(milliseconds: 180),
+                            curve: Curves.easeOutBack,
+                            child: const Icon(Icons.favorite, color: Colors.white, size: 92,
+                              shadows: [Shadow(color: Colors.black54, blurRadius: 18)]),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             )
@@ -2006,7 +2033,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
           Positioned(
             right: 10,
             bottom: 118,
-            child: _WatchVideoActions(item: widget.item, ensureSignedIn: widget.ensureSignedIn),
+            child: _WatchVideoActions(key: _actionsKey, item: widget.item, ensureSignedIn: widget.ensureSignedIn),
           ),
           Positioned(
             left: 18,
@@ -2092,6 +2119,12 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
   }
 
   int _count(String key) => int.tryParse(_engagement[key]?.toString() ?? '') ?? 0;
+
+  void handleDoubleTapLike() {
+    if (_engagement['myReaction']?.toString() != 'LIKE') {
+      unawaited(_toggleLike());
+    }
+  }
 
   Future<void> _toggleLike() async {
     if (_busy || !await _authorize()) return;
