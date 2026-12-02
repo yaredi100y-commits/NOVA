@@ -237,7 +237,16 @@ export class ContentService {
     return { id: contentId, status: ContentStatus.ARCHIVED };
   }
 
-  async publicFeed(type?: ContentType, cursor?: string, requestedLimit?: string) {
+  async publicFeed(
+    type?: ContentType,
+    cursor?: string,
+    requestedLimit?: string,
+    mode = 'FOR_YOU',
+  ) {
+    const normalizedMode = mode.toUpperCase();
+    if (!['FOR_YOU', 'TRENDING'].includes(normalizedMode)) {
+      throw new BadRequestException('Public feed mode must be FOR_YOU or TRENDING');
+    }
     if (type && !Object.values(ContentType).includes(type)) {
       throw new BadRequestException('type must be POST, ARTICLE, VIDEO, or AUDIO');
     }
@@ -253,11 +262,20 @@ export class ContentService {
       where: {
         status: ContentStatus.PUBLISHED,
         visibility: ContentVisibility.PUBLIC,
-        publishedAt: { not: null },
+        publishedAt: normalizedMode === 'TRENDING'
+          ? { not: null, gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) }
+          : { not: null },
         author: { status: 'ACTIVE', deletedAt: null, profile: { isNot: null } },
         ...(type ? { type } : {}),
       },
-      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+      orderBy: normalizedMode === 'TRENDING'
+        ? [
+            { reactions: { _count: 'desc' } },
+            { comments: { _count: 'desc' } },
+            { publishedAt: 'desc' },
+            { id: 'desc' },
+          ]
+        : [{ publishedAt: 'desc' }, { id: 'desc' }],
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       take: limit + 1,
       include: {
