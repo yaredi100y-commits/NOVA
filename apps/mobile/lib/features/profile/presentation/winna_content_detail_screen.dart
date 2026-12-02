@@ -393,6 +393,9 @@ class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
   final ScrollController _commentsScrollController = ScrollController();
   List<Map<String, dynamic>> _comments = [];
   bool _loading = true;
+  bool _loadingMore = false;
+  bool _hasMore = false;
+  String? _nextCursor;
   bool _sending = false;
   String? _replyToCommentId;
   String? _replyToName;
@@ -407,9 +410,15 @@ class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
   Future<void> _load() async {
     setState(() { _loading = true; _error = null; });
     try {
-      final comments = await widget.profileService.fetchContentComments(widget.contentId);
+      final page = await widget.profileService.fetchContentCommentsPage(widget.contentId);
       if (!mounted) return;
-      setState(() { _comments = comments; _loading = false; });
+      final comments = page['items'] as List<Map<String, dynamic>>;
+      setState(() {
+        _comments = comments;
+        _nextCursor = page['nextCursor']?.toString();
+        _hasMore = _nextCursor != null && _nextCursor!.isNotEmpty;
+        _loading = false;
+      });
       final focusId = widget.focusCommentId;
       if (focusId != null) {
         final index = comments.indexWhere((item) => item['id']?.toString() == focusId);
@@ -428,6 +437,31 @@ class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
     } catch (error) {
       if (!mounted) return;
       setState(() { _error = error.toString(); _loading = false; });
+    }
+  }
+
+  Future<void> _loadMore() async {
+    if (_loadingMore || !_hasMore || _nextCursor == null) return;
+    setState(() => _loadingMore = true);
+    try {
+      final page = await widget.profileService.fetchContentCommentsPage(
+        widget.contentId, cursor: _nextCursor,
+      );
+      if (!mounted) return;
+      final more = page['items'] as List<Map<String, dynamic>>;
+      final existingIds = _comments.map((item) => item['id']?.toString()).toSet();
+      setState(() {
+        _comments = [..._comments, ...more.where((item) => !existingIds.contains(item['id']?.toString()))];
+        _nextCursor = page['nextCursor']?.toString();
+        _hasMore = _nextCursor != null && _nextCursor!.isNotEmpty;
+        _loadingMore = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _loadingMore = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not load more comments: $error')),
+      );
     }
   }
 
@@ -512,9 +546,23 @@ class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
                           : ListView.separated(
                               controller: _commentsScrollController,
                               padding: const EdgeInsets.all(16),
-                              itemCount: _comments.length,
+                              itemCount: _comments.length + (_hasMore ? 1 : 0),
                               separatorBuilder: (_, __) => const Divider(height: 18),
                               itemBuilder: (context, index) {
+                                if (index >= _comments.length) {
+                                  return Center(
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 12),
+                                      child: TextButton.icon(
+                                        onPressed: _loadingMore ? null : _loadMore,
+                                        icon: _loadingMore
+                                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                                            : const Icon(Icons.expand_more),
+                                        label: Text(_loadingMore ? 'Loading…' : 'Load more comments'),
+                                      ),
+                                    ),
+                                  );
+                                }
                                 final comment = _comments[index];
                                 final author = comment['author'] is Map
                                     ? Map<String, dynamic>.from(comment['author'] as Map)
