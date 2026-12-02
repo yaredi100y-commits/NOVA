@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -52,6 +53,7 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
   double _trimStartSeconds = 0;
   double _trimEndSeconds = 0;
   double _coverAtSeconds = 0;
+  double? _uploadProgress;
 
   String get _base => WinnaApiConfig.baseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
   Uri _uri(String path) => Uri.parse(_base + '/api/v1/' + path);
@@ -284,12 +286,28 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
     return data;
   }
 
-  Future<void> _sendFile(File file, Uri uri, Map<String, String> headers, int size) async {
+  Future<void> _sendFile(
+    File file,
+    Uri uri,
+    Map<String, String> headers,
+    int size,
+    void Function(double progress) onProgress,
+  ) async {
     final request = http.StreamedRequest('PUT', uri)
       ..headers.addAll(headers)
       ..contentLength = size;
     final responseFuture = _client.send(request).timeout(const Duration(minutes: 15));
-    await request.sink.addStream(file.openRead());
+    var sentBytes = 0;
+    final trackedStream = file.openRead().transform(
+      StreamTransformer<List<int>, List<int>>.fromHandlers(
+        handleData: (chunk, sink) {
+          sentBytes += chunk.length;
+          onProgress((sentBytes / size).clamp(0.0, 1.0).toDouble());
+          sink.add(chunk);
+        },
+      ),
+    );
+    await request.sink.addStream(trackedStream);
     await request.sink.close();
     final response = await responseFuture;
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -323,6 +341,7 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
     }
     setState(() {
       _busy = true;
+      _uploadProgress = null;
       _stage = 'Preparing secure upload…';
     });
     try {
@@ -362,10 +381,23 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
       }
       final headers = rawHeaders.map((key, value) =>
           MapEntry(key.toString(), value.toString()));
-      if (mounted) setState(() => _stage = 'Uploading media securely…');
-      await _sendFile(file, Uri.parse(uploadUrl), headers, size);
+      if (mounted) setState(() {
+        _uploadProgress = 0;
+        _stage = 'Uploading media securely… 0%';
+      });
+      await _sendFile(file, Uri.parse(uploadUrl), headers, size, (progress) {
+        if (!mounted) return;
+        final percent = (progress * 100).round();
+        setState(() {
+          _uploadProgress = progress;
+          _stage = 'Uploading media securely… $percent%';
+        });
+      });
 
-      if (mounted) setState(() => _stage = 'Confirming upload…');
+      if (mounted) setState(() {
+        _uploadProgress = null;
+        _stage = 'Upload complete. Confirming media…';
+      });
       await _request('POST', 'media/uploads/' + Uri.encodeComponent(id) + '/complete', token);
       await _waitReady(id, token);
 
@@ -393,7 +425,10 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
       Navigator.of(context).pop(true);
     } catch (error) {
       if (mounted) {
-        setState(() => _stage = 'Upload did not finish');
+        setState(() {
+          _stage = 'Upload did not finish';
+          _uploadProgress = null;
+        });
         _message('Could not publish media: ' + error.toString());
       }
     } finally {
@@ -908,7 +943,11 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
             ),
             ],
             const SizedBox(height: 18),
-            if (_busy) const LinearProgressIndicator(color: _blue),
+            if (_busy) LinearProgressIndicator(
+              color: _blue,
+              value: _uploadProgress,
+              minHeight: 4,
+            ),
             const SizedBox(height: 10),
             Text(_stage, style: const TextStyle(color: Colors.black54)),
             const SizedBox(height: 18),
