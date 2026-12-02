@@ -10,6 +10,7 @@ import 'package:nova_mobile/features/messages/data/winna_messages_service.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:nova_mobile/core/network/winna_api_config.dart';
@@ -2473,12 +2474,30 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
       if (title.isNotEmpty) title,
       if (body.isNotEmpty) body,
       'Shared from WINNA',
+      if ((widget.item.mediaUrl ?? '').isNotEmpty) widget.item.mediaUrl!,
       'Content ID: ${widget.item.id}',
     ].join('\n\n');
     try {
       await Share.share(text, subject: title.isEmpty ? 'WINNA video' : title);
     } catch (error) {
       _showError('Could not share video', error);
+    }
+  }
+
+  Future<void> _downloadVideo() async {
+    final mediaUrl = widget.item.mediaUrl;
+    if (mediaUrl == null || mediaUrl.isEmpty) {
+      _showError('Download unavailable', 'The media link is not available.');
+      return;
+    }
+    try {
+      final opened = await launchUrl(
+        Uri.parse(mediaUrl),
+        mode: LaunchMode.externalApplication,
+      );
+      if (!opened) _showError('Could not open download', 'Please try again.');
+    } catch (error) {
+      _showError('Could not open download', error);
     }
   }
 
@@ -2529,6 +2548,8 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
             _share();
           } else if (value == 'report') {
             _reportVideo();
+          } else if (value == 'download') {
+            _downloadVideo();
           }
         },
         itemBuilder: (context) => const [
@@ -2539,6 +2560,15 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
               contentPadding: EdgeInsets.zero,
               leading: Icon(Icons.share_outlined),
               title: Text('Share video'),
+            ),
+          ),
+          PopupMenuItem<String>(
+            value: 'download',
+            child: ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.download_outlined),
+              title: Text('Download video'),
             ),
           ),
           PopupMenuItem<String>(
@@ -2591,6 +2621,8 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
       _button(Icons.mode_comment_outlined,
         _loaded ? '${_count('comments')}' : 'Comment', _openComments),
       _shareActionMenu(),
+      if (widget.item.allowDownloads)
+        _button(Icons.download_outlined, 'Download', _downloadVideo),
       _button(saved ? Icons.bookmark : Icons.bookmark_border,
         'Save', _toggleSave, active: saved),
     ]);
