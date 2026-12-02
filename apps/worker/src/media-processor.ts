@@ -130,7 +130,7 @@ export class MediaProcessor {
     }
 
     const claimed = await this.db.query<Asset>(
-      "UPDATE media_assets SET status = 'PROCESSING', processing_error = NULL WHERE id = $1 AND status IN ('UPLOADED', 'PROCESSING') RETURNING id, owner_id, purpose, status, object_key, mime_type, size_bytes::text, expires_at, trim_start_seconds, trim_end_seconds",
+      "UPDATE media_assets SET status = 'PROCESSING', processing_error = NULL WHERE id = $1 AND status IN ('UPLOADED', 'PROCESSING') RETURNING id, owner_id, purpose, status, object_key, mime_type, size_bytes::text, expires_at, trim_start_seconds, trim_end_seconds, cover_at_seconds",
       [assetId],
     );
     if (!claimed.rows[0]) {
@@ -221,7 +221,7 @@ export class MediaProcessor {
             '-movflags', '+faststart', '-f', 'mp4', output,
           ]);
           const coverPosition = requestedCoverAt ?? (effectiveStart + Math.min(1, effectiveDuration / 2));
-          if (coverPosition < effectiveStart || coverPosition > effectiveStart + effectiveDuration) {
+          if (coverPosition < effectiveStart || coverPosition >= effectiveStart + effectiveDuration) {
             throw new PermanentMediaError('Video cover position must be inside the selected trim range');
           }
           await run('ffmpeg', [
