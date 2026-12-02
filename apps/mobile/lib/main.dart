@@ -1497,10 +1497,7 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
                       if (!mounted || selected == null) return;
                       final index = allVideos.indexWhere((video) => video.id == selected.id);
                       if (index >= 0) {
-                        setState(() {
-                          _selectedCategory = 'All';
-                          _activePage = index;
-                        });
+                        setState(() => _activePage = index);
                         _pageController.jumpToPage(index);
                       }
                     },
