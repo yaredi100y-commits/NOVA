@@ -84,7 +84,7 @@ export class MediaStorageService {
         sizeBytes: BigInt(input.sizeBytes),
         expiresAt,
       },
-      select: { id: true, purpose: true, status: true, mimeType: true, sizeBytes: true, expiresAt: true },
+      select: { id: true, purpose: true, status: true, objectKey: true, mimeType: true, sizeBytes: true, expiresAt: true },
     });
 
     return {
@@ -212,7 +212,7 @@ export class MediaStorageService {
     const asset = await this.prisma.mediaAsset.findFirst({
       where: { id: assetId, ownerId },
       select: {
-        id: true, purpose: true, status: true, mimeType: true,
+        id: true, purpose: true, status: true, objectKey: true, mimeType: true,
         processedMimeType: true, sizeBytes: true, width: true, height: true,
         durationSeconds: true, createdAt: true, processedAt: true,
       },
