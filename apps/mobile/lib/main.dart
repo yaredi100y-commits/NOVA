@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'features/push/data/winna_push_service.dart';
 import 'package:flutter/material.dart';
 import 'package:gal/gal.dart';
+import 'package:file_saver/file_saver.dart';
 import 'package:http/http.dart' as http;
 import 'package:nova_mobile/features/feed/presentation/winna_home_feed_actions.dart';
 import 'package:nova_mobile/features/messages/presentation/winna_inbox_screen.dart';
@@ -3229,13 +3230,31 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
         throw const FormatException('The downloaded video is empty.');
       }
       await Gal.putVideo(file.path, album: 'WINNA');
+      if (Platform.isIOS) {
+        await FileSaver.instance.saveFile(
+          name: 'winna_${widget.item.id}',
+          file: file,
+          fileExtension: extension,
+          mimeType: MimeType.mp4,
+        );
+      } else {
+        await FileSaver.instance.saveToDownloads(
+          name: 'winna_${widget.item.id}',
+          filePath: file.path,
+          fileExtension: extension,
+          mimeType: MimeType.mp4,
+          subfolder: 'WINNA',
+        );
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Video saved to your Gallery in the WINNA album.')),
+          SnackBar(content: Text(Platform.isIOS
+              ? 'Video saved to Gallery and Files.'
+              : 'Video saved to Gallery and Downloads/WINNA.')),
         );
       }
     } catch (error) {
-      _showError('Could not save video to Gallery', error);
+      _showError('Gallery copy may be saved, but the Downloads/Files copy failed', error);
     } finally {
       client.close();
       if (tempDirectory != null) {
