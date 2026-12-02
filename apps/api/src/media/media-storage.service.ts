@@ -64,6 +64,9 @@ export class MediaStorageService {
     if (hasTrimStart !== hasTrimEnd) {
       throw new BadRequestException('Both video trim start and end are required');
     }
+    if (input.coverAtSeconds !== undefined && !mimeType.startsWith('video/')) {
+      throw new BadRequestException('Video cover selection is supported for video uploads only');
+    }
     if (hasTrimStart) {
       if (!mimeType.startsWith('video/')) {
         throw new BadRequestException('Trimming is supported for video uploads only');
@@ -99,6 +102,7 @@ export class MediaStorageService {
         sizeBytes: BigInt(input.sizeBytes),
         trimStartSeconds: input.trimStartSeconds ?? null,
         trimEndSeconds: input.trimEndSeconds ?? null,
+        coverAtSeconds: input.coverAtSeconds ?? null,
         expiresAt,
       },
       select: { id: true, purpose: true, status: true, objectKey: true, mimeType: true, sizeBytes: true, expiresAt: true },
