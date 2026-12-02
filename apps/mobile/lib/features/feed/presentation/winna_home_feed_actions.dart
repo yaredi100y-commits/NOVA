@@ -24,14 +24,15 @@ class WinnaHomeFeedActions extends StatefulWidget {
 class _WinnaHomeFeedActionsState extends State<WinnaHomeFeedActions> {
   late final WinnaProfileService _profileService;
   Map<String, dynamic> _engagement = {};
-  bool _loading = true;
+  bool _loading = false;
+  bool _engagementLoaded = false;
   bool _busy = false;
 
   @override
   void initState() {
     super.initState();
     _profileService = WinnaProfileService();
-    _loadEngagement();
+    // Engagement is loaded on demand, not once for every card in the feed.
   }
 
   @override
@@ -41,11 +42,14 @@ class _WinnaHomeFeedActionsState extends State<WinnaHomeFeedActions> {
   }
 
   Future<void> _loadEngagement() async {
+    if (_loading || _engagementLoaded) return;
+    if (mounted) setState(() => _loading = true);
     try {
       final value = await _profileService.fetchContentEngagement(widget.item.id);
       if (!mounted) return;
       setState(() {
         _engagement = value;
+        _engagementLoaded = true;
         _loading = false;
       });
     } catch (_) {
@@ -56,8 +60,8 @@ class _WinnaHomeFeedActionsState extends State<WinnaHomeFeedActions> {
   Future<bool> _authorize() async {
     final signedIn = await widget.ensureSignedIn();
     if (!mounted || !signedIn) return false;
-    if (_engagement.isEmpty) await _loadEngagement();
-    return mounted;
+    if (!_engagementLoaded) await _loadEngagement();
+    return mounted && _engagementLoaded;
   }
 
   Future<void> _toggleLike() async {
@@ -112,7 +116,13 @@ class _WinnaHomeFeedActionsState extends State<WinnaHomeFeedActions> {
         openCommentsOnLoad: true,
       ),
     ));
-    if (mounted) await _loadEngagement();
+    if (mounted) {
+      setState(() {
+        _engagementLoaded = false;
+        _engagement = {};
+      });
+      await _loadEngagement();
+    }
   }
 
   Future<void> _share() async {
@@ -190,13 +200,13 @@ class _WinnaHomeFeedActionsState extends State<WinnaHomeFeedActions> {
               icon: liked ? Icons.thumb_up_alt : Icons.thumb_up_alt_outlined,
               label: 'Like',
               active: liked,
-              showCount: !_loading,
+              showCount: _engagementLoaded,
               onTap: _toggleLike,
             ),
             _action(
               icon: Icons.mode_comment_outlined,
               label: 'Comment',
-              showCount: !_loading,
+              showCount: _engagementLoaded,
               onTap: _openComments,
             ),
             _action(
