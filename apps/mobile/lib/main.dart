@@ -1802,6 +1802,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
   bool _failed = false;
   bool _completionRecorded = false;
   bool _recordingView = false;
+  bool _completionPending = false;
   int _lastReportedSecond = 0;
 
   @override
@@ -1852,9 +1853,14 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
   }
 
   Future<void> _recordWatchProgress({required bool completed}) async {
-    if (_recordingView || (completed && _completionRecorded)) return;
+    if (completed && _completionRecorded) return;
+    if (_recordingView) {
+      if (completed) _completionPending = true;
+      return;
+    }
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) return;
+    final reportedSecond = controller.value.position.inSeconds;
     _recordingView = true;
     try {
       final token = await _viewAuthService.accessToken();
@@ -1862,10 +1868,9 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
       await _viewService.recordWatchProgress(
         contentId: widget.item.id,
         accessToken: token,
-        watchedSeconds: controller.value.position.inSeconds,
+        watchedSeconds: reportedSecond,
         completed: completed,
       );
-      final reportedSecond = controller.value.position.inSeconds;
       if (reportedSecond > _lastReportedSecond) {
         _lastReportedSecond = reportedSecond;
       }
@@ -1874,6 +1879,10 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
       // Keep video playback independent from history recording.
     } finally {
       _recordingView = false;
+      if (_completionPending && !_completionRecorded) {
+        _completionPending = false;
+        unawaited(_recordWatchProgress(completed: true));
+      }
     }
   }
 
