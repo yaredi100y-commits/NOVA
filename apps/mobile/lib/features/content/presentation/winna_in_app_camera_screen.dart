@@ -12,6 +12,10 @@ class WinnaInAppCameraScreen extends StatefulWidget {
 }
 
 class _WinnaInAppCameraScreenState extends State<WinnaInAppCameraScreen> {
+  static const _blue = Color(0xFF20BFFF);
+  static const _navy = Color(0xFF14243A);
+  static const _canvas = Color(0xFFF4F7FB);
+
   CameraController? _controller;
   bool _initializing = true;
   bool _recording = false;
@@ -25,7 +29,9 @@ class _WinnaInAppCameraScreenState extends State<WinnaInAppCameraScreen> {
     _initializeCamera();
   }
 
-  Future<void> _initializeCamera({CameraLensDirection direction = CameraLensDirection.back}) async {
+  Future<void> _initializeCamera({
+    CameraLensDirection direction = CameraLensDirection.back,
+  }) async {
     setState(() {
       _initializing = true;
       _error = null;
@@ -69,7 +75,8 @@ class _WinnaInAppCameraScreenState extends State<WinnaInAppCameraScreen> {
 
   Future<void> _capturePhoto() async {
     final controller = _controller;
-    if (controller == null || !controller.value.isInitialized || _takingPhoto || _recording) return;
+    if (controller == null || !controller.value.isInitialized ||
+        _takingPhoto || _recording) return;
     setState(() => _takingPhoto = true);
     try {
       final image = await controller.takePicture();
@@ -115,7 +122,9 @@ class _WinnaInAppCameraScreenState extends State<WinnaInAppCameraScreen> {
   }
 
   void _showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
   }
 
   @override
@@ -128,87 +137,164 @@ class _WinnaInAppCameraScreenState extends State<WinnaInAppCameraScreen> {
   Widget build(BuildContext context) {
     final controller = _controller;
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: _canvas,
       appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-        title: const Text('Create'),
+        backgroundColor: Colors.white,
+        foregroundColor: _navy,
+        elevation: 0,
+        titleSpacing: 20,
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('WINNA', style: TextStyle(
+              color: _navy, fontWeight: FontWeight.w900,
+              letterSpacing: 1.2, fontSize: 17,
+            )),
+            Text('Create your moment', style: TextStyle(
+              color: Color(0xFF718096), fontSize: 11,
+              fontWeight: FontWeight.w500,
+            )),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'Switch camera',
             onPressed: _initializing || _recording ? null : _switchCamera,
-            icon: const Icon(Icons.flip_camera_ios_rounded),
+            icon: const Icon(Icons.flip_camera_ios_rounded, color: _navy),
           ),
+          const SizedBox(width: 6),
         ],
       ),
       body: SafeArea(
         child: Column(
           children: [
             Expanded(
-              child: Center(
-                child: _initializing
-                    ? const CircularProgressIndicator(color: Color(0xFF20BFFF))
-                    : _error != null
-                        ? Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Text(_error!, textAlign: TextAlign.center,
-                                style: const TextStyle(color: Colors.white)),
-                          )
-                        : controller != null && controller.value.isInitialized
-                            ? AspectRatio(
-                                aspectRatio: controller.value.aspectRatio,
-                                child: CameraPreview(controller),
-                              )
-                            : const SizedBox.shrink(),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(24),
+                  child: Container(
+                    width: double.infinity,
+                    color: _navy,
+                    child: Center(
+                      child: _initializing
+                          ? const CircularProgressIndicator(color: _blue)
+                          : _error != null
+                              ? Padding(
+                                  padding: const EdgeInsets.all(24),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.camera_alt_outlined,
+                                          color: Colors.white70, size: 42),
+                                      const SizedBox(height: 14),
+                                      Text(_error!, textAlign: TextAlign.center,
+                                          style: const TextStyle(color: Colors.white)),
+                                      const SizedBox(height: 16),
+                                      FilledButton(
+                                        onPressed: _initializeCamera,
+                                        style: FilledButton.styleFrom(
+                                          backgroundColor: _blue,
+                                          foregroundColor: Colors.white,
+                                        ),
+                                        child: const Text('Try again'),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              : controller != null && controller.value.isInitialized
+                                  ? CameraPreview(controller)
+                                  : const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
               ),
             ),
             if (_error == null) ...[
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    ChoiceChip(
-                      label: const Text('Video'),
-                      selected: _videoMode,
-                      onSelected: _recording ? null : (_) => setState(() => _videoMode = true),
-                    ),
-                    const SizedBox(width: 12),
-                    ChoiceChip(
-                      label: const Text('Photo'),
-                      selected: !_videoMode,
-                      onSelected: _recording ? null : (_) => setState(() => _videoMode = false),
-                    ),
+                    _modeChip('Video', true),
+                    const SizedBox(width: 10),
+                    _modeChip('Photo', false),
                   ],
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.only(bottom: 26),
-                child: GestureDetector(
-                  onTap: _initializing ? null : (_videoMode ? _toggleRecording : _capturePhoto),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    width: _recording ? 76 : 68,
-                    height: _recording ? 76 : 68,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: _recording ? Colors.red : Colors.white,
-                      border: Border.all(color: Colors.white70, width: 5),
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                child: Row(
+                  children: [
+                    const SizedBox(width: 52),
+                    Expanded(
+                      child: Center(
+                        child: GestureDetector(
+                          onTap: _initializing || _takingPhoto
+                              ? null
+                              : (_videoMode ? _toggleRecording : _capturePhoto),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 160),
+                            width: _recording ? 76 : 68,
+                            height: _recording ? 76 : 68,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: _recording ? const Color(0xFFE5484D) : _blue,
+                              border: Border.all(color: Colors.white, width: 5),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x2220BFFF),
+                                  blurRadius: 16,
+                                  offset: Offset(0, 5),
+                                ),
+                              ],
+                            ),
+                            child: Icon(
+                              _videoMode
+                                  ? (_recording ? Icons.stop_rounded : Icons.videocam_rounded)
+                                  : Icons.camera_alt_rounded,
+                              color: Colors.white,
+                              size: 29,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                    child: Icon(
-                      _videoMode
-                          ? (_recording ? Icons.stop_rounded : Icons.videocam_rounded)
-                          : Icons.camera_alt_rounded,
-                      color: _recording ? Colors.white : Colors.black87,
-                      size: 30,
+                    SizedBox(
+                      width: 52,
+                      child: _recording
+                          ? const Icon(Icons.fiber_manual_record,
+                              color: Color(0xFFE5484D), size: 13)
+                          : const Icon(Icons.flash_off_rounded,
+                              color: Color(0xFF9AA7B7), size: 22),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ],
           ],
         ),
       ),
+    );
+  }
+
+  Widget _modeChip(String label, bool video) {
+    final selected = _videoMode == video;
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      showCheckmark: false,
+      onSelected: _recording ? null : (_) => setState(() => _videoMode = video),
+      selectedColor: _blue,
+      backgroundColor: Colors.white,
+      side: BorderSide(
+        color: selected ? _blue : const Color(0xFFDCE5EF),
+      ),
+      labelStyle: TextStyle(
+        color: selected ? Colors.white : _navy,
+        fontWeight: FontWeight.w700,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
     );
   }
 }
