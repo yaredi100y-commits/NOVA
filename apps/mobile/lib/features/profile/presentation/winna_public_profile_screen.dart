@@ -336,8 +336,6 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
     final bio = profile['bio']?.toString() ?? '';
     final avatar = profile['avatarUrl']?.toString() ?? '';
     final cover = profile['coverUrl']?.toString() ?? '';
-    // Enabled by the API while this creator has an active live session.
-    final isLive = profile['isLive'] == true;
     final isOnline = profile['isOnline'] == true;
     final isPrivate = profile['isPrivate'] == true;
     final canViewContent = profile['canViewContent'] == true;
@@ -365,20 +363,18 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
             left: 16,
             bottom: 12,
             child: Stack(clipBehavior: Clip.none, children: [
-              isLive
-                  ? _WinnaLiveAvatarRing(imageUrl: avatar, radius: 42)
-                  : CircleAvatar(
-                      radius: 42,
-                      backgroundColor: Colors.white,
-                      child: CircleAvatar(
-                        radius: 38,
-                        backgroundColor: const Color(0xFFE1F5FE),
-                        backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
-                        child: avatar.isEmpty
-                            ? const Icon(Icons.person, color: _publicBlue, size: 40)
-                            : null,
-                      ),
-                    ),
+              CircleAvatar(
+                radius: 42,
+                backgroundColor: Colors.white,
+                child: CircleAvatar(
+                  radius: 38,
+                  backgroundColor: const Color(0xFFE1F5FE),
+                  backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
+                  child: avatar.isEmpty
+                      ? const Icon(Icons.person, color: _publicBlue, size: 40)
+                      : null,
+                ),
+              ),
               if (isOnline) Positioned(right: 0, bottom: 1, child: Container(
                 width: 15, height: 15,
                 decoration: BoxDecoration(color: const Color(0xFF22C55E), shape: BoxShape.circle,
@@ -396,7 +392,7 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
             style: TextStyle(
               fontSize: 23,
               fontWeight: FontWeight.bold,
-              color: isLive ? const Color(0xFF8B5CF6) : Colors.black,
+              color: Colors.black,
             ),
           ),
         ),
