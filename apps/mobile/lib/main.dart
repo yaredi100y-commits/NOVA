@@ -1393,6 +1393,7 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
   final List<PublicContentItem> _extraVideos = [];
   String? _nextCursor;
   bool _loadingMore = false;
+  bool _paginationFinished = false;
   final WinnaAuthService _authService = WinnaAuthService();
 
   @override
@@ -1408,6 +1409,7 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
     _extraVideos.clear();
     _nextCursor = null;
     _loadingMore = false;
+    _paginationFinished = false;
     if (_selectedFeedMode == 'FOLLOWING') {
       unawaited(_loadFollowing());
       return;
@@ -1480,6 +1482,7 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
       _extraVideos.clear();
       _nextCursor = null;
       _loadingMore = false;
+      _paginationFinished = false;
       _future = _service.fetchPage(
         type: 'VIDEO',
         mode: mode,
@@ -1508,14 +1511,11 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
       );
       if (!mounted || mode != _selectedFeedMode) return;
       final knownIds = _extraVideos.map((item) => item.id).toSet();
-      final firstPageIds = (_future == null ? <String>{} : <String>{});
       for (final item in page.items) {
         if (knownIds.add(item.id)) _extraVideos.add(item);
       }
       _nextCursor = page.nextCursor;
-      if (page.items.isEmpty && page.nextCursor != null && page.nextCursor != cursor) {
-        unawaited(_loadMoreVideos(page.nextCursor!));
-      }
+      _paginationFinished = page.nextCursor == null;
     } catch (_) {
       if (mounted && mode == _selectedFeedMode) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1612,7 +1612,7 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
               itemCount: videos.length,
               onPageChanged: (index) {
                 setState(() => _activePage = index);
-                final cursor = _nextCursor ?? snapshot.data?.nextCursor;
+                final cursor = _paginationFinished ? null : (_nextCursor ?? snapshot.data?.nextCursor);
                 if (cursor != null && index >= videos.length - 3) {
                   unawaited(_loadMoreVideos(cursor));
                 }
