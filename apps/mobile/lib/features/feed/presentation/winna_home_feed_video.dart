@@ -13,6 +13,9 @@ class WinnaHomeFeedVideo extends StatefulWidget {
     required this.isVisible,
   });
 
+  /// Pause the active Home-feed video before opening another screen.
+  static void pauseAll() => _WinnaHomeFeedVideoState.pauseAll();
+
   final PublicContentItem item;
   final ScrollController scrollController;
   final bool isVisible;
