@@ -147,5 +147,48 @@ class PublicFeedService {
     }
   }
 
+
+  Future<void> recordWatchProgress({
+    required String contentId,
+    required String accessToken,
+    required int watchedSeconds,
+    bool completed = false,
+  }) async {
+    if (accessToken.isEmpty) return;
+    final selectedBase = (_baseUrl ?? WinnaApiConfig.baseUrl).trim();
+    if (selectedBase.isEmpty) {
+      throw const PublicFeedException('WINNA server is not connected yet.');
+    }
+    final normalizedBase = selectedBase.replaceFirst(RegExp(r'/+
+}
+), '');
+    final uri = Uri.parse(
+      '$normalizedBase/api/v1/content/${Uri.encodeComponent(contentId)}/view',
+    );
+    try {
+      final response = await _client.post(
+        uri,
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $accessToken',
+        },
+        body: jsonEncode({
+          'watchedSeconds': watchedSeconds.clamp(0, 86400),
+          'completed': completed,
+        }),
+      ).timeout(const Duration(seconds: 10));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw PublicFeedException(
+          'Could not save watch progress (HTTP ${response.statusCode}).',
+        );
+      }
+    } on PublicFeedException {
+      rethrow;
+    } on Exception catch (error) {
+      throw PublicFeedException('Could not save watch progress: $error');
+    }
+  }
+
   void close() => _client.close();
 }
