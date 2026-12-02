@@ -33,6 +33,10 @@ export class UpdateContentDto {
   allowComments?: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  allowDownloads?: boolean;
+
+  @IsOptional()
   @IsInt()
   @Min(1)
   durationSeconds?: number;

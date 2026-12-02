@@ -14,7 +14,8 @@ export class PublicContentController {
     @Query('type') type?: ContentType,
     @Query('cursor') cursor?: string,
     @Query('limit') limit?: string,
+    @Query('mode') mode?: string,
   ) {
-    return this.content.publicFeed(type, cursor, limit);
+    return this.content.publicFeed(type, cursor, limit, mode);
   }
 }

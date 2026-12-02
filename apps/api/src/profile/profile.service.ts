@@ -79,12 +79,16 @@ export class ProfileService {
         id: true, userId: true, accountType: true, displayName: true, username: true,
         bio: true, avatarObjectKey: true, coverObjectKey: true, preferredLanguage: true,
         isPrivate: true, createdAt: true,
+        user: { select: { presence: { select: { lastSeenAt: true } } } },
       },
     });
     if (!profile) throw new NotFoundException('Profile not found');
     const canViewContent = await access.canViewPrivateProfile(viewerId, profile.userId);
-    const presented = await this.presentProfile(profile);
-    return { ...presented, canViewContent };
+    const { user, ...safeProfile } = profile;
+    const presented = await this.presentProfile(safeProfile);
+    const lastSeenAt = user.presence?.lastSeenAt ?? null;
+    const isOnline = !!lastSeenAt && Date.now() - lastSeenAt.getTime() < 90000;
+    return { ...presented, isOnline, canViewContent };
   }
 
   async getVisibleStats(username: string, viewerId: string, access: FollowRequestsService) {

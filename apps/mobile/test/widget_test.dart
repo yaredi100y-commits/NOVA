@@ -105,7 +105,14 @@ void main() {
 
     expect(find.text('Discover'), findsWidgets);
     expect(find.byType(TextField), findsOneWidget);
-    expect(find.text('All'), findsOneWidget);
+    expect(find.text('All'), findsNWidgets(2)); // Content type and topic filters.
+    expect(find.text('Music'), findsOneWidget);
+    final categoryList = find.byWidgetPredicate(
+      (widget) => widget is ListView && widget.scrollDirection == Axis.horizontal,
+    ).last;
+    await tester.drag(categoryList, const Offset(-900, 0));
+    await tester.pump();
+    expect(find.text('Comedy'), findsOneWidget);
     expect(find.text('Posts'), findsOneWidget);
     expect(find.text('Articles'), findsOneWidget);
     expect(find.text('Videos'), findsOneWidget);

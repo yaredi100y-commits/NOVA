@@ -248,6 +248,11 @@ model User {
   typingIndicators TypingIndicator[]
   playlists Playlist[]
   savedContent SavedContent[]
+  contentShares ContentShare[]
+  stories Story[]
+  storyViews StoryView[]
+  contentViews ContentView[]
+  liveSessions LiveSession[]
 
   @@index([status, createdAt])
   @@map("users")
@@ -498,6 +503,7 @@ model ContentItem {
   thumbnailObjectKey String?           @map("thumbnail_object_key") @db.VarChar(512)
   durationSeconds    Int?              @map("duration_seconds")
   allowComments      Boolean           @default(true) @map("allow_comments")
+  allowDownloads     Boolean           @default(true) @map("allow_downloads")
   createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
   publishedAt        DateTime?         @map("published_at") @db.Timestamptz(6)
@@ -508,6 +514,8 @@ model ContentItem {
   reactions ContentReaction[]
   playlistItems PlaylistItem[]
   savedBy        SavedContent[]
+  shareEvents    ContentShare[]
+  views          ContentView[]
 
   @@index([authorId, status, createdAt])
   @@index([status, visibility, publishedAt, id])
@@ -529,6 +537,20 @@ model SavedContent {
   @@unique([userId, contentId])
   @@index([userId, createdAt])
   @@map("saved_content")
+}
+
+model ContentShare {
+  id        String      @id @default(uuid()) @db.Uuid
+  userId    String      @map("user_id") @db.Uuid
+  contentId String      @map("content_id") @db.Uuid
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content ContentItem @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  @@index([contentId, createdAt])
+  @@index([userId, createdAt])
+  @@map("content_shares")
 }
 
 model Comment {
@@ -607,18 +629,80 @@ model MediaAsset {
   width            Int?
   height           Int?
   durationSeconds  Int?             @map("duration_seconds")
+  trimStartSeconds Float?           @map("trim_start_seconds")
+  trimEndSeconds   Float?           @map("trim_end_seconds")
+  coverAtSeconds   Float?           @map("cover_at_seconds")
   processingError  String?          @map("processing_error") @db.VarChar(500)
   createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   messageAttachments MessageAttachment[]
+  story Story?
 
   @@index([ownerId, status, createdAt])
   @@index([status, expiresAt])
   @@map("media_assets")
 }
 
+
+enum StoryExpiry {
+  ONE_DAY
+  THREE_DAYS
+  ONE_WEEK
+}
+
+enum LiveSessionStatus {
+  LIVE
+  ENDED
+}
+
+model LiveSession {
+  id        String            @id @default(uuid()) @db.Uuid
+  userId    String            @map("user_id") @db.Uuid
+  title     String?           @db.VarChar(120)
+  status    LiveSessionStatus @default(LIVE)
+  startedAt DateTime          @default(now()) @map("started_at") @db.Timestamptz(6)
+  endedAt   DateTime?         @map("ended_at") @db.Timestamptz(6)
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, startedAt])
+  @@index([userId, status])
+  @@map("live_sessions")
+}
+
+model Story {
+  id           String      @id @default(uuid()) @db.Uuid
+  userId       String      @map("user_id") @db.Uuid
+  mediaAssetId String      @unique @map("media_asset_id") @db.Uuid
+  caption      String?     @db.VarChar(500)
+  expiry       StoryExpiry @default(ONE_DAY)
+  publishedAt  DateTime    @default(now()) @map("published_at") @db.Timestamptz(6)
+  expiresAt    DateTime    @map("expires_at") @db.Timestamptz(6)
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mediaAsset MediaAsset @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict)
+  views StoryView[]
+
+  @@index([userId, expiresAt, publishedAt])
+  @@index([expiresAt])
+  @@map("stories")
+}
+
+model StoryView {
+  id       String   @id @default(uuid()) @db.Uuid
+  storyId  String   @map("story_id") @db.Uuid
+  viewerId String   @map("viewer_id") @db.Uuid
+  viewedAt DateTime @default(now()) @map("viewed_at") @db.Timestamptz(6)
+
+  story  Story @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  viewer User  @relation(fields: [viewerId], references: [id], onDelete: Cascade)
+
+  @@unique([storyId, viewerId])
+  @@index([viewerId, viewedAt])
+  @@map("story_views")
+}
 
 model SecurityAuditEvent {
   id          String   @id @default(uuid()) @db.Uuid
@@ -819,8 +903,10 @@ model MessageReceipt {
 model UserPresence {
   userId String @id @map("user_id") @db.Uuid
   lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  isOnline Boolean @default(false) @map("is_online")
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([lastSeenAt])
+  @@index([isOnline, lastSeenAt])
   @@map("user_presence")
 }
 
@@ -867,4 +953,21 @@ model PlaylistItem {
   @@unique([playlistId, contentId])
   @@index([playlistId, position, createdAt])
   @@map("playlist_items")
+}
+
+
+model ContentView {
+  userId         String      @map("user_id") @db.Uuid
+  contentId      String      @map("content_id") @db.Uuid
+  watchedSeconds Int         @default(0) @map("watched_seconds")
+  completed      Boolean     @default(false)
+  lastViewedAt   DateTime    @default(now()) @map("last_viewed_at") @db.Timestamptz(6)
+
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content ContentItem @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  @@id([userId, contentId])
+  @@index([userId, lastViewedAt])
+  @@index([contentId, lastViewedAt])
+  @@map("content_views")
 }

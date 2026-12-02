@@ -42,5 +42,9 @@ export class CreateContentDto {
 
   @IsOptional()
   @IsBoolean()
+  allowDownloads?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
   publish?: boolean;
 }

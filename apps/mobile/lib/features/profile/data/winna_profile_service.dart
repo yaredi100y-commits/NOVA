@@ -14,15 +14,22 @@ class WinnaProfileException implements Exception {
 }
 
 class WinnaProfileService {
-  WinnaProfileService({http.Client? client, WinnaAuthService? auth})
+  WinnaProfileService({http.Client? client, WinnaAuthService? auth, String? baseUrl})
       : _client = client ?? http.Client(),
-        _auth = auth ?? WinnaAuthService();
+        _auth = auth ?? WinnaAuthService(),
+        _baseUrl = baseUrl;
 
   final http.Client _client;
   final WinnaAuthService _auth;
+  final String? _baseUrl;
 
-  String get _base =>
-      WinnaApiConfig.baseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
+  String get _base {
+    var value = (_baseUrl ?? WinnaApiConfig.baseUrl).trim();
+    while (value.endsWith('/')) {
+      value = value.substring(0, value.length - 1);
+    }
+    return value;
+  }
 
   Uri _uri(String path) {
     if (_base.isEmpty) {
@@ -234,18 +241,47 @@ class WinnaProfileService {
     return Map<String, dynamic>.from(decoded);
   }
 
+  Future<Map<String, dynamic>> reportVideo({
+    required String contentId,
+    required String reason,
+    String? description,
+  }) => _engagementRequest('POST', '/moderation/reports', body: {
+    'targetType': 'VIDEO',
+    'targetId': contentId,
+    'reason': reason,
+    if (description != null && description.trim().isNotEmpty)
+      'description': description.trim(),
+  });
+
   Future<Map<String, dynamic>> fetchContentEngagement(String contentId) async {
     return _engagementRequest('GET', '/content/$contentId/engagement');
   }
 
+  Future<Map<String, dynamic>> recordContentShare(String contentId) =>
+      _engagementRequest('POST', '/content/$contentId/share');
+
   Future<Map<String, dynamic>> fetchCommentContext(String commentId) =>
       _engagementRequest('GET', '/comments/${Uri.encodeComponent(commentId)}/context');
 
-  Future<List<Map<String, dynamic>>> fetchContentComments(String contentId) async {
-    final result = await _engagementRequest('GET', '/content/$contentId/comments?limit=50');
+  Future<Map<String, dynamic>> fetchContentCommentsPage(
+    String contentId, {String? cursor}
+  ) async {
+    final query = <String, String>{'limit': '20'};
+    if (cursor != null && cursor.isNotEmpty) query['cursor'] = cursor;
+    final uri = Uri(path: '/content/$contentId/comments', queryParameters: query);
+    final result = await _engagementRequest('GET', uri.toString());
     final items = result['items'];
-    if (items is! List) return [];
-    return items.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
+    return {
+      'items': items is List
+          ? items.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
+          : <Map<String, dynamic>>[],
+      'nextCursor': result['nextCursor']?.toString(),
+    };
+  }
+
+  Future<List<Map<String, dynamic>>> fetchContentComments(String contentId) async {
+    final page = await fetchContentCommentsPage(contentId);
+    return page['items'] as List<Map<String, dynamic>>;
   }
 
   Future<List<Map<String, dynamic>>> fetchSavedContent() async {
@@ -269,6 +305,15 @@ class WinnaProfileService {
 
   Future<Map<String, dynamic>> createContentComment(String contentId, String body) =>
       _engagementRequest('POST', '/content/$contentId/comments', body: {'body': body});
+
+  Future<Map<String, dynamic>> createCommentReply(String commentId, String body) =>
+      _engagementRequest('POST', '/comments/${Uri.encodeComponent(commentId)}/replies', body: {'body': body});
+
+  Future<Map<String, dynamic>> likeComment(String commentId) =>
+      _engagementRequest('PUT', '/comments/${Uri.encodeComponent(commentId)}/reaction', body: {'type': 'LIKE'});
+
+  Future<Map<String, dynamic>> unlikeComment(String commentId) =>
+      _engagementRequest('DELETE', '/comments/${Uri.encodeComponent(commentId)}/reaction');
 
   Future<Map<String, dynamic>> _engagementRequest(
     String method,
@@ -361,6 +406,7 @@ class WinnaProfileService {
   Future<Map<String, dynamic>> uploadProfileImage(
     File file, {
     required String purpose,
+    void Function(double? progress, String stage)? onProgress,
   }) async {
     final filename = file.path.split(RegExp(r'[/\\]')).last;
     final dot = filename.lastIndexOf('.');
@@ -379,6 +425,7 @@ class WinnaProfileService {
           'Profile images must be smaller than 10 MB.');
     }
 
+    onProgress?.call(0, 'Preparing upload…');
     final token = await _token();
     final headers = {
       'Authorization': 'Bearer ' + token,
@@ -418,19 +465,32 @@ class WinnaProfileService {
           'Upload service returned incomplete details.');
     }
 
-    final put = await _client
-        .put(
-          Uri.parse(uploadUrl),
-          headers: requiredHeaders.map(
-              (key, value) => MapEntry(key, value.toString())),
-          body: await file.readAsBytes(),
-        )
-        .timeout(const Duration(seconds: 60));
+    onProgress?.call(0, 'Uploading…');
+    final uploadRequest = http.StreamedRequest('PUT', Uri.parse(uploadUrl))
+      ..contentLength = size;
+    uploadRequest.headers.addAll(
+      requiredHeaders.map((key, value) => MapEntry(key, value.toString())),
+    );
+    final uploadResponseFuture = _client.send(uploadRequest);
+    var sentBytes = 0;
+    await for (final chunk in file.openRead()) {
+      uploadRequest.sink.add(chunk);
+      sentBytes += chunk.length;
+      onProgress?.call(
+        (sentBytes / size).clamp(0.0, 1.0).toDouble(),
+        'Uploading…',
+      );
+    }
+    await uploadRequest.sink.close();
+    final put = await http.Response.fromStream(
+      await uploadResponseFuture.timeout(const Duration(minutes: 3)),
+    );
     if (put.statusCode < 200 || put.statusCode >= 300) {
       throw WinnaProfileException(
           'Profile image upload failed (' + put.statusCode.toString() + ').');
     }
 
+    onProgress?.call(null, 'Processing and checking image…');
     final complete = await _client
         .post(
           _mediaUri('/uploads/' + assetId + '/complete'),
@@ -461,6 +521,7 @@ class WinnaProfileService {
       if (status.statusCode != 200) continue;
       final value = jsonDecode(status.body);
       if (value is Map && value['status'] == 'READY') {
+        onProgress?.call(1, 'Saving profile image…');
         return _request(
           'PUT',
           path: '/' + purpose.toLowerCase(),

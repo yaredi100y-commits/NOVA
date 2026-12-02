@@ -1,5 +1,6 @@
 import {
   BadRequestException, ForbiddenException, Injectable, NotFoundException,
+  OnModuleDestroy, OnModuleInit,
 } from '@nestjs/common';
 import { ConversationRole, ConversationType, MediaAssetStatus, MediaPurpose, MessageAttachmentKind } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -7,12 +8,54 @@ import { MediaStorageService } from '../media/media-storage.service';
 import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
-export class MessagingService {
+export class MessagingService implements OnModuleInit, OnModuleDestroy {
+  private presenceExpiryTimer?: ReturnType<typeof setInterval>;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly media: MediaStorageService,
     private readonly notifications: NotificationsService,
   ) {}
+
+  onModuleInit() {
+    this.presenceExpiryTimer = setInterval(() => {
+      void this.expireStalePresence().catch((error) => {
+        console.error('Presence expiry sweep failed:', error);
+      });
+    }, 30000);
+    this.presenceExpiryTimer.unref?.();
+  }
+
+  onModuleDestroy() {
+    if (this.presenceExpiryTimer) clearInterval(this.presenceExpiryTimer);
+  }
+
+  private async expireStalePresence() {
+    const cutoff = new Date(Date.now() - 90000);
+    const stale = await this.prisma.userPresence.findMany({
+      where: { isOnline: true, lastSeenAt: { lte: cutoff } },
+      select: { userId: true, lastSeenAt: true },
+      take: 500,
+    });
+
+    for (const item of stale) {
+      const claimed = await this.prisma.userPresence.updateMany({
+        where: {
+          userId: item.userId,
+          isOnline: true,
+          lastSeenAt: item.lastSeenAt,
+        },
+        data: { isOnline: false },
+      });
+      if (claimed.count === 1) {
+        await this.notifications.publishPresenceEvent({
+          userId: item.userId,
+          isOnline: false,
+          changedAt: new Date(),
+        });
+      }
+    }
+  }
 
   private async assertNotBlocked(userA: string, userB: string) {
     const block = await this.prisma.block.findFirst({
@@ -24,13 +67,42 @@ export class MessagingService {
 
 
   async heartbeat(userId: string) {
+    const now = new Date();
+    const previous = await this.prisma.userPresence.findUnique({
+      where: { userId },
+      select: { isOnline: true, lastSeenAt: true },
+    });
+    const wasOnline = !!previous?.isOnline && !!previous.lastSeenAt &&
+      now.getTime() - previous.lastSeenAt.getTime() < 90000;
     const presence = await this.prisma.userPresence.upsert({
       where: { userId },
-      create: { userId, lastSeenAt: new Date() },
-      update: { lastSeenAt: new Date() },
+      create: { userId, lastSeenAt: now, isOnline: true },
+      update: { lastSeenAt: now, isOnline: true },
       select: { lastSeenAt: true },
     });
-    return { lastSeenAt: presence.lastSeenAt };
+    if (!wasOnline) {
+      await this.notifications.publishPresenceEvent({
+        userId,
+        isOnline: true,
+        changedAt: now,
+      });
+    }
+    return { lastSeenAt: presence.lastSeenAt, isOnline: true };
+  }
+
+  async goOffline(userId: string) {
+    const changed = await this.prisma.userPresence.updateMany({
+      where: { userId, isOnline: true },
+      data: { isOnline: false },
+    });
+    if (changed.count > 0) {
+      await this.notifications.publishPresenceEvent({
+        userId,
+        isOnline: false,
+        changedAt: new Date(),
+      });
+    }
+    return { isOnline: false };
   }
 
   async setTyping(userId: string, conversationId: string, isTyping: boolean) {
@@ -69,7 +141,7 @@ export class MessagingService {
           userId: member.userId,
           displayName: member.user.profile?.displayName ?? member.user.profile?.username ?? 'WINNA user',
           username: member.user.profile?.username ?? '',
-          online: !!lastSeenAt && now - lastSeenAt.getTime() < 45000,
+          online: !!lastSeenAt && now - lastSeenAt.getTime() < 90000,
           lastSeenAt,
         };
       }),
