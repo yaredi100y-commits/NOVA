@@ -69,7 +69,7 @@ export class MessagingService {
           userId: member.userId,
           displayName: member.user.profile?.displayName ?? member.user.profile?.username ?? 'WINNA user',
           username: member.user.profile?.username ?? '',
-          online: !!lastSeenAt && now - lastSeenAt.getTime() < 45000,
+          online: !!lastSeenAt && now - lastSeenAt.getTime() < 90000,
           lastSeenAt,
         };
       }),
