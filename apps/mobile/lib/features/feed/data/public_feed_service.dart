@@ -194,34 +194,3 @@ class PublicFeedService {
 
   void close() => _client.close();
 }
-), '');
-    final uri = Uri.parse(
-      '$normalizedBase/api/v1/content/${Uri.encodeComponent(contentId)}/view',
-    );
-    try {
-      final response = await _client.post(
-        uri,
-        headers: {
-          'Accept': 'application/json',
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $accessToken',
-        },
-        body: jsonEncode({
-          'watchedSeconds': watchedSeconds.clamp(0, 86400),
-          'completed': completed,
-        }),
-      ).timeout(const Duration(seconds: 10));
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw PublicFeedException(
-          'Could not save watch progress (HTTP ${response.statusCode}).',
-        );
-      }
-    } on PublicFeedException {
-      rethrow;
-    } on Exception catch (error) {
-      throw PublicFeedException('Could not save watch progress: $error');
-    }
-  }
-
-  void close() => _client.close();
-}
