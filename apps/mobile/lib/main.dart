@@ -2603,16 +2603,17 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
   void didUpdateWidget(covariant _WatchVideoPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     final controller = _controller;
-    if (controller == null || !controller.value.isInitialized) return;
-    if (widget.isActive) {
+    if (!widget.isActive) {
       if (controller != null && controller.value.isInitialized) {
-        unawaited(controller.play());
-      } else {
-        unawaited(_initialize());
+        unawaited(controller.pause());
       }
-    } else if (controller != null && controller.value.isInitialized) {
-      unawaited(controller.pause());
+      return;
     }
+    if (controller == null || !controller.value.isInitialized) {
+      unawaited(_initialize());
+      return;
+    }
+    unawaited(controller.play());
   }
 
   @override
