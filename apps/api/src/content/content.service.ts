@@ -72,7 +72,7 @@ export class ContentService {
         status: publish ? ContentStatus.PUBLISHED : ContentStatus.DRAFT,
         publishedAt,
       },
-      include: { author: { select: { id: true, profile: { select: { displayName: true, username: true, avatarObjectKey: true, isPrivate: true } } } } },
+      include: { author: { select: { id: true, presence: { select: { lastSeenAt: true } }, profile: { select: { displayName: true, username: true, avatarObjectKey: true, isPrivate: true } } } } },
     });
     return this.presentContentItem(created);
   }
@@ -82,7 +82,7 @@ export class ContentService {
     authorId: string;
     mediaObjectKey: string | null;
     thumbnailObjectKey: string | null;
-    author?: { id: string; profile?: { avatarObjectKey: string | null } | null } | null;
+    author?: { id: string; profile?: { avatarObjectKey: string | null } | null; presence?: { lastSeenAt: Date } | null } | null;
   }>(item: T) {
     const { mediaObjectKey, thumbnailObjectKey, author, ...safeItem } = item;
     const media = mediaObjectKey
@@ -97,12 +97,15 @@ export class ContentService {
     const avatar = author && profile?.avatarObjectKey
       ? await this.media.createProfileImageDeliveryUrl(author.id, profile.avatarObjectKey)
       : null;
+    const lastSeenAt = author?.presence?.lastSeenAt ?? null;
+    const isOnline = !!lastSeenAt && Date.now() - lastSeenAt.getTime() < 90000;
     const presentedAuthor = author && profile
       ? (() => {
           const { avatarObjectKey, ...safeProfile } = profile;
           return {
             ...author,
-            profile: { ...safeProfile, avatarUrl: avatar ?? null },
+            profile: { ...safeProfile, avatarUrl: avatar ?? null, isOnline },
+            isOnline,
           };
         })()
       : author;
@@ -147,6 +150,7 @@ export class ContentService {
             id: true,
             status: true,
             deletedAt: true,
+            presence: { select: { lastSeenAt: true } },
             profile: { select: { displayName: true, username: true, avatarObjectKey: true } },
           },
         },
@@ -167,7 +171,7 @@ export class ContentService {
   async getById(viewerId: string, contentId: string) {
     const item = await this.prisma.contentItem.findUnique({
       where: { id: contentId },
-      include: { author: { select: { id: true, status: true, deletedAt: true, profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } } },
+      include: { author: { select: { id: true, status: true, deletedAt: true, presence: { select: { lastSeenAt: true } }, profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } } },
     });
     if (!item || item.status === ContentStatus.ARCHIVED || item.author.status !== 'ACTIVE' || item.author.deletedAt) {
       throw new NotFoundException('Content not found');
