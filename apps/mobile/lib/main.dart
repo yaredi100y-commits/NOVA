@@ -2750,7 +2750,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
             ),
             Positioned(
               left: 14,
-              right: 14,
+              right: 76,
               bottom: 88 + bottomInset,
               child: ValueListenableBuilder<VideoPlayerValue>(
                 valueListenable: controller,
@@ -2851,7 +2851,23 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
             ),
           ),
           if (controller != null && controller.value.isInitialized && !controller.value.isPlaying)
-            const Center(child: Icon(Icons.play_arrow, color: Colors.white, size: 64)),
+            Center(
+              child: IgnorePointer(
+                child: Container(
+                  width: 68,
+                  height: 68,
+                  decoration: const BoxDecoration(
+                    color: Colors.black54,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.play_arrow_rounded,
+                    color: Colors.white,
+                    size: 48,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
