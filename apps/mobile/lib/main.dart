@@ -221,42 +221,6 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingO
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final route = ModalRoute.of(context);
-    if (route is PageRoute<dynamic> && route != _subscribedRoute) {
-      if (_subscribedRoute != null) {
-        _watchRouteObserver.unsubscribe(this);
-      }
-      _subscribedRoute = route;
-      _watchRouteObserver.subscribe(this, route);
-    }
-  }
-
-  void _resumePlaybackIfAllowed() {
-    final controller = _controller;
-    if (widget.isActive &&
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
-        controller != null &&
-        controller.value.isInitialized) {
-      unawaited(controller.play());
-    }
-  }
-
-  @override
-  void didPushNext() {
-    final controller = _controller;
-    if (controller != null && controller.value.isInitialized) {
-      unawaited(controller.pause());
-    }
-  }
-
-  @override
-  void didPopNext() {
-    _resumePlaybackIfAllowed();
-  }
-
-  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _syncPresenceHeartbeat();
@@ -2470,6 +2434,42 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
     if (widget.isActive && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
       unawaited(_initialize());
     }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is PageRoute<dynamic> && route != _subscribedRoute) {
+      if (_subscribedRoute != null) {
+        _watchRouteObserver.unsubscribe(this);
+      }
+      _subscribedRoute = route;
+      _watchRouteObserver.subscribe(this, route);
+    }
+  }
+
+  void _resumePlaybackIfAllowed() {
+    final controller = _controller;
+    if (widget.isActive &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+        controller != null &&
+        controller.value.isInitialized) {
+      unawaited(controller.play());
+    }
+  }
+
+  @override
+  void didPushNext() {
+    final controller = _controller;
+    if (controller != null && controller.value.isInitialized) {
+      unawaited(controller.pause());
+    }
+  }
+
+  @override
+  void didPopNext() {
+    _resumePlaybackIfAllowed();
   }
 
   @override
