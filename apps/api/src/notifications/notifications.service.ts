@@ -105,6 +105,13 @@ export class NotificationsService {
     });
   }
 
+  publishPresenceEvent(data: { userId: string; isOnline: boolean; changedAt: Date }) {
+    const event: MessageEvent = { type: 'presence', data };
+    for (const streams of this.streams.values()) {
+      for (const stream of streams) stream.next(event);
+    }
+  }
+
   publishMessageEvent(userId: string, data: { conversationId: string; messageId: string; senderId: string; createdAt: Date }) {
     this.publish(userId, { type: 'message', data });
   }
