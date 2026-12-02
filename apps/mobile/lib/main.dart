@@ -42,7 +42,7 @@ import 'package:nova_mobile/l10n/app_localizations.dart';
 const _panel = Color(0xFFF3F6FA);
 const _blue = Color(0xFF20BFFF);
 
-final RouteObserver<PageRoute<dynamic>> _watchRouteObserver =
+final RouteObserver<PageRoute<dynamic>> _appRouteObserver =
     RouteObserver<PageRoute<dynamic>>();
 
 Future<void> main() async {
@@ -93,7 +93,7 @@ class _NovaAppState extends State<NovaApp> {
   Widget build(BuildContext context) => MaterialApp(
     onGenerateTitle: (context) => AppLocalizations.of(context).appName,
     debugShowCheckedModeBanner: false,
-    navigatorObservers: [_watchRouteObserver],
+    navigatorObservers: [_appRouteObserver],
     locale: _locale,
     supportedLocales: NovaApp.supportedLocales,
     localizationsDelegates: const [
@@ -1288,6 +1288,7 @@ class _DiscoverTabState extends State<_DiscoverTab> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _service = PublicFeedService();
     if (WinnaApiConfig.isConfigured) _load();
     _search.addListener(() => setState(() {}));
@@ -1549,7 +1550,12 @@ class _ListenTab extends StatefulWidget {
   State<_ListenTab> createState() => _ListenTabState();
 }
 
-class _ListenTabState extends State<_ListenTab> {
+class _ListenTabState extends State<_ListenTab>
+    with WidgetsBindingObserver, RouteAware {
+  PageRoute<dynamic>? _subscribedRoute;
+  bool _routeCovered = false;
+  bool _resumeAfterRoute = false;
+  bool _resumeAfterLifecycle = false;
   late final PublicFeedService _service;
   AudioPlayer? _player;
   Future<PublicFeedPage>? _future;
@@ -1580,6 +1586,60 @@ class _ListenTabState extends State<_ListenTab> {
         if (mounted) setState(() => _duration = duration);
       });
       _load();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is PageRoute<dynamic> && route != _subscribedRoute) {
+      if (_subscribedRoute != null) _appRouteObserver.unsubscribe(this);
+      _subscribedRoute = route;
+      _appRouteObserver.subscribe(this, route);
+    }
+  }
+
+  void _pauseForNavigation() {
+    final player = _player;
+    if (player != null && _playerState == PlayerState.playing) {
+      _resumeAfterRoute = true;
+      unawaited(player.pause());
+    }
+  }
+
+  @override
+  void didPushNext() {
+    _routeCovered = true;
+    _pauseForNavigation();
+  }
+
+  @override
+  void didPopNext() {
+    _routeCovered = false;
+    final player = _player;
+    if (_resumeAfterRoute &&
+        widget.isVisible &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+        player != null) {
+      _resumeAfterRoute = false;
+      unawaited(player.resume());
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final player = _player;
+    if (state != AppLifecycleState.resumed) {
+      if (player != null && _playerState == PlayerState.playing) {
+        _resumeAfterLifecycle = true;
+        unawaited(player.pause());
+      }
+      return;
+    }
+    if (_resumeAfterLifecycle && widget.isVisible && !_routeCovered && player != null) {
+      _resumeAfterLifecycle = false;
+      unawaited(player.resume());
     }
   }
 
@@ -1638,6 +1698,8 @@ class _ListenTabState extends State<_ListenTab> {
   void didUpdateWidget(covariant _ListenTab oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.isVisible && !widget.isVisible) {
+      _resumeAfterRoute = false;
+      _resumeAfterLifecycle = false;
       final player = _player;
       if (player != null) unawaited(player.pause());
     }
@@ -1645,6 +1707,9 @@ class _ListenTabState extends State<_ListenTab> {
 
   @override
   void dispose() {
+    _appRouteObserver.unsubscribe(this);
+    _subscribedRoute = null;
+    WidgetsBinding.instance.removeObserver(this);
     unawaited(_stateSubscription?.cancel());
     unawaited(_positionSubscription?.cancel());
     unawaited(_durationSubscription?.cancel());
@@ -2442,10 +2507,10 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
     final route = ModalRoute.of(context);
     if (route is PageRoute<dynamic> && route != _subscribedRoute) {
       if (_subscribedRoute != null) {
-        _watchRouteObserver.unsubscribe(this);
+        _appRouteObserver.unsubscribe(this);
       }
       _subscribedRoute = route;
-      _watchRouteObserver.subscribe(this, route);
+      _appRouteObserver.subscribe(this, route);
     }
   }
 
@@ -2687,7 +2752,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
 
   @override
   void dispose() {
-    _watchRouteObserver.unsubscribe(this);
+    _appRouteObserver.unsubscribe(this);
     _subscribedRoute = null;
     WidgetsBinding.instance.removeObserver(this);
     final controller = _controller;
