@@ -2781,7 +2781,19 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
           Positioned(
             right: 8,
             bottom: 108 + bottomInset,
-            child: _WatchVideoActions(key: _actionsKey, item: widget.item, ensureSignedIn: widget.ensureSignedIn),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.55,
+              ),
+              child: SingleChildScrollView(
+                physics: const ClampingScrollPhysics(),
+                child: _WatchVideoActions(
+                  key: _actionsKey,
+                  item: widget.item,
+                  ensureSignedIn: widget.ensureSignedIn,
+                ),
+              ),
+            ),
           ),
           Positioned(
             left: 18,
