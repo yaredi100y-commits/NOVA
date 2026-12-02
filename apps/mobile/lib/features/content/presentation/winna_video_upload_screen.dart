@@ -47,6 +47,8 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
   bool _busy = false;
   bool _showPostDetails = false;
   bool _imageBusy = false;
+  double _trimStartSeconds = 0;
+  double _trimEndSeconds = 0;
 
   String get _base => WinnaApiConfig.baseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
   Uri _uri(String path) => Uri.parse(_base + '/api/v1/' + path);
@@ -128,6 +130,8 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
     setState(() {
       _file = file;
       _previewError = null;
+      _trimStartSeconds = 0;
+      _trimEndSeconds = 0;
       _stage = 'Ready to edit';
     });
     if (_isVideo(file)) {
@@ -186,7 +190,12 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
       await controller.setVolume(_previewMuted ? 0 : 1);
       await controller.pause();
       if (mounted && identical(_previewController, controller)) {
-        setState(() => _previewError = null);
+        final seconds = controller.value.duration.inMilliseconds / 1000;
+        setState(() {
+          _previewError = null;
+          _trimStartSeconds = 0;
+          _trimEndSeconds = seconds;
+        });
       }
     } catch (_) {
       await controller.dispose();
@@ -297,11 +306,19 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
       final size = await file.length();
       final mime = _mimeType(selected);
 
+      final previewDuration = _previewController?.value.isInitialized == true
+          ? _previewController!.value.duration.inMilliseconds / 1000
+          : 0.0;
+      final hasVideoTrim = _isVideo(selected) &&
+          previewDuration >= 1 &&
+          (_trimStartSeconds > 0.01 || _trimEndSeconds < previewDuration - 0.5);
       final created = await _request('POST', 'media/uploads', token, {
         'purpose': 'CONTENT',
         'mimeType': mime,
         'sizeBytes': size,
         'filename': selected.name,
+        if (hasVideoTrim) 'trimStartSeconds': _trimStartSeconds,
+        if (hasVideoTrim) 'trimEndSeconds': _trimEndSeconds,
       });
       final asset = created['asset'];
       final rawHeaders = created['requiredHeaders'];
@@ -588,6 +605,81 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
                           ),
                         ),
                       ),
+              ),
+            ],
+            if (file != null && _isVideo(file) &&
+                _previewController?.value.isInitialized == true) ...[
+              const SizedBox(height: 18),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFDCE5ED)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.content_cut_rounded, color: _blue),
+                        SizedBox(width: 8),
+                        Text('Trim video', style: TextStyle(
+                          color: Color(0xFF14243A), fontWeight: FontWeight.w700)),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Choose the section to publish. The server will export this exact range.',
+                      style: TextStyle(color: Colors.black54, fontSize: 12),
+                    ),
+                    if (_previewController!.value.duration.inSeconds >= 1) ...[
+                      RangeSlider(
+                        values: RangeValues(
+                          _trimStartSeconds.clamp(0, _trimEndSeconds - 1),
+                          _trimEndSeconds.clamp(_trimStartSeconds + 1,
+                            _previewController!.value.duration.inMilliseconds / 1000),
+                        ),
+                        min: 0,
+                        max: _previewController!.value.duration.inMilliseconds / 1000,
+                        divisions: _previewController!.value.duration.inSeconds,
+                        activeColor: _blue,
+                        labels: RangeLabels(
+                          _formatPreviewTime(Duration(
+                            milliseconds: (_trimStartSeconds * 1000).round())),
+                          _formatPreviewTime(Duration(
+                            milliseconds: (_trimEndSeconds * 1000).round())),
+                        ),
+                        onChanged: _busy ? null : (range) {
+                          setState(() {
+                            _trimStartSeconds = range.start;
+                            _trimEndSeconds = range.end;
+                          });
+                        },
+                      ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('Start: ${_formatPreviewTime(Duration(milliseconds: (_trimStartSeconds * 1000).round()))}',
+                            style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                          Text('End: ${_formatPreviewTime(Duration(milliseconds: (_trimEndSeconds * 1000).round()))}',
+                            style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                        ],
+                      ),
+                      TextButton.icon(
+                        onPressed: _busy ? null : () => setState(() {
+                          _trimStartSeconds = 0;
+                          _trimEndSeconds =
+                              _previewController!.value.duration.inMilliseconds / 1000;
+                        }),
+                        icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                        label: const Text('Reset trim'),
+                      ),
+                    ] else
+                      const Text('This video is shorter than one second and cannot be trimmed.',
+                        style: TextStyle(fontSize: 12, color: Colors.black54)),
+                  ],
+                ),
               ),
             ],
             if (!_showPostDetails) ...[
