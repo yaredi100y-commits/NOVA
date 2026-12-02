@@ -47,6 +47,14 @@ class PublicContentItem {
   final int? durationSeconds;
   final bool allowDownloads;
 
+  PublicContentItem copyWithPresence({required bool isLive, required bool isOnline}) => PublicContentItem(
+    id: id, type: type, title: title, body: body, authorId: authorId,
+    authorName: authorName, username: username, avatarUrl: avatarUrl,
+    isLive: isLive, isOnline: isOnline, mediaUrl: mediaUrl,
+    thumbnailUrl: thumbnailUrl, mimeType: mimeType,
+    durationSeconds: durationSeconds, allowDownloads: allowDownloads,
+  );
+
   factory PublicContentItem.fromJson(Map<String, dynamic> json) {
     final author = json['author'] is Map
         ? Map<String, dynamic>.from(json['author'] as Map)
