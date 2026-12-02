@@ -68,6 +68,7 @@ export class ContentService {
         thumbnailObjectKey: processedThumbnailKey,
         durationSeconds: mediaAsset?.durationSeconds ?? input.durationSeconds,
         allowComments: input.allowComments ?? true,
+        allowDownloads: input.allowDownloads ?? true,
         status: publish ? ContentStatus.PUBLISHED : ContentStatus.DRAFT,
         publishedAt,
       },
