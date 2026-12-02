@@ -270,6 +270,9 @@ class WinnaProfileService {
   Future<Map<String, dynamic>> createContentComment(String contentId, String body) =>
       _engagementRequest('POST', '/content/$contentId/comments', body: {'body': body});
 
+  Future<Map<String, dynamic>> createCommentReply(String commentId, String body) =>
+      _engagementRequest('POST', '/comments/${Uri.encodeComponent(commentId)}/replies', body: {'body': body});
+
   Future<Map<String, dynamic>> _engagementRequest(
     String method,
     String path, {
