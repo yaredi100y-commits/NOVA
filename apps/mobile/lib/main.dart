@@ -1681,6 +1681,7 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
   bool _appResumed = true;
   String _selectedFeedMode = 'FOR_YOU';
   final List<PublicContentItem> _extraVideos = [];
+  final Map<String, ({bool isLive, bool isOnline})> _watchPresenceOverrides = {};
   String? _nextCursor;
   bool _loadingMore = false;
   bool _paginationFinished = false;
@@ -1845,7 +1846,7 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
   void didUpdateWidget(covariant _WatchTab oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.isVisible != widget.isVisible) setState(() {});
-    if (oldWidget.presenceRevision != widget.presenceRevision && !widget.isVisible) {
+    if (oldWidget.presenceRevision != widget.presenceRevision) {
       unawaited(_refreshWatchPresence());
     }
   }
@@ -1864,11 +1865,20 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
         accessToken: token, limit: 20);
       if (!mounted) return;
       final byId = {for (final item in latest.items) item.id: item};
-      final updated = current.items.map((item) {
-        final fresh = byId[item.id];
-        return fresh == null ? item : item.copyWithPresence(isLive: fresh.isLive, isOnline: fresh.isOnline);
-      }).toList(growable: false);
-      setState(() => _future = Future.value(PublicFeedPage(items: updated, nextCursor: current.nextCursor)));
+      setState(() {
+        for (final item in current.items) {
+          final fresh = byId[item.id];
+          if (fresh != null) {
+            _watchPresenceOverrides[item.id] = (isLive: fresh.isLive, isOnline: fresh.isOnline);
+          }
+        }
+        for (final item in _extraVideos) {
+          final fresh = byId[item.id];
+          if (fresh != null) {
+            _watchPresenceOverrides[item.id] = (isLive: fresh.isLive, isOnline: fresh.isOnline);
+          }
+        }
+      });
     } catch (_) { /* Keep the last known Watch feed and playback state. */ }
   }
 
@@ -1921,7 +1931,11 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
           ...(snapshot.data?.items ?? const <PublicContentItem>[]),
           ..._extraVideos,
         ].where((item) => item.mediaUrl?.isNotEmpty == true).toList(growable: false);
-        final videos = allVideos;
+        final videos = allVideos.map((item) {
+          final presence = _watchPresenceOverrides[item.id];
+          return presence == null ? item : item.copyWithPresence(
+            isLive: presence.isLive, isOnline: presence.isOnline);
+        }).toList(growable: false);
         if (allVideos.isEmpty) {
           final emptyTitle = switch (_selectedFeedMode) {
             'FOLLOWING' => 'No videos from followed creators yet',
