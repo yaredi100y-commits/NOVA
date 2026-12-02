@@ -636,9 +636,9 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
                     if (_previewController!.value.duration.inSeconds >= 1) ...[
                       RangeSlider(
                         values: RangeValues(
-                          _trimStartSeconds.clamp(0, _trimEndSeconds - 1),
+                          _trimStartSeconds.clamp(0.0, _trimEndSeconds - 1).toDouble(),
                           _trimEndSeconds.clamp(_trimStartSeconds + 1,
-                            _previewController!.value.duration.inMilliseconds / 1000),
+                            _previewController!.value.duration.inMilliseconds / 1000).toDouble(),
                         ),
                         min: 0,
                         max: _previewController!.value.duration.inMilliseconds / 1000,
@@ -651,9 +651,22 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
                             milliseconds: (_trimEndSeconds * 1000).round())),
                         ),
                         onChanged: _busy ? null : (range) {
+                          final previousStart = _trimStartSeconds;
                           setState(() {
-                            _trimStartSeconds = range.start;
-                            _trimEndSeconds = range.end;
+                            if (range.end - range.start < 1) {
+                              if ((range.start - previousStart).abs() > 0.001) {
+                                _trimStartSeconds = (range.end - 1).clamp(0.0, range.end).toDouble();
+                                _trimEndSeconds = range.end;
+                              } else {
+                                _trimStartSeconds = range.start;
+                                _trimEndSeconds = (range.start + 1).clamp(
+                                  range.start, _previewController!.value.duration.inMilliseconds / 1000,
+                                ).toDouble();
+                              }
+                            } else {
+                              _trimStartSeconds = range.start;
+                              _trimEndSeconds = range.end;
+                            }
                           });
                         },
                       ),
