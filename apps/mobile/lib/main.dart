@@ -20,6 +20,7 @@ import 'package:nova_mobile/features/auth/data/winna_auth_service.dart';
 import 'package:nova_mobile/features/auth/presentation/winna_auth_screen.dart';
 import 'package:nova_mobile/features/notifications/presentation/winna_notifications_screen.dart';
 import 'package:nova_mobile/features/content/presentation/winna_content_detail_screen.dart';
+import 'package:nova_mobile/features/content/presentation/winna_video_upload_screen.dart';
 import 'package:nova_mobile/features/notifications/data/winna_notifications_service.dart';
 import 'package:nova_mobile/features/profile/data/winna_profile_service.dart';
 import 'package:nova_mobile/features/stories/presentation/winna_stories_widgets.dart';
