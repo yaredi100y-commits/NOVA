@@ -182,6 +182,11 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
       if (mounted) setState(() => _imageBusy = false);
     }
   }
+  bool _isVideo(PlatformFile file) {
+    final extension = file.extension?.toLowerCase();
+    return extension == 'mp4' || extension == 'webm';
+  }
+
   String _mimeType(PlatformFile file) {
     switch (file.extension?.toLowerCase()) {
       case 'webm': return 'video/webm';
