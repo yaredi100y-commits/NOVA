@@ -22,6 +22,7 @@ class _WinnaLiveHubScreenState extends State<WinnaLiveHubScreen> {
   @override
   void initState() { super.initState(); _service = WinnaLiveService(); _load(); }
   Future<void> _load() async {
+    if (!mounted) return;
     setState(() { _loading = true; _error = null; });
     try { final value = await _service.fetchActive(); if (mounted) setState(() => _sessions = value); }
     catch (error) { if (mounted) setState(() => _error = error.toString()); }
@@ -118,8 +119,51 @@ class _WinnaLiveRoomScreenState extends State<WinnaLiveRoomScreen> {
     } catch(error){if (mounted) setState(() { _error = error.toString(); _connecting = false; });}
   }
   void _roomChanged(){if(mounted)setState((){});}
-  Future<void> _toggleCamera() async {final next=!_cameraOn;await _room.localParticipant?.setCameraEnabled(next);if(mounted)setState(()=>_cameraOn=next);}
-  Future<void> _toggleMic() async {final next=!_micOn;await _room.localParticipant?.setMicrophoneEnabled(next);if(mounted)setState(()=>_micOn=next);}
+  Future<void> _toggleCamera() async {
+    final next = !_cameraOn;
+    try {
+      await _room.localParticipant?.setCameraEnabled(next);
+      if (mounted) setState(() => _cameraOn = next);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Camera could not be ${next ? 'enabled' : 'disabled'}: $error')),
+      );
+    }
+  }
+  Future<void> _toggleMic() async {
+    final next = !_micOn;
+    try {
+      await _room.localParticipant?.setMicrophoneEnabled(next);
+      if (mounted) setState(() => _micOn = next);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Microphone could not be ${next ? 'enabled' : 'disabled'}: $error')),
+      );
+    }
+  }
+  Future<void> _confirmLeave() async {
+    if (_ending) return;
+    if (!widget.isHost) {
+      await _leave();
+      return;
+    }
+    final shouldEnd = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('End your Live?'),
+        content: const Text('Your broadcast will end for everyone watching.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Continue Live')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('End Live'),
+          ),
+        ],
+      ),
+    );
+    if (shouldEnd == true && mounted) await _leave();
+  }
   VideoTrack? _videoFor(Participant participant){
     for (final publication in participant.trackPublications.values) {
       if (publication.kind != TrackType.VIDEO) continue;
@@ -150,7 +194,17 @@ class _WinnaLiveRoomScreenState extends State<WinnaLiveRoomScreen> {
       if(_connected)_videoSurface(),
       if(_connecting)const Center(child:CircularProgressIndicator(color:_liveBlue)),
       if(_error!=null)Center(child:Padding(padding:const EdgeInsets.all(24),
-        child:Text('Live connection failed\n$_error',textAlign:TextAlign.center,style:const TextStyle(color:Colors.white)))),
+        child:Column(mainAxisSize:MainAxisSize.min,children:[
+          const Icon(Icons.wifi_off_rounded,color:Colors.white70,size:42),
+          const SizedBox(height:12),
+          Text('Live connection failed\n$_error',textAlign:TextAlign.center,style:const TextStyle(color:Colors.white)),
+          const SizedBox(height:14),
+          OutlinedButton.icon(
+            onPressed:_ending?null:(){setState(()=>_connecting=true);_connect();},
+            icon:const Icon(Icons.refresh),label:const Text('Retry connection'),
+            style:OutlinedButton.styleFrom(foregroundColor:Colors.white,side:const BorderSide(color:Colors.white70)),
+          ),
+        ]))),
       Positioned(top:0,left:0,right:0,child:SafeArea(child:Padding(padding:const EdgeInsets.all(14),
         child:Row(children:[
           Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),
@@ -160,7 +214,7 @@ class _WinnaLiveRoomScreenState extends State<WinnaLiveRoomScreen> {
           Expanded(child:Text(widget.connection['session'] is Map?
             (widget.connection['session']['title']?.toString()??'WINNA Live'):'WINNA Live',
             maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w700))),
-          IconButton(onPressed:_leave,icon:const Icon(Icons.close,color:Colors.white)),
+          IconButton(onPressed:_confirmLeave,icon:const Icon(Icons.close,color:Colors.white)),
         ])))),
       if(_connected&&widget.isHost)Positioned(left:0,right:0,bottom:0,
         child:SafeArea(child:Padding(padding:const EdgeInsets.all(22),
@@ -169,7 +223,7 @@ class _WinnaLiveRoomScreenState extends State<WinnaLiveRoomScreen> {
             const SizedBox(width:24),
             _LiveControl(icon:_cameraOn?Icons.videocam:Icons.videocam_off,label:'Camera',onTap:_toggleCamera),
             const SizedBox(width:24),
-            _LiveControl(icon:Icons.stop_circle,label:'End',danger:true,onTap:_leave),
+            _LiveControl(icon:Icons.stop_circle,label:'End',danger:true,onTap:_confirmLeave),
           ])))),
       if(_connected&&!widget.isHost)const Positioned(bottom:24,left:0,right:0,
         child:SafeArea(child:Center(child:Text('You are watching live',style:TextStyle(color:Colors.white70))))),
