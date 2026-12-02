@@ -171,10 +171,11 @@ class _WinnaHomeScreen extends StatefulWidget {
   State<_WinnaHomeScreen> createState() => _WinnaHomeScreenState();
 }
 
-class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
+class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingObserver {
   int _selectedIndex = 0;
   int _unreadNotificationCount = 0;
   Timer? _notificationRefreshTimer;
+  Timer? _presenceHeartbeatTimer;
   StreamSubscription<RemoteMessage>? _foregroundPushSubscription;
   StreamSubscription<RemoteMessage>? _openedPushSubscription;
   final WinnaAuthService _authService = WinnaAuthService();
@@ -186,6 +187,8 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _syncPresenceHeartbeat();
     _refreshUnreadNotificationCount();
     _startRealtimeEvents();
     _registerPushIfReady();
@@ -203,6 +206,48 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
       const Duration(seconds: 45),
       (_) => _refreshUnreadNotificationCount(),
     );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _syncPresenceHeartbeat();
+      _startRealtimeEvents();
+    } else {
+      // Do not report a backgrounded app as actively online.
+      // The server's 90-second expiry handles abrupt process termination.
+      _presenceHeartbeatTimer?.cancel();
+      _presenceHeartbeatTimer = null;
+    }
+  }
+
+  Future<void> _syncPresenceHeartbeat() async {
+    _presenceHeartbeatTimer?.cancel();
+    _presenceHeartbeatTimer = null;
+    if (!WinnaApiConfig.isConfigured) return;
+    try {
+      if (!await _authService.hasSession()) return;
+      await _realtimeService.heartbeat();
+      _presenceHeartbeatTimer = Timer.periodic(
+        const Duration(seconds: 30),
+        (_) async {
+          if (!mounted) return;
+          try {
+            final token = await _authService.accessToken();
+            if (token == null || token.isEmpty) {
+              _presenceHeartbeatTimer?.cancel();
+              _presenceHeartbeatTimer = null;
+              return;
+            }
+            await _realtimeService.heartbeat();
+          } catch (_) {
+            // Presence naturally expires on the server if connectivity is lost.
+          }
+        },
+      );
+    } catch (_) {
+      // Presence is best-effort and must never block normal app use.
+    }
   }
 
   Future<void> _startRealtimeEvents() async {
@@ -365,6 +410,8 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _presenceHeartbeatTimer?.cancel();
     _notificationRefreshTimer?.cancel();
     _foregroundPushSubscription?.cancel();
     _openedPushSubscription?.cancel();
@@ -435,6 +482,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     if (result == true && mounted) {
       setState(() => _profileRefreshKey++);
       await _registerPushIfReady();
+      await _syncPresenceHeartbeat();
       await _startRealtimeEvents();
       await _refreshUnreadNotificationCount();
     }
@@ -442,6 +490,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
 
   void _profileSessionChanged() {
     if (mounted) setState(() => _profileRefreshKey++);
+    _syncPresenceHeartbeat();
     _startRealtimeEvents();
     _refreshUnreadNotificationCount();
   }
