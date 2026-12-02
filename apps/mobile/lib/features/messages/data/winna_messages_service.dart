@@ -351,6 +351,10 @@ class WinnaMessagesService {
     await _request('POST', '/presence/heartbeat');
   }
 
+  Future<void> goOffline() async {
+    await _request('POST', '/presence/offline');
+  }
+
   Future<void> setTyping(String conversationId, bool isTyping) async {
     await _request('POST', '/conversations/' + conversationId + '/typing', body: {'isTyping': isTyping});
   }
