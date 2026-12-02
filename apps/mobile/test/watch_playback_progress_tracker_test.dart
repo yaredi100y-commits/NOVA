@@ -92,8 +92,12 @@ void main() {
       const duration = Duration(seconds: 20);
       tracker.observe(position: Duration.zero, duration: duration, isPlaying: true);
       tracker.observe(
-        position: const Duration(seconds: 3), duration: duration, isPlaying: true,
+        position: const Duration(seconds: 1), duration: duration, isPlaying: true,
       );
+      tracker.observe(
+        position: const Duration(seconds: 2), duration: duration, isPlaying: true,
+      );
+      expect(tracker.watchedSeconds, 2);
       tracker.reset();
       expect(tracker.watchedSeconds, 0);
     });
