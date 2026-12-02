@@ -47,6 +47,22 @@ export class MessagingService {
     return { lastSeenAt: presence.lastSeenAt, isOnline: true };
   }
 
+  async goOffline(userId: string) {
+    const cutoff = new Date(Date.now() - 90000);
+    const changed = await this.prisma.userPresence.updateMany({
+      where: { userId, lastSeenAt: { gt: cutoff } },
+      data: { lastSeenAt: cutoff },
+    });
+    if (changed.count > 0) {
+      await this.notifications.publishPresenceEvent({
+        userId,
+        isOnline: false,
+        changedAt: new Date(),
+      });
+    }
+    return { isOnline: false };
+  }
+
   async setTyping(userId: string, conversationId: string, isTyping: boolean) {
     await this.assertParticipant(userId, conversationId);
     if (!isTyping) {
