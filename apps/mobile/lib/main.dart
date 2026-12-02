@@ -1531,7 +1531,11 @@ class _WatchVideoSearchDelegate extends SearchDelegate<PublicContentItem?> {
             child: Icon(Icons.play_arrow_rounded, color: _blue),
           ),
           title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text('@${video.username}'.replaceAll('@null', creator)),
+          subtitle: Text(
+            video.username?.trim().isNotEmpty == true
+                ? '@${video.username!.trim()}'
+                : creator,
+          ),
           onTap: () => close(context, video),
         );
       },
