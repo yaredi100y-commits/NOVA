@@ -248,6 +248,7 @@ model User {
   typingIndicators TypingIndicator[]
   playlists Playlist[]
   savedContent SavedContent[]
+  contentShares ContentShare[]
   stories Story[]
   storyViews StoryView[]
   contentViews ContentView[]
@@ -513,6 +514,7 @@ model ContentItem {
   reactions ContentReaction[]
   playlistItems PlaylistItem[]
   savedBy        SavedContent[]
+  shareEvents    ContentShare[]
   views          ContentView[]
 
   @@index([authorId, status, createdAt])
@@ -535,6 +537,20 @@ model SavedContent {
   @@unique([userId, contentId])
   @@index([userId, createdAt])
   @@map("saved_content")
+}
+
+model ContentShare {
+  id        String      @id @default(uuid()) @db.Uuid
+  userId    String      @map("user_id") @db.Uuid
+  contentId String      @map("content_id") @db.Uuid
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content ContentItem @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  @@index([contentId, createdAt])
+  @@index([userId, createdAt])
+  @@map("content_shares")
 }
 
 model Comment {
