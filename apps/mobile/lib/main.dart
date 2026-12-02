@@ -2546,12 +2546,14 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
         onSelected: (value) {
           if (value == 'share') {
             _share();
+          } else if (value == 'download') {
+            _downloadVideo();
           } else if (value == 'report') {
             _reportVideo();
           }
         },
-        itemBuilder: (context) => const [
-          PopupMenuItem<String>(
+        itemBuilder: (context) => [
+          const PopupMenuItem<String>(
             value: 'share',
             child: ListTile(
               dense: true,
@@ -2560,7 +2562,17 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
               title: Text('Share video'),
             ),
           ),
-          PopupMenuItem<String>(
+          if (widget.item.allowDownloads)
+            const PopupMenuItem<String>(
+              value: 'download',
+              child: ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.download_outlined),
+                title: Text('Download video'),
+              ),
+            ),
+          const PopupMenuItem<String>(
             value: 'report',
             child: ListTile(
               dense: true,
@@ -2610,8 +2622,6 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
       _button(Icons.mode_comment_outlined,
         _loaded ? '${_count('comments')}' : 'Comment', _openComments),
       _shareActionMenu(),
-      if (widget.item.allowDownloads)
-        _button(Icons.download_outlined, 'Download', _downloadVideo),
       _button(saved ? Icons.bookmark : Icons.bookmark_border,
         'Save', _toggleSave, active: saved),
     ]);
