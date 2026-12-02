@@ -142,6 +142,7 @@ class _WinnaStoriesStripState extends State<WinnaStoriesStrip> {
                     : <String, dynamic>{};
                 final name = (profile['displayName'] ?? profile['username'] ?? 'WINNA user').toString();
                 final avatar = profile['avatarUrl']?.toString();
+                final isLive = profile['isLive'] == true || firstStory['isLive'] == true;
                 final hasUnseen = authorStories.any((story) => story['hasViewed'] != true);
                 return SizedBox(
                   width: 78,
@@ -158,17 +159,10 @@ class _WinnaStoriesStripState extends State<WinnaStoriesStrip> {
                       if (mounted) await _load();
                     },
                     child: Column(children: [
-                      Container(
-                        width: 66, height: 66, padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(
-                          color: hasUnseen ? _storiesBlue : Colors.black26, width: 2.5)),
-                        child: CircleAvatar(
-                          backgroundColor: const Color(0xFFEAF7FD),
-                          backgroundImage: avatar != null && avatar.isNotEmpty ? NetworkImage(avatar) : null,
-                          child: avatar == null || avatar.isEmpty
-                              ? const Icon(Icons.person_outline, color: _storiesBlue, size: 28)
-                              : null,
-                        ),
+                      _WinnaStoryAvatar(
+                        avatarUrl: avatar,
+                        isLive: isLive,
+                        hasUnseen: hasUnseen,
                       ),
                       const SizedBox(height: 7),
                       Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -745,6 +739,55 @@ class _WinnaStoryViewerScreenState extends State<WinnaStoryViewerScreen> {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+
+class _WinnaStoryAvatar extends StatelessWidget {
+  const _WinnaStoryAvatar({
+    required this.avatarUrl,
+    required this.isLive,
+    required this.hasUnseen,
+  });
+
+  final String? avatarUrl;
+  final bool isLive;
+  final bool hasUnseen;
+
+  @override
+  Widget build(BuildContext context) {
+    final avatar = CircleAvatar(
+      backgroundColor: const Color(0xFFEAF7FD),
+      backgroundImage: avatarUrl != null && avatarUrl!.isNotEmpty
+          ? NetworkImage(avatarUrl!)
+          : null,
+      child: avatarUrl == null || avatarUrl!.isEmpty
+          ? const Icon(Icons.person_outline, color: _storiesBlue, size: 28)
+          : null,
+    );
+    return Container(
+      width: 66,
+      height: 66,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: isLive
+            ? const SweepGradient(colors: [
+                Color(0xFF20BFFF),
+                Color(0xFF8B5CF6),
+                Color(0xFF20BFFF),
+              ])
+            : null,
+        border: isLive
+            ? null
+            : Border.all(color: hasUnseen ? _storiesBlue : Colors.black26, width: 2.5),
+      ),
+      child: Container(
+        padding: EdgeInsets.all(isLive ? 2 : 0),
+        decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
+        child: avatar,
       ),
     );
   }
