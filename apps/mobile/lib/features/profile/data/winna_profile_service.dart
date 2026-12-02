@@ -241,11 +241,25 @@ class WinnaProfileService {
   Future<Map<String, dynamic>> fetchCommentContext(String commentId) =>
       _engagementRequest('GET', '/comments/${Uri.encodeComponent(commentId)}/context');
 
-  Future<List<Map<String, dynamic>>> fetchContentComments(String contentId) async {
-    final result = await _engagementRequest('GET', '/content/$contentId/comments?limit=50');
+  Future<Map<String, dynamic>> fetchContentCommentsPage(
+    String contentId, {String? cursor}
+  ) async {
+    final query = <String, String>{'limit': '20'};
+    if (cursor != null && cursor.isNotEmpty) query['cursor'] = cursor;
+    final uri = Uri(path: '/content/$contentId/comments', queryParameters: query);
+    final result = await _engagementRequest('GET', uri.toString());
     final items = result['items'];
-    if (items is! List) return [];
-    return items.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
+    return {
+      'items': items is List
+          ? items.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
+          : <Map<String, dynamic>>[],
+      'nextCursor': result['nextCursor']?.toString(),
+    };
+  }
+
+  Future<List<Map<String, dynamic>>> fetchContentComments(String contentId) async {
+    final page = await fetchContentCommentsPage(contentId);
+    return page['items'] as List<Map<String, dynamic>>;
   }
 
   Future<List<Map<String, dynamic>>> fetchSavedContent() async {
