@@ -501,6 +501,7 @@ model ContentItem {
   thumbnailObjectKey String?           @map("thumbnail_object_key") @db.VarChar(512)
   durationSeconds    Int?              @map("duration_seconds")
   allowComments      Boolean           @default(true) @map("allow_comments")
+  allowDownloads     Boolean           @default(true) @map("allow_downloads")
   createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
   publishedAt        DateTime?         @map("published_at") @db.Timestamptz(6)
