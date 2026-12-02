@@ -28,4 +28,9 @@ export class CreateMediaUploadDto {
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0)
   trimEndSeconds?: number;
+
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0)
+  coverAtSeconds?: number;
 }
