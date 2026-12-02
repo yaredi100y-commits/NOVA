@@ -16,6 +16,9 @@ class WinnaHomeFeedVideo extends StatefulWidget {
   /// Pause the active Home-feed video before opening another screen.
   static void pauseAll() => _WinnaHomeFeedVideoState.pauseAll();
 
+  /// Re-evaluate visible feed videos after returning from a detail route.
+  static void resumeVisible() => _WinnaHomeFeedVideoState.resumeVisible();
+
   final PublicContentItem item;
   final ScrollController scrollController;
   final bool isVisible;
