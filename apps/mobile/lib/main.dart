@@ -1800,9 +1800,9 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
   late final PublicFeedService _viewService;
   late final WinnaAuthService _viewAuthService;
   bool _failed = false;
-  bool _viewRecorded = false;
   bool _completionRecorded = false;
   bool _recordingView = false;
+  int _lastReportedSecond = 0;
 
   @override
   void initState() {
@@ -1839,7 +1839,8 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
     final controller = _controller;
     if (!widget.isActive || controller == null || !controller.value.isPlaying) return;
     final value = controller.value;
-    if (!_viewRecorded && value.position >= const Duration(seconds: 3)) {
+    final currentSeconds = value.position.inSeconds;
+    if (currentSeconds >= 3 && currentSeconds - _lastReportedSecond >= 5) {
       unawaited(_recordWatchProgress(completed: false));
     }
     final duration = value.duration;
@@ -1851,7 +1852,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
   }
 
   Future<void> _recordWatchProgress({required bool completed}) async {
-    if (_recordingView || (completed ? _completionRecorded : _viewRecorded)) return;
+    if (_recordingView || (completed && _completionRecorded)) return;
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) return;
     _recordingView = true;
@@ -1864,7 +1865,10 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
         watchedSeconds: controller.value.position.inSeconds,
         completed: completed,
       );
-      _viewRecorded = true;
+      final reportedSecond = controller.value.position.inSeconds;
+      if (reportedSecond > _lastReportedSecond) {
+        _lastReportedSecond = reportedSecond;
+      }
       if (completed) _completionRecorded = true;
     } catch (_) {
       // Keep video playback independent from history recording.
