@@ -42,6 +42,9 @@ import 'package:nova_mobile/l10n/app_localizations.dart';
 const _panel = Color(0xFFF3F6FA);
 const _blue = Color(0xFF20BFFF);
 
+final RouteObserver<PageRoute<dynamic>> _watchRouteObserver =
+    RouteObserver<PageRoute<dynamic>>();
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await WinnaPushService.initialize();
@@ -90,6 +93,7 @@ class _NovaAppState extends State<NovaApp> {
   Widget build(BuildContext context) => MaterialApp(
     onGenerateTitle: (context) => AppLocalizations.of(context).appName,
     debugShowCheckedModeBanner: false,
+    navigatorObservers: [_watchRouteObserver],
     locale: _locale,
     supportedLocales: NovaApp.supportedLocales,
     localizationsDelegates: const [
@@ -214,6 +218,42 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingO
       const Duration(seconds: 45),
       (_) => _refreshUnreadNotificationCount(),
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is PageRoute<dynamic> && route != _subscribedRoute) {
+      if (_subscribedRoute != null) {
+        _watchRouteObserver.unsubscribe(this);
+      }
+      _subscribedRoute = route;
+      _watchRouteObserver.subscribe(this, route);
+    }
+  }
+
+  void _resumePlaybackIfAllowed() {
+    final controller = _controller;
+    if (widget.isActive &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+        controller != null &&
+        controller.value.isInitialized) {
+      unawaited(controller.play());
+    }
+  }
+
+  @override
+  void didPushNext() {
+    final controller = _controller;
+    if (controller != null && controller.value.isInitialized) {
+      unawaited(controller.pause());
+    }
+  }
+
+  @override
+  void didPopNext() {
+    _resumePlaybackIfAllowed();
   }
 
   @override
@@ -2404,7 +2444,9 @@ class _WatchVideoPage extends StatefulWidget {
   State<_WatchVideoPage> createState() => _WatchVideoPageState();
 }
 
-class _WatchVideoPageState extends State<_WatchVideoPage> with WidgetsBindingObserver {
+class _WatchVideoPageState extends State<_WatchVideoPage>
+    with WidgetsBindingObserver, RouteAware {
+  PageRoute<dynamic>? _subscribedRoute;
   VideoPlayerController? _controller;
   final GlobalKey<_WatchVideoActionsState> _actionsKey = GlobalKey<_WatchVideoActionsState>();
   bool _showLikeBurst = false;
@@ -2443,7 +2485,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage> with WidgetsBindingObs
     if (controller == null || !controller.value.isInitialized) {
       unawaited(_initialize());
     } else {
-      unawaited(controller.play());
+      _resumePlaybackIfAllowed();
     }
   }
 
@@ -2640,11 +2682,13 @@ class _WatchVideoPageState extends State<_WatchVideoPage> with WidgetsBindingObs
       unawaited(_initialize());
       return;
     }
-    unawaited(controller.play());
+    _resumePlaybackIfAllowed();
   }
 
   @override
   void dispose() {
+    _watchRouteObserver.unsubscribe(this);
+    _subscribedRoute = null;
     WidgetsBinding.instance.removeObserver(this);
     final controller = _controller;
     if (controller != null) {
