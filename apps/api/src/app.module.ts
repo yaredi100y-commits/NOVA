@@ -16,6 +16,8 @@ import { AdminModule } from './admin/admin.module';
 import { AdvertisingModule } from './advertising/advertising.module';
 import { MessagingModule } from './messaging/messaging.module';
 import { PlaylistsModule } from './playlists/playlists.module';
+import { StoriesModule } from './stories/stories.module';
+import { LiveSessionsModule } from './live/live-sessions.module';
 
 @Module({
   imports: [
@@ -51,6 +53,8 @@ import { PlaylistsModule } from './playlists/playlists.module';
     AdvertisingModule,
     MessagingModule,
     PlaylistsModule,
+    StoriesModule,
+    LiveSessionsModule,
   ],
 })
 export class AppModule {}

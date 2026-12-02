@@ -10,6 +10,7 @@ class WinnaApiConfig {
   static Uri publicFeedUri({
     String? type,
     String? cursor,
+    String? mode,
     int limit = 20,
     String? overrideBaseUrl,
   }) {
@@ -21,6 +22,7 @@ class WinnaApiConfig {
     final query = <String, String>{'limit': '$limit'};
     if (type != null && type.isNotEmpty) query['type'] = type;
     if (cursor != null && cursor.isNotEmpty) query['cursor'] = cursor;
+    if (mode != null && mode.isNotEmpty) query['mode'] = mode;
     return Uri.parse('$normalizedBase/api/v1/content/public/feed')
         .replace(queryParameters: query);
   }

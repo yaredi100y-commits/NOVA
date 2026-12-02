@@ -49,6 +49,35 @@ void main() {
       expect(page.nextCursor, 'next-content-id');
     });
 
+    test('records authenticated Watch progress', () async {
+      http.Request? requested;
+      final service = PublicFeedService(
+        client: MockClient((request) async {
+          requested = request;
+          return http.Response(
+            jsonEncode({'recorded': true, 'watchedSeconds': 8, 'completed': false}),
+            200,
+          );
+        }),
+        baseUrl: 'https://api.winna.test',
+      );
+      addTearDown(service.close);
+
+      await service.recordWatchProgress(
+        contentId: 'video-123',
+        accessToken: 'test-token',
+        watchedSeconds: 8,
+      );
+
+      expect(requested!.method, 'POST');
+      expect(requested!.url.path, '/api/v1/content/video-123/view');
+      expect(requested!.headers['Authorization'], 'Bearer test-token');
+      expect(jsonDecode(requested!.body), {
+        'watchedSeconds': 8,
+        'completed': false,
+      });
+    });
+
     test('reports non-success server responses', () async {
       final service = PublicFeedService(
         client: MockClient((_) async => http.Response('Unavailable', 503)),

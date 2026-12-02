@@ -287,9 +287,17 @@ export class EngagementService {
     return { items: visible.filter((item) => item !== null) };
   }
 
+  async recordContentShare(userId: string, contentId: string) {
+    const item = await this.content.getById(userId, contentId);
+    await this.assertInteractionAllowed(userId, item.authorId);
+    await this.prisma.contentShare.create({ data: { userId, contentId } });
+    const shares = await this.prisma.contentShare.count({ where: { contentId } });
+    return { contentId, shares, recorded: true };
+  }
+
   async getEngagement(viewerId: string, contentId: string) {
     await this.content.getById(viewerId, contentId);
-    const [reactionGroups, commentCount, ownReaction, savedRecord] = await Promise.all([
+    const [reactionGroups, commentCount, ownReaction, savedRecord, saveCount, shareCount] = await Promise.all([
       this.prisma.contentReaction.groupBy({
         by: ['type'],
         where: { contentId },
@@ -304,6 +312,8 @@ export class EngagementService {
         where: { userId_contentId: { userId: viewerId, contentId } },
         select: { id: true },
       }),
+      this.prisma.savedContent.count({ where: { contentId } }),
+      this.prisma.contentShare.count({ where: { contentId } }),
     ]);
     const reactions: Record<string, number> = Object.fromEntries(
       Object.values(ReactionType).map((type) => [
@@ -316,8 +326,11 @@ export class EngagementService {
       comments: commentCount,
       reactions,
       totalReactions: Object.values(reactions).reduce((sum, count) => sum + count, 0),
+      likes: reactions[ReactionType.LIKE] ?? 0,
       myReaction: ownReaction?.type ?? null,
       isSaved: savedRecord !== null,
+      saves: saveCount,
+      shares: shareCount,
     };
   }
 }

@@ -39,6 +39,11 @@ export class EngagementController {
     return this.engagement.removeSavedContent(req.user.sub, contentId);
   }
 
+  @Post('content/:contentId/share')
+  recordContentShare(@Req() req: AuthenticatedRequest, @Param('contentId', ParseUUIDPipe) contentId: string) {
+    return this.engagement.recordContentShare(req.user.sub, contentId);
+  }
+
   @Get('content/:contentId/engagement')
   getEngagement(@Req() req: AuthenticatedRequest, @Param('contentId', ParseUUIDPipe) contentId: string) {
     return this.engagement.getEngagement(req.user.sub, contentId);

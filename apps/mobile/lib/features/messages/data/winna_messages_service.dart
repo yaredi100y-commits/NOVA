@@ -271,11 +271,12 @@ class WinnaMessagesService {
     await _request('POST', '/groups/' + conversationId + '/leave');
   }
 
-  Future<String> uploadAttachment(File file, {required String fileName, required String mimeType}) async {
+  Future<String> uploadAttachment(File file, {required String fileName, required String mimeType, void Function(double? progress, String stage)? onProgress}) async {
     final size = await file.length();
     if (size <= 0 || size > 20 * 1024 * 1024) {
       throw const WinnaMessageException('Chat attachments must be between 1 byte and 20 MB.');
     }
+    onProgress?.call(0, 'Preparing upload…');
     final token = await _token();
     final init = await _client.post(
       _mediaUri('/uploads'),
@@ -292,14 +293,30 @@ class WinnaMessagesService {
     final requiredHeaders = initData['requiredHeaders'] is Map
         ? Map<String, dynamic>.from(initData['requiredHeaders'] as Map) : <String, dynamic>{};
     if (uploadUrl == null || assetId == null) throw const WinnaMessageException('The upload service returned incomplete details.');
-    final put = await _client.put(
-      Uri.parse(uploadUrl),
-      headers: requiredHeaders.map((key, value) => MapEntry(key, value.toString())),
-      body: await file.readAsBytes(),
+    onProgress?.call(0, 'Uploading…');
+    final uploadRequest = http.StreamedRequest('PUT', Uri.parse(uploadUrl))
+      ..contentLength = size;
+    uploadRequest.headers.addAll(
+      requiredHeaders.map((key, value) => MapEntry(key, value.toString())),
+    );
+    final uploadResponseFuture = _client.send(uploadRequest);
+    var sentBytes = 0;
+    await for (final chunk in file.openRead()) {
+      uploadRequest.sink.add(chunk);
+      sentBytes += chunk.length;
+      onProgress?.call(
+        (sentBytes / size).clamp(0.0, 1.0).toDouble(),
+        'Uploading…',
+      );
+    }
+    await uploadRequest.sink.close();
+    final put = await http.Response.fromStream(
+      await uploadResponseFuture.timeout(const Duration(minutes: 3)),
     );
     if (put.statusCode < 200 || put.statusCode >= 300) {
       throw WinnaMessageException('File upload failed (' + put.statusCode.toString() + ').');
     }
+    onProgress?.call(null, 'Processing and checking attachment…');
     final complete = await _client.post(
       _mediaUri('/uploads/' + assetId + '/complete'),
       headers: {'Authorization': 'Bearer ' + token, 'Accept': 'application/json'},
@@ -312,7 +329,10 @@ class WinnaMessagesService {
       final status = await _client.get(_mediaUri('/' + assetId), headers: {'Authorization': 'Bearer ' + token, 'Accept': 'application/json'});
       if (status.statusCode != 200) continue;
       final value = jsonDecode(status.body);
-      if (value is Map && value['status'] == 'READY') return assetId;
+      if (value is Map && value['status'] == 'READY') {
+        onProgress?.call(1, 'Sending attachment…');
+        return assetId;
+      }
       if (value is Map && (value['status'] == 'REJECTED' || value['status'] == 'DELETED')) {
         throw const WinnaMessageException('This file did not pass WINNA media checks.');
       }
@@ -329,6 +349,10 @@ class WinnaMessagesService {
 
   Future<void> heartbeat() async {
     await _request('POST', '/presence/heartbeat');
+  }
+
+  Future<void> goOffline() async {
+    await _request('POST', '/presence/offline');
   }
 
   Future<void> setTyping(String conversationId, bool isTyping) async {

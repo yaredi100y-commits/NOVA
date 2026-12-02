@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import '../data/winna_profile_service.dart';
 import 'winna_follow_list_screen.dart';
 import 'winna_content_detail_screen.dart';
@@ -76,6 +77,22 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() { _error = error.toString(); _loading = false; });
+    }
+  }
+
+  Future<void> _shareProfile() async {
+    final profile = _profile;
+    if (profile == null) return;
+    final name = profile['displayName']?.toString() ?? 'WINNA user';
+    final username = profile['username']?.toString() ?? widget.username;
+    try {
+      await Share.share('$name (@$username) on WINNA');
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not share profile: $error')),
+        );
+      }
     }
   }
 
@@ -244,6 +261,7 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
     final bio = profile['bio']?.toString() ?? '';
     final avatar = profile['avatarUrl']?.toString() ?? '';
     final cover = profile['coverUrl']?.toString() ?? '';
+    final isOnline = profile['isOnline'] == true;
     final isPrivate = profile['isPrivate'] == true;
     final canViewContent = profile['canViewContent'] == true;
     final isSelf = _followStatus == 'SELF';
@@ -266,38 +284,87 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
               errorBuilder: (_, __, ___) => const Icon(Icons.landscape_outlined, color: _publicBlue, size: 46))
               : const Center(child: Icon(Icons.landscape_outlined, color: _publicBlue, size: 46)),
           ),
-          Positioned(left: 16, bottom: 12, child: CircleAvatar(
-            radius: 42, backgroundColor: Colors.white,
-            child: CircleAvatar(
-              radius: 38, backgroundColor: const Color(0xFFE1F5FE),
-              backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
-              child: avatar.isEmpty ? const Icon(Icons.person, color: _publicBlue, size: 40) : null,
-            ),
-          )),
+          Positioned(
+            left: 16,
+            bottom: 12,
+            child: Stack(clipBehavior: Clip.none, children: [
+              CircleAvatar(
+                radius: 42,
+                backgroundColor: Colors.white,
+                child: CircleAvatar(
+                  radius: 38,
+                  backgroundColor: const Color(0xFFE1F5FE),
+                  backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
+                  child: avatar.isEmpty
+                      ? const Icon(Icons.person, color: _publicBlue, size: 40)
+                      : null,
+                ),
+              ),
+              if (isOnline) Positioned(right: 0, bottom: 1, child: Container(
+                width: 15, height: 15,
+                decoration: BoxDecoration(color: const Color(0xFF22C55E), shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2)),
+              )),
+            ]),
+          ),
         ]),
       ),
       const SizedBox(height: 16),
-      Text(name, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
-      Text('@$username', style: const TextStyle(color: Colors.black54)),
+      Row(children: [
+        Flexible(
+          child: Text(
+            name,
+            style: TextStyle(
+              fontSize: 23,
+              fontWeight: FontWeight.bold,
+              color: Colors.black,
+            ),
+          ),
+        ),
+        if (profile['isVerified'] == true) ...[
+          const SizedBox(width: 6),
+          const Icon(Icons.verified, color: _publicBlue, size: 19),
+        ],
+      ]),
+      Text('@$username', style: const TextStyle(color: Colors.black54, fontSize: 13)),
       if (bio.isNotEmpty) Padding(
         padding: const EdgeInsets.only(top: 12),
         child: Text(bio, style: const TextStyle(fontSize: 14, height: 1.4)),
       ),
       if (!isPrivate || canViewContent) _profileStats(),
       const SizedBox(height: 16),
-      if (!isSelf) SizedBox(
-        height: 46,
-        child: FilledButton(
-          onPressed: _actionBusy || _followStatus == 'UNAVAILABLE' || _followStatus == 'PENDING' ? null : _followAction,
-          style: FilledButton.styleFrom(
-            backgroundColor: _followStatus == 'ACCEPTED' ? const Color(0xFFEAF7FC) : _publicBlue,
-            foregroundColor: _followStatus == 'ACCEPTED' ? _publicBlue : Colors.white,
+      if (!isSelf) Row(children: [
+        Expanded(
+          child: SizedBox(
+            height: 44,
+            child: FilledButton(
+              onPressed: _actionBusy || _followStatus == 'UNAVAILABLE' || _followStatus == 'PENDING' ? null : _followAction,
+              style: FilledButton.styleFrom(
+                backgroundColor: _followStatus == 'ACCEPTED' ? const Color(0xFFEAF7FC) : _publicBlue,
+                foregroundColor: _followStatus == 'ACCEPTED' ? _publicBlue : Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              child: _actionBusy ? const SizedBox(width: 18, height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2))
+                : Text(buttonLabel, style: const TextStyle(fontWeight: FontWeight.w700)),
+            ),
           ),
-          child: _actionBusy ? const SizedBox(width: 18, height: 18,
-            child: CircularProgressIndicator(strokeWidth: 2))
-            : Text(buttonLabel, style: const TextStyle(fontWeight: FontWeight.w700)),
         ),
-      ),
+        const SizedBox(width: 10),
+        SizedBox(
+          height: 44,
+          width: 48,
+          child: OutlinedButton(
+            onPressed: _shareProfile,
+            style: OutlinedButton.styleFrom(
+              padding: EdgeInsets.zero,
+              side: BorderSide(color: Colors.grey.shade300),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            child: const Icon(Icons.share_outlined, color: _publicBlue, size: 20),
+          ),
+        ),
+      ]),
       const SizedBox(height: 22),
       if (isPrivate && !canViewContent)
         const _PrivateProfileNotice()
