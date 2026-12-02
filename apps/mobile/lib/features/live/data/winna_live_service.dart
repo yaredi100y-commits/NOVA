@@ -16,7 +16,7 @@ class WinnaLiveService {
     return Uri.parse('$base/api/v1/live/$path');
   }
 
-  Future<Map<String, dynamic>> _request(String method, String path,
+  Future<dynamic> _request(String method, String path,
       {Map<String, dynamic>? body}) async {
     final token = await _auth.accessToken();
     if (token == null || token.isEmpty) throw StateError('Please sign in again to use Live.');
@@ -26,9 +26,9 @@ class WinnaLiveService {
       : _client.post(_uri(path), headers: headers, body: jsonEncode(body ?? {})))
       .timeout(const Duration(seconds: 25));
     final decoded = response.body.isEmpty ? <String,dynamic>{} : jsonDecode(response.body);
-    if (decoded is! Map<String,dynamic>) throw const FormatException('Invalid Live response from WINNA server.');
+    if (decoded is! Map && decoded is! List) throw const FormatException('Invalid Live response from WINNA server.');
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      final message = decoded['message'];
+      final message = decoded is Map ? decoded['message'] : null;
       throw Exception(message is List ? message.join(', ') : message?.toString() ?? 'Live request failed (\${response.statusCode}).');
     }
     return decoded;
@@ -36,11 +36,11 @@ class WinnaLiveService {
 
   Future<List<Map<String,dynamic>>> fetchActive() async {
     final result = await _request('GET','active');
-    final raw = result['sessions'] ?? result['data'] ?? result['items'] ?? result['results'];
+    final raw = result is List ? result : result['sessions'] ?? result['data'] ?? result['items'] ?? result['results'];
     if (raw is! List) return [];
     return raw.whereType<Map>().map((item) => Map<String,dynamic>.from(item)).toList();
   }
-  Future<Map<String,dynamic>> start({String? title}) => _request('POST','start',body:{
+  Future<Map<String,dynamic>> start({String? title}) async => await _request('POST','start',body:{
     if (title != null && title.trim().isNotEmpty) 'title': title.trim(),
   });
   Future<Map<String,dynamic>> join(String sessionId) => _request('POST','\${Uri.encodeComponent(sessionId)}/join');
