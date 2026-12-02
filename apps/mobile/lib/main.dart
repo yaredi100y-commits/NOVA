@@ -21,6 +21,7 @@ import 'package:nova_mobile/features/auth/presentation/winna_auth_screen.dart';
 import 'package:nova_mobile/features/notifications/presentation/winna_notifications_screen.dart';
 import 'package:nova_mobile/features/content/presentation/winna_content_detail_screen.dart';
 import 'package:nova_mobile/features/content/presentation/winna_video_upload_screen.dart';
+import 'package:nova_mobile/features/content/presentation/winna_in_app_camera_screen.dart';
 import 'package:nova_mobile/features/notifications/data/winna_notifications_service.dart';
 import 'package:nova_mobile/features/profile/data/winna_profile_service.dart';
 import 'package:nova_mobile/features/stories/presentation/winna_stories_widgets.dart';
@@ -395,9 +396,15 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
   Future<void> _handleCreatePost() async {
     final authenticated = await _ensureSignedIn();
     if (!mounted || !authenticated) return;
+    final selectedMedia = await Navigator.of(context).push<PlatformFile>(
+      MaterialPageRoute<PlatformFile>(
+        builder: (_) => const WinnaInAppCameraScreen(),
+      ),
+    );
+    if (!mounted || selectedMedia == null) return;
     final published = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
-        builder: (_) => const WinnaVideoUploadScreen(),
+        builder: (_) => WinnaVideoUploadScreen(initialFile: selectedMedia),
       ),
     );
     if (published == true && mounted) {
