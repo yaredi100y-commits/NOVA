@@ -1042,6 +1042,15 @@ class _DiscoverTabState extends State<_DiscoverTab> {
     setState(() => _future = _service.fetchPage(type: _type, limit: 20));
   }
 
+  void _clearDiscoverFilters() {
+    _search.clear();
+    setState(() {
+      _type = null;
+      _selectedCategory = 'All';
+    });
+    if (WinnaApiConfig.isConfigured) _load();
+  }
+
   @override
   void dispose() {
     _search.dispose();
@@ -1056,10 +1065,36 @@ class _DiscoverTabState extends State<_DiscoverTab> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
         children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Discover', style: TextStyle(
+                      fontSize: 25, fontWeight: FontWeight.w800, color: Color(0xFF111827),
+                    )),
+                    SizedBox(height: 3),
+                    Text('Explore posts, videos and creators',
+                      style: TextStyle(fontSize: 13, color: Colors.black54)),
+                  ],
+                ),
+              ),
+              if (_type != null || _selectedCategory != 'All' || _search.text.trim().isNotEmpty)
+                TextButton.icon(
+                  onPressed: _clearDiscoverFilters,
+                  icon: const Icon(Icons.restart_alt, size: 17),
+                  label: const Text('Reset'),
+                  style: TextButton.styleFrom(foregroundColor: _blue),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
           TextField(
             controller: _search,
             decoration: InputDecoration(
-              hintText: 'Search loaded public content',
+              hintText: 'Search posts or creators',
               prefixIcon: const Icon(Icons.search, color: _blue),
               suffixIcon: _search.text.isEmpty ? null : IconButton(
                 tooltip: 'Clear search',
@@ -1172,11 +1207,27 @@ class _DiscoverTabState extends State<_DiscoverTab> {
                 if (items.isEmpty) {
                   return const Card(color: _panel, child: Padding(
                     padding: EdgeInsets.all(18),
-                    child: Text('No matching public content was found in this page.',
-                      style: TextStyle(color: Colors.black54)),
+                    child: Row(children: [
+                      Icon(Icons.search_off, color: Colors.black45),
+                      SizedBox(width: 10),
+                      Expanded(child: Text('No matching content on this page. Try another search or reset your filters.',
+                        style: TextStyle(color: Colors.black54))),
+                    ]),
                   ));
                 }
-                return Column(children: items.map((item) => _PublicPostCard(item: item, onRequireAuth: widget.onRequireAuth)).toList());
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(2, 0, 2, 10),
+                      child: Text(
+                        'Showing ${items.length} ${items.length == 1 ? 'result' : 'results'}',
+                        style: const TextStyle(color: Colors.black54, fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    ...items.map((item) => _PublicPostCard(item: item, onRequireAuth: widget.onRequireAuth)),
+                  ],
+                );
               },
             ),
         ],
@@ -2231,8 +2282,8 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
             ),
           ],
           Positioned(
-            right: 10,
-            bottom: 118,
+            right: 8,
+            bottom: 108,
             child: _WatchVideoActions(key: _actionsKey, item: widget.item, ensureSignedIn: widget.ensureSignedIn),
           ),
           Positioned(
@@ -2582,29 +2633,34 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
 
   Widget _button(IconData icon, String label, VoidCallback onTap, {bool active = false}) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: InkWell(
-        onTap: _busy ? null : onTap,
-        borderRadius: BorderRadius.circular(24),
-        child: SizedBox(
-          width: 58,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                color: Colors.black45,
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white24),
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Tooltip(
+        message: label,
+        child: InkWell(
+          onTap: _busy ? null : onTap,
+          borderRadius: BorderRadius.circular(24),
+          child: SizedBox(
+            width: 52,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: active ? Colors.white : Colors.black54,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: active ? _blue : Colors.white38, width: active ? 1.6 : 1),
+                  boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 7, offset: Offset(0, 2))],
+                ),
+                child: Icon(icon, color: active ? _blue : Colors.white, size: 23),
               ),
-              child: Icon(icon, color: active ? _blue : Colors.white, size: 25),
-            ),
-            const SizedBox(height: 4),
-            Text(label, maxLines: 1, style: const TextStyle(
-              color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600,
-              shadows: [Shadow(color: Colors.black87, blurRadius: 5)],
-            )),
-          ]),
+              const SizedBox(height: 3),
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(
+                color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700,
+                shadows: [Shadow(color: Colors.black87, blurRadius: 5)],
+              )),
+            ]),
+          ),
         ),
       ),
     );
@@ -2612,7 +2668,7 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
 
   Widget _shareActionMenu() {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(bottom: 10),
       child: PopupMenuButton<String>(
         tooltip: 'Share options',
         onSelected: (value) {
@@ -2655,7 +2711,7 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
           ),
         ],
         child: const SizedBox(
-          width: 58,
+          width: 52,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             DecoratedBox(
               decoration: BoxDecoration(
@@ -2664,14 +2720,14 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
                 border: Border.fromBorderSide(BorderSide(color: Colors.white24)),
               ),
               child: SizedBox(
-                width: 46,
-                height: 46,
-                child: Icon(Icons.share_outlined, color: Colors.white, size: 25),
+                width: 42,
+                height: 42,
+                child: Icon(Icons.share_outlined, color: Colors.white, size: 23),
               ),
             ),
             SizedBox(height: 4),
             Text('Share', maxLines: 1, style: TextStyle(
-              color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600,
+              color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700,
               shadows: [Shadow(color: Colors.black87, blurRadius: 5)],
             )),
           ]),
