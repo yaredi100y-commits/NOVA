@@ -9,6 +9,7 @@ import 'package:nova_mobile/features/messages/presentation/winna_inbox_screen.da
 import 'package:nova_mobile/features/messages/data/winna_messages_service.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:nova_mobile/core/network/winna_api_config.dart';
@@ -463,7 +464,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> {
     final pages = <Widget>[
       _HomeTab(onOpenInbox: _openInbox, onAddStory: _handleAddStory, onRequireAuth: _ensureSignedIn, isVisible: _selectedIndex == 0),
       _DiscoverTab(onRequireAuth: _ensureSignedIn),
-      _WatchTab(isVisible: _selectedIndex == 2),
+      _WatchTab(isVisible: _selectedIndex == 2, ensureSignedIn: _ensureSignedIn),
       _ListenTab(isVisible: _selectedIndex == 3),
       _ProfileTab(key: ValueKey(_profileRefreshKey), locale: widget.locale, onLocaleChanged: widget.onLocaleChanged, onOpenAccount: _openAccount, authService: _authService, onSessionChanged: _profileSessionChanged),
     ];
@@ -1324,9 +1325,10 @@ class _ListenTabState extends State<_ListenTab> {
 }
 
 class _WatchTab extends StatefulWidget {
-  const _WatchTab({required this.isVisible});
+  const _WatchTab({required this.isVisible, required this.ensureSignedIn});
 
   final bool isVisible;
+  final Future<bool> Function() ensureSignedIn;
 
   @override
   State<_WatchTab> createState() => _WatchTabState();
@@ -1422,6 +1424,7 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
             key: ValueKey(videos[index].id),
             item: videos[index],
             isActive: widget.isVisible && _appResumed && index == _activePage,
+            ensureSignedIn: widget.ensureSignedIn,
           ),
         );
       },
@@ -1464,10 +1467,11 @@ class _WatchMessage extends StatelessWidget {
 }
 
 class _WatchVideoPage extends StatefulWidget {
-  const _WatchVideoPage({super.key, required this.item, required this.isActive});
+  const _WatchVideoPage({super.key, required this.item, required this.isActive, required this.ensureSignedIn});
 
   final PublicContentItem item;
   final bool isActive;
+  final Future<bool> Function() ensureSignedIn;
 
   @override
   State<_WatchVideoPage> createState() => _WatchVideoPageState();
@@ -1618,8 +1622,13 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
             ),
           ],
           Positioned(
+            right: 10,
+            bottom: 118,
+            child: _WatchVideoActions(item: widget.item, ensureSignedIn: widget.ensureSignedIn),
+          ),
+          Positioned(
             left: 18,
-            right: 18,
+            right: 78,
             bottom: 22,
             child: IgnorePointer(
               child: Column(
@@ -1644,6 +1653,187 @@ class _WatchVideoPageState extends State<_WatchVideoPage> {
         ],
       ),
     );
+  }
+}
+
+class _WatchVideoActions extends StatefulWidget {
+  const _WatchVideoActions({required this.item, required this.ensureSignedIn});
+
+  final PublicContentItem item;
+  final Future<bool> Function() ensureSignedIn;
+
+  @override
+  State<_WatchVideoActions> createState() => _WatchVideoActionsState();
+}
+
+class _WatchVideoActionsState extends State<_WatchVideoActions> {
+  late final WinnaProfileService _service;
+  Map<String, dynamic> _engagement = {};
+  bool _loaded = false;
+  bool _busy = false;
+  bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _service = WinnaProfileService();
+  }
+
+  @override
+  void dispose() {
+    _service.close();
+    super.dispose();
+  }
+
+  Future<bool> _authorize() async {
+    final ok = await widget.ensureSignedIn();
+    if (!mounted || !ok) return false;
+    if (!_loaded) await _loadEngagement();
+    return mounted && _loaded;
+  }
+
+  Future<void> _loadEngagement() async {
+    if (_loading || _loaded) return;
+    setState(() => _loading = true);
+    try {
+      final data = await _service.fetchContentEngagement(widget.item.id);
+      if (mounted) setState(() { _engagement = data; _loaded = true; });
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not load video activity: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  int _count(String key) => int.tryParse(_engagement[key]?.toString() ?? '') ?? 0;
+
+  Future<void> _toggleLike() async {
+    if (_busy || !await _authorize()) return;
+    final liked = _engagement['myReaction']?.toString() == 'LIKE';
+    setState(() => _busy = true);
+    try {
+      if (liked) {
+        await _service.unlikeContent(widget.item.id);
+      } else {
+        await _service.likeContent(widget.item.id);
+      }
+      final data = await _service.fetchContentEngagement(widget.item.id);
+      if (mounted) setState(() => _engagement = data);
+    } catch (error) {
+      _showError('Could not update Like', error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _toggleSave() async {
+    if (_busy || !await _authorize()) return;
+    final saved = _engagement['isSaved'] == true;
+    setState(() => _busy = true);
+    try {
+      if (saved) {
+        await _service.removeSavedContent(widget.item.id);
+      } else {
+        await _service.saveContent(widget.item.id);
+      }
+      final data = await _service.fetchContentEngagement(widget.item.id);
+      if (mounted) {
+        setState(() => _engagement = data);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(saved ? 'Removed from Saved' : 'Saved to your collection')),
+        );
+      }
+    } catch (error) {
+      _showError('Could not update Save', error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _openComments() async {
+    if (!await _authorize()) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => profile_detail.WinnaContentDetailScreen(
+        profileService: _service,
+        contentId: widget.item.id,
+        openCommentsOnLoad: true,
+      ),
+    ));
+    if (!mounted) return;
+    setState(() { _loaded = false; _engagement = {}; });
+    await _loadEngagement();
+  }
+
+  Future<void> _share() async {
+    final title = widget.item.title?.trim() ?? '';
+    final body = widget.item.body?.trim() ?? '';
+    final text = [
+      if (title.isNotEmpty) title,
+      if (body.isNotEmpty) body,
+      'Shared from WINNA',
+      'Content ID: ${widget.item.id}',
+    ].join('\\n\\n');
+    try {
+      await Share.share(text, subject: title.isEmpty ? 'WINNA video' : title);
+    } catch (error) {
+      _showError('Could not share video', error);
+    }
+  }
+
+  void _showError(String label, Object error) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$label: $error')),
+    );
+  }
+
+  Widget _button(IconData icon, String label, VoidCallback onTap, {bool active = false}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: InkWell(
+        onTap: _busy ? null : onTap,
+        borderRadius: BorderRadius.circular(24),
+        child: SizedBox(
+          width: 58,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: Colors.black45,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white24),
+              ),
+              child: Icon(icon, color: active ? _blue : Colors.white, size: 25),
+            ),
+            const SizedBox(height: 4),
+            Text(label, maxLines: 1, style: const TextStyle(
+              color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600,
+              shadows: [Shadow(color: Colors.black87, blurRadius: 5)],
+            )),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final liked = _engagement['myReaction']?.toString() == 'LIKE';
+    final saved = _engagement['isSaved'] == true;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      _button(liked ? Icons.favorite : Icons.favorite_border,
+        _loaded ? '${_count('totalReactions')}' : 'Like', _toggleLike, active: liked),
+      _button(Icons.mode_comment_outlined,
+        _loaded ? '${_count('comments')}' : 'Comment', _openComments),
+      _button(Icons.share_outlined, 'Share', _share),
+      _button(saved ? Icons.bookmark : Icons.bookmark_border,
+        'Save', _toggleSave, active: saved),
+    ]);
   }
 }
 
