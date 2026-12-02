@@ -21,6 +21,8 @@ class PublicContentItem {
     this.authorId,
     this.authorName,
     this.username,
+    this.avatarUrl,
+    this.isLive = false,
     this.mediaUrl,
     this.thumbnailUrl,
     this.mimeType,
@@ -35,6 +37,8 @@ class PublicContentItem {
   final String? authorId;
   final String? authorName;
   final String? username;
+  final String? avatarUrl;
+  final bool isLive;
   final String? mediaUrl;
   final String? thumbnailUrl;
   final String? mimeType;
@@ -59,6 +63,8 @@ class PublicContentItem {
       authorId: author['id']?.toString(),
       authorName: profile['displayName']?.toString(),
       username: profile['username']?.toString(),
+      avatarUrl: (profile['avatarUrl'] ?? profile['avatar_url'] ?? author['avatarUrl'] ?? author['avatar_url'])?.toString(),
+      isLive: profile['isLive'] == true || profile['isLive']?.toString().toLowerCase() == 'true' || author['isLive'] == true || author['isLive']?.toString().toLowerCase() == 'true',
       mediaUrl: (media['mediaUrl'] ?? media['url'])?.toString(),
       thumbnailUrl: (media['thumbnailUrl'] ?? media['thumbnail_url'])?.toString(),
       mimeType: media['mimeType']?.toString(),
