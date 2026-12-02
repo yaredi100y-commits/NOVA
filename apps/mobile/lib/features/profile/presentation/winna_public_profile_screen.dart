@@ -338,6 +338,7 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
     final cover = profile['coverUrl']?.toString() ?? '';
     // Enabled by the API while this creator has an active live session.
     final isLive = profile['isLive'] == true;
+    final isOnline = profile['isOnline'] == true;
     final isPrivate = profile['isPrivate'] == true;
     final canViewContent = profile['canViewContent'] == true;
     final isSelf = _followStatus == 'SELF';
@@ -363,20 +364,27 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
           Positioned(
             left: 16,
             bottom: 12,
-            child: isLive
-                ? _WinnaLiveAvatarRing(imageUrl: avatar, radius: 42)
-                : CircleAvatar(
-                    radius: 42,
-                    backgroundColor: Colors.white,
-                    child: CircleAvatar(
-                      radius: 38,
-                      backgroundColor: const Color(0xFFE1F5FE),
-                      backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
-                      child: avatar.isEmpty
-                          ? const Icon(Icons.person, color: _publicBlue, size: 40)
-                          : null,
+            child: Stack(clipBehavior: Clip.none, children: [
+              isLive
+                  ? _WinnaLiveAvatarRing(imageUrl: avatar, radius: 42)
+                  : CircleAvatar(
+                      radius: 42,
+                      backgroundColor: Colors.white,
+                      child: CircleAvatar(
+                        radius: 38,
+                        backgroundColor: const Color(0xFFE1F5FE),
+                        backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
+                        child: avatar.isEmpty
+                            ? const Icon(Icons.person, color: _publicBlue, size: 40)
+                            : null,
+                      ),
                     ),
-                  ),
+              if (isOnline) Positioned(right: 0, bottom: 1, child: Container(
+                width: 15, height: 15,
+                decoration: BoxDecoration(color: const Color(0xFF22C55E), shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2)),
+              )),
+            ]),
           ),
         ]),
       ),
