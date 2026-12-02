@@ -1494,6 +1494,29 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
     if (_pageController.hasClients) _pageController.jumpToPage(0);
   }
 
+  Future<void> _openVideoUpload() async {
+    if (!await widget.ensureSignedIn()) return;
+    if (!mounted) return;
+    final published = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => const WinnaVideoUploadScreen(),
+      ),
+    );
+    if (published == true && mounted) {
+      setState(() {
+        _activePage = 0;
+        _extraVideos.clear();
+        _nextCursor = null;
+        _paginationFinished = false;
+      });
+      if (_pageController.hasClients) _pageController.jumpToPage(0);
+      _load();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Video published. Refreshing Watch…')),
+      );
+    }
+  }
+
   Future<void> _loadMoreVideos(String cursor, Set<String> existingIds) async {
     if (_loadingMore || cursor.isEmpty) return;
     final mode = _selectedFeedMode;
@@ -1601,6 +1624,11 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
             icon: Icons.video_library_outlined,
             title: emptyTitle,
             message: emptyMessage,
+            action: FilledButton.icon(
+              onPressed: _openVideoUpload,
+              icon: const Icon(Icons.cloud_upload_outlined),
+              label: const Text('Upload video'),
+            ),
           );
         }
         return Stack(
@@ -1665,26 +1693,42 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
               top: 8,
               right: 12,
               child: SafeArea(
-                child: Material(
-                  color: Colors.black45,
-                  shape: const CircleBorder(),
-                  child: IconButton(
-                    key: const ValueKey('watch_search_button'),
-                    tooltip: 'Search videos',
-                    onPressed: () async {
-                      final selected = await showSearch<PublicContentItem?>(
-                        context: context,
-                        delegate: _WatchVideoSearchDelegate(allVideos),
-                      );
-                      if (!mounted || selected == null) return;
-                      final index = allVideos.indexWhere((video) => video.id == selected.id);
-                      if (index >= 0) {
-                        setState(() => _activePage = index);
-                        _pageController.jumpToPage(index);
-                      }
-                    },
-                    icon: const Icon(Icons.search_rounded, color: Colors.white),
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Material(
+                      color: Colors.black45,
+                      shape: const CircleBorder(),
+                      child: IconButton(
+                        key: const ValueKey('watch_upload_button'),
+                        tooltip: 'Upload video',
+                        onPressed: _openVideoUpload,
+                        icon: const Icon(Icons.add_rounded, color: Colors.white),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Material(
+                      color: Colors.black45,
+                      shape: const CircleBorder(),
+                      child: IconButton(
+                        key: const ValueKey('watch_search_button'),
+                        tooltip: 'Search videos',
+                        onPressed: () async {
+                          final selected = await showSearch<PublicContentItem?>(
+                            context: context,
+                            delegate: _WatchVideoSearchDelegate(allVideos),
+                          );
+                          if (!mounted || selected == null) return;
+                          final index = allVideos.indexWhere((video) => video.id == selected.id);
+                          if (index >= 0) {
+                            setState(() => _activePage = index);
+                            _pageController.jumpToPage(index);
+                          }
+                        },
+                        icon: const Icon(Icons.search_rounded, color: Colors.white),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
