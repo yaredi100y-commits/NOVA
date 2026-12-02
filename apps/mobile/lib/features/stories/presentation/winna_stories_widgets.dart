@@ -811,28 +811,47 @@ class _WinnaStoryAvatar extends StatelessWidget {
           ? const Icon(Icons.person_outline, color: _storiesBlue, size: 28)
           : null,
     );
-    return Container(
-      width: 66,
-      height: 66,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: isLive
-            ? const SweepGradient(colors: [
-                Color(0xFF20BFFF),
-                Color(0xFF8B5CF6),
-                Color(0xFF20BFFF),
-              ])
-            : null,
-        border: isLive
-            ? null
-            : Border.all(color: hasUnseen ? _storiesBlue : Colors.black26, width: 2.5),
-      ),
-      child: Container(
-        padding: EdgeInsets.all(isLive ? 2 : 0),
-        decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
-        child: avatar,
-      ),
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          width: 66,
+          height: 66,
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: isLive
+                ? const SweepGradient(colors: [
+                    Color(0xFF20BFFF),
+                    Color(0xFF8B5CF6),
+                    Color(0xFF20BFFF),
+                  ])
+                : null,
+            border: isLive
+                ? null
+                : Border.all(color: hasUnseen ? _storiesBlue : Colors.black26, width: 2.5),
+          ),
+          child: Container(
+            padding: EdgeInsets.all(isLive ? 2 : 0),
+            decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
+            child: avatar,
+          ),
+        ),
+        if (isLive)
+          Positioned(
+            right: 0,
+            bottom: 0,
+            child: Container(
+              width: 13,
+              height: 13,
+              decoration: BoxDecoration(
+                color: const Color(0xFF22C55E),
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
