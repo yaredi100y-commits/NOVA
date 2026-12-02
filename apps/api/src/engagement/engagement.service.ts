@@ -326,6 +326,7 @@ export class EngagementService {
       comments: commentCount,
       reactions,
       totalReactions: Object.values(reactions).reduce((sum, count) => sum + count, 0),
+      likes: reactions[ReactionType.LIKE] ?? 0,
       myReaction: ownReaction?.type ?? null,
       isSaved: savedRecord !== null,
       saves: saveCount,
