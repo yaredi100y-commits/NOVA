@@ -317,8 +317,8 @@ class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
         'mimeType': mime,
         'sizeBytes': size,
         'filename': selected.name,
-        if (hasVideoTrim) 'trimStartSeconds': _trimStartSeconds,
-        if (hasVideoTrim) 'trimEndSeconds': _trimEndSeconds,
+        if (hasVideoTrim) 'trimStartSeconds': (_trimStartSeconds * 1000).round() / 1000,
+        if (hasVideoTrim) 'trimEndSeconds': (_trimEndSeconds * 1000).round() / 1000,
       });
       final asset = created['asset'];
       final rawHeaders = created['requiredHeaders'];
