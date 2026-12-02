@@ -1414,18 +1414,125 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
             message: 'When creators publish public videos, they will appear here.',
           );
         }
-        return PageView.builder(
-          key: const ValueKey('watch_video_feed'),
-          controller: _pageController,
-          scrollDirection: Axis.vertical,
-          itemCount: videos.length,
-          onPageChanged: (index) => setState(() => _activePage = index),
-          itemBuilder: (context, index) => _WatchVideoPage(
-            key: ValueKey(videos[index].id),
-            item: videos[index],
-            isActive: widget.isVisible && _appResumed && index == _activePage,
-            ensureSignedIn: widget.ensureSignedIn,
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            PageView.builder(
+              key: const ValueKey('watch_video_feed'),
+              controller: _pageController,
+              scrollDirection: Axis.vertical,
+              itemCount: videos.length,
+              onPageChanged: (index) => setState(() => _activePage = index),
+              itemBuilder: (context, index) => _WatchVideoPage(
+                key: ValueKey(videos[index].id),
+                item: videos[index],
+                isActive: widget.isVisible && _appResumed && index == _activePage,
+                ensureSignedIn: widget.ensureSignedIn,
+              ),
+            ),
+            Positioned(
+              top: 8,
+              right: 12,
+              child: SafeArea(
+                child: Material(
+                  color: Colors.black45,
+                  shape: const CircleBorder(),
+                  child: IconButton(
+                    key: const ValueKey('watch_search_button'),
+                    tooltip: 'Search videos',
+                    onPressed: () async {
+                      final selected = await showSearch<PublicContentItem?>(
+                        context: context,
+                        delegate: _WatchVideoSearchDelegate(videos),
+                      );
+                      if (!mounted || selected == null) return;
+                      final index = videos.indexWhere((video) => video.id == selected.id);
+                      if (index >= 0) {
+                        setState(() => _activePage = index);
+                        _pageController.jumpToPage(index);
+                      }
+                    },
+                    icon: const Icon(Icons.search_rounded, color: Colors.white),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _WatchVideoSearchDelegate extends SearchDelegate<PublicContentItem?> {
+  _WatchVideoSearchDelegate(this.videos);
+
+  final List<PublicContentItem> videos;
+
+  List<PublicContentItem> get _matches {
+    final queryText = query.trim().toLowerCase();
+    if (queryText.isEmpty) return videos.take(12).toList(growable: false);
+    return videos.where((video) {
+      final searchable = [
+        video.title ?? '',
+        video.body ?? '',
+        video.authorName ?? '',
+        video.username ?? '',
+      ].join(' ').toLowerCase();
+      return searchable.contains(queryText);
+    }).toList(growable: false);
+  }
+
+  @override
+  String get searchFieldLabel => 'Search videos and creators';
+
+  @override
+  List<Widget> buildActions(BuildContext context) => [
+    if (query.isNotEmpty)
+      IconButton(
+        tooltip: 'Clear search',
+        onPressed: () => query = '',
+        icon: const Icon(Icons.clear),
+      ),
+  ];
+
+  @override
+  Widget buildLeading(BuildContext context) => IconButton(
+    tooltip: 'Close search',
+    onPressed: () => close(context, null),
+    icon: const Icon(Icons.arrow_back),
+  );
+
+  @override
+  Widget buildResults(BuildContext context) => _buildMatches(context);
+
+  @override
+  Widget buildSuggestions(BuildContext context) => _buildMatches(context);
+
+  Widget _buildMatches(BuildContext context) {
+    final matches = _matches;
+    if (matches.isEmpty) {
+      return const Center(child: Text('No matching videos found.'));
+    }
+    return ListView.separated(
+      itemCount: matches.length,
+      separatorBuilder: (_, __) => const Divider(height: 1),
+      itemBuilder: (context, index) {
+        final video = matches[index];
+        final title = video.title?.trim().isNotEmpty == true
+            ? video.title!.trim()
+            : 'Untitled video';
+        final creator = video.authorName?.trim().isNotEmpty == true
+            ? video.authorName!.trim()
+            : 'WINNA creator';
+        return ListTile(
+          leading: const CircleAvatar(
+            backgroundColor: Color(0xFFE7F6FD),
+            child: Icon(Icons.play_arrow_rounded, color: _blue),
           ),
+          title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text('@${video.username}'.replaceAll('@null', creator)),
+          onTap: () => close(context, video),
         );
       },
     );
