@@ -181,10 +181,38 @@ class _WinnaLiveRoomScreenState extends State<WinnaLiveRoomScreen> {
       child:Icon(widget.isHost?Icons.videocam_off:Icons.live_tv,color:Colors.white54,size:70));
   }
   Future<void> _leave() async {
-    if(_ending)return;setState(()=>_ending=true);
-    try{if(widget.isHost)await widget.onEnd?.call();await _room.disconnect();}
-    catch(_){await _room.disconnect();}
-    if(mounted)Navigator.of(context).pop();
+    if (_ending || !mounted) return;
+    setState(() => _ending = true);
+    try {
+      // End the server session before disconnecting the host. If the API
+      // request fails, keep the room connected so the host can retry.
+      if (widget.isHost) {
+        await widget.onEnd?.call();
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _ending = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not end Live. Please try again: $error'),
+            duration: const Duration(seconds: 5),
+          ),
+        );
+      }
+      return;
+    }
+
+    try {
+      await _room.disconnect();
+    } catch (error) {
+      // The server session is already ended for hosts; still leave the room.
+      if (mounted && !widget.isHost) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not disconnect cleanly: $error')),
+        );
+      }
+    }
+    if (mounted) Navigator.of(context).pop();
   }
   @override
   void dispose(){_room.removeListener(_roomChanged);unawaited(_room.dispose());super.dispose();}
