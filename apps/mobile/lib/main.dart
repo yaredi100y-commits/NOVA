@@ -1776,7 +1776,7 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
       if (body.isNotEmpty) body,
       'Shared from WINNA',
       'Content ID: ${widget.item.id}',
-    ].join('\\n\\n');
+    ].join('\n\n');
     try {
       await Share.share(text, subject: title.isEmpty ? 'WINNA video' : title);
     } catch (error) {
