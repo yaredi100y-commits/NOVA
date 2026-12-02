@@ -23,6 +23,7 @@ import 'package:nova_mobile/features/notifications/presentation/winna_notificati
 import 'package:nova_mobile/features/content/presentation/winna_content_detail_screen.dart';
 import 'package:nova_mobile/features/content/presentation/winna_video_upload_screen.dart';
 import 'package:nova_mobile/features/content/presentation/winna_in_app_camera_screen.dart';
+import 'package:nova_mobile/features/live/presentation/winna_live_hub_screen.dart';
 import 'package:nova_mobile/features/notifications/data/winna_notifications_service.dart';
 import 'package:nova_mobile/features/profile/data/winna_profile_service.dart';
 import 'package:nova_mobile/features/stories/presentation/winna_stories_widgets.dart';
@@ -2024,6 +2025,23 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    Material(
+                      color: Colors.red.withValues(alpha: 0.88),
+                      borderRadius: BorderRadius.circular(22),
+                      child: TextButton.icon(
+                        key: const ValueKey('watch_live_button'),
+                        onPressed: () async {
+                          if (!await widget.ensureSignedIn() || !mounted) return;
+                          await Navigator.of(context).push(MaterialPageRoute<void>(
+                            builder: (_) => const WinnaLiveHubScreen(),
+                          ));
+                        },
+                        icon: const Icon(Icons.sensors_rounded, color: Colors.white, size: 17),
+                        label: const Text('LIVE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                        style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7)),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
                     Material(
                       color: Colors.black45,
                       shape: const CircleBorder(),
