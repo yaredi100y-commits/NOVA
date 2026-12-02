@@ -24,6 +24,7 @@ import 'package:nova_mobile/features/content/presentation/winna_content_detail_s
 import 'package:nova_mobile/features/content/presentation/winna_video_upload_screen.dart';
 import 'package:nova_mobile/features/content/presentation/winna_in_app_camera_screen.dart';
 import 'package:nova_mobile/features/live/presentation/winna_live_hub_screen.dart';
+import 'package:nova_mobile/features/live/data/winna_live_service.dart';
 import 'package:nova_mobile/features/notifications/data/winna_notifications_service.dart';
 import 'package:nova_mobile/features/profile/data/winna_profile_service.dart';
 import 'package:nova_mobile/features/stories/presentation/winna_stories_widgets.dart';
@@ -1004,6 +1005,56 @@ class _PublicPostCard extends StatelessWidget {
   final bool isVisible;
   final bool showLiveRing;
 
+  Future<void> _openLive(BuildContext context) async {
+    final authenticated = await onRequireAuth();
+    if (!authenticated || !context.mounted) return;
+    final authorId = item.authorId;
+    if (authorId == null || authorId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Creator Live session could not be identified.')),
+      );
+      return;
+    }
+    final service = WinnaLiveService();
+    try {
+      final sessions = await service.fetchActive();
+      Map<String, dynamic>? match;
+      for (final session in sessions) {
+        final user = session['user'] is Map ? session['user'] as Map : null;
+        final sessionUserId = (session['userId'] ?? session['creatorId'] ?? user?['id'])?.toString();
+        if (sessionUserId == authorId) {
+          match = session;
+          break;
+        }
+      }
+      if (match == null) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('This creator is no longer live.')),
+          );
+        }
+        return;
+      }
+      final sessionId = match['id']?.toString();
+      if (sessionId == null || sessionId.isEmpty) {
+        throw const FormatException('Live session ID is missing.');
+      }
+      final connection = await service.join(sessionId);
+      if (!context.mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => WinnaLiveRoomScreen(connection: connection, isHost: false),
+      ));
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Unable to open Live: $error')),
+        );
+      }
+    } finally {
+      await service.close();
+    }
+  }
+
   Future<void> _open(BuildContext context) async {
     WinnaHomeFeedVideo.pauseAll();
     await Navigator.of(context).push(MaterialPageRoute<void>(
@@ -1091,7 +1142,16 @@ class _PublicPostCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              _WinnaFeedCreatorAvatar(imageUrl: item.avatarUrl ?? '', isLive: showLiveRing && item.isLive, isOnline: item.isOnline, radius: 18),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: showLiveRing && item.isLive ? () => _openLive(context) : null,
+                child: _WinnaFeedCreatorAvatar(
+                  imageUrl: item.avatarUrl ?? '',
+                  isLive: showLiveRing && item.isLive,
+                  isOnline: item.isOnline,
+                  radius: 18,
+                ),
+              ),
               const SizedBox(width: 10),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(author, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF111827))),
