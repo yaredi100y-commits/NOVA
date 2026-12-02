@@ -2239,6 +2239,7 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
   bool _busy = false;
   bool _loading = false;
   bool _followLoading = false;
+  bool _reporting = false;
   bool _followStatusLoaded = false;
   bool _isFollowing = false;
   bool _isSelf = false;
@@ -2297,6 +2298,94 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
   void handleDoubleTapLike() {
     if (_engagement['myReaction']?.toString() != 'LIKE') {
       unawaited(_toggleLike());
+    }
+  }
+
+  Future<void> _reportVideo() async {
+    if (_reporting || !await widget.ensureSignedIn() || !mounted) return;
+    const reasons = <String, String>{
+      'SPAM': 'Spam or misleading content',
+      'HARASSMENT': 'Harassment or bullying',
+      'HATE_OR_DISCRIMINATION': 'Hate or discrimination',
+      'IMPERSONATION': 'Impersonation',
+      'SCAM_OR_FRAUD': 'Scam or fraud',
+      'COPYRIGHT': 'Copyright concern',
+      'VIOLENCE_OR_THREATS': 'Violence or threats',
+      'SEXUAL_CONTENT': 'Sexual content',
+      'CHILD_SAFETY': 'Child safety concern',
+      'MISINFORMATION': 'Misinformation',
+      'OTHER': 'Other',
+    };
+    var selectedReason = 'SPAM';
+    final descriptionController = TextEditingController();
+    final report = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Report this video'),
+          content: SingleChildScrollView(child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Choose the reason that best describes the issue.'),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: selectedReason,
+                isExpanded: true,
+                items: reasons.entries.map((entry) => DropdownMenuItem(
+                  value: entry.key,
+                  child: Text(entry.value, overflow: TextOverflow.ellipsis),
+                )).toList(),
+                onChanged: (value) {
+                  if (value != null) setDialogState(() => selectedReason = value);
+                },
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: descriptionController,
+                maxLength: 1000,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Additional details (optional)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          )),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, {
+                'reason': selectedReason,
+                'description': descriptionController.text,
+              }),
+              child: const Text('Submit report'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final description = descriptionController.text;
+    descriptionController.dispose();
+    if (report == null || !mounted) return;
+    setState(() => _reporting = true);
+    try {
+      await _service.reportVideo(
+        contentId: widget.item.id,
+        reason: report['reason']!,
+        description: description,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Thank you. Your report has been submitted for review.')),
+      );
+    } catch (error) {
+      _showError('Could not submit report', error);
+    } finally {
+      if (mounted) setState(() => _reporting = false);
     }
   }
 
@@ -2446,6 +2535,7 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
       _button(Icons.share_outlined, 'Share', _share),
       _button(saved ? Icons.bookmark : Icons.bookmark_border,
         'Save', _toggleSave, active: saved),
+      _button(Icons.flag_outlined, 'Report', _reportVideo),
     ]);
   }
 }
