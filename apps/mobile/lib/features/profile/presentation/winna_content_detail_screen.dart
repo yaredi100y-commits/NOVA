@@ -556,7 +556,7 @@ class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
       child: Padding(
         padding: EdgeInsets.only(bottom: bottomInset),
         child: SizedBox(
-          height: MediaQuery.of(context).size.height * 0.72,
+          height: (MediaQuery.of(context).size.height - bottomInset) * 0.72,
           child: Column(children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 12, 12),
