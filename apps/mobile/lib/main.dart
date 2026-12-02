@@ -2519,6 +2519,64 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
     );
   }
 
+  Widget _shareActionMenu() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: PopupMenuButton<String>(
+        tooltip: 'Share options',
+        onSelected: (value) {
+          if (value == 'share') {
+            _share();
+          } else if (value == 'report') {
+            _reportVideo();
+          }
+        },
+        itemBuilder: (context) => const [
+          PopupMenuItem<String>(
+            value: 'share',
+            child: ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.share_outlined),
+              title: Text('Share video'),
+            ),
+          ),
+          PopupMenuItem<String>(
+            value: 'report',
+            child: ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.flag_outlined),
+              title: Text('Report video'),
+            ),
+          ),
+        ],
+        child: const SizedBox(
+          width: 58,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: Colors.black45,
+                shape: BoxShape.circle,
+                border: Border.fromBorderSide(BorderSide(color: Colors.white24)),
+              ),
+              child: SizedBox(
+                width: 46,
+                height: 46,
+                child: Icon(Icons.share_outlined, color: Colors.white, size: 25),
+              ),
+            ),
+            SizedBox(height: 4),
+            Text('Share', maxLines: 1, style: TextStyle(
+              color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600,
+              shadows: [Shadow(color: Colors.black87, blurRadius: 5)],
+            )),
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final liked = _engagement['myReaction']?.toString() == 'LIKE';
@@ -2532,10 +2590,9 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
         _loaded ? '${_count('totalReactions')}' : 'Like', _toggleLike, active: liked),
       _button(Icons.mode_comment_outlined,
         _loaded ? '${_count('comments')}' : 'Comment', _openComments),
-      _button(Icons.share_outlined, 'Share', _share),
+      _shareActionMenu(),
       _button(saved ? Icons.bookmark : Icons.bookmark_border,
         'Save', _toggleSave, active: saved),
-      _button(Icons.flag_outlined, 'Report', _reportVideo),
     ]);
   }
 }
