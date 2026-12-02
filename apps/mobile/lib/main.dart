@@ -3334,6 +3334,7 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
   }
 
   Future<void> _share() async {
+    if (!await _authorize()) return;
     final title = widget.item.title?.trim() ?? '';
     final body = widget.item.body?.trim() ?? '';
     final text = [
@@ -3344,6 +3345,9 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
       'Content ID: ${widget.item.id}',
     ].join('\n\n');
     try {
+      await _service.recordContentShare(widget.item.id);
+      final updated = await _service.fetchContentEngagement(widget.item.id);
+      if (mounted) setState(() => _engagement = updated);
       await Share.share(text, subject: title.isEmpty ? 'WINNA video' : title);
     } catch (error) {
       _showError('Could not share video', error);
@@ -3582,17 +3586,27 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
             ),
           ),
         ],
-        child: const SizedBox(
+        child: SizedBox(
           width: 48,
-          height: 38,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: Colors.black45,
-              shape: BoxShape.circle,
-              border: Border.fromBorderSide(BorderSide(color: Colors.white24)),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: Colors.black45,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white24),
+              ),
+              child: const Icon(Icons.share_outlined, color: Colors.white, size: 21),
             ),
-            child: Icon(Icons.share_outlined, color: Colors.white, size: 21),
-          ),
+            if (_loaded) ...[
+              const SizedBox(height: 2),
+              Text(_formatActionCount(_count('shares')), style: const TextStyle(
+                color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700,
+                shadows: [Shadow(color: Colors.black87, blurRadius: 5)],
+              )),
+            ],
+          ]),
         ),
       ),
     );
@@ -3625,6 +3639,7 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
         saved ? 'Remove from saved' : 'Save video',
         _toggleSave,
         active: saved,
+        count: _loaded ? _formatActionCount(_count('saves')) : null,
       ),
     ]);
   }
