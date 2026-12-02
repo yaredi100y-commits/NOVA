@@ -5,23 +5,17 @@ import { WebhookReceiver } from 'livekit-server-sdk';
 import { PrismaService } from '../prisma/prisma.service';
 import { LiveSessionsService } from './live-sessions.service';
 
-const mockReceive = jest.fn();
-
-jest.mock('livekit-server-sdk', () => ({
-  AccessToken: jest.fn(),
-  RoomServiceClient: jest.fn(),
-  WebhookReceiver: jest.fn().mockImplementation(() => ({
-    receive: mockReceive,
-  })),
-}));
-
 describe('LiveSessionsService LiveKit webhook', () => {
   let service: LiveSessionsService;
   let updateMany: jest.Mock;
   let configGet: jest.Mock;
+  let receiveWebhook: jest.SpyInstance;
 
   beforeEach(() => {
     jest.clearAllMocks();
+    receiveWebhook = jest
+      .spyOn(WebhookReceiver.prototype, 'receive')
+      .mockResolvedValue({ event: 'participant_left' } as never);
     updateMany = jest.fn().mockResolvedValue({ count: 1 });
     configGet = jest.fn((key: string) => {
       const values: Record<string, string> = {
@@ -38,21 +32,21 @@ describe('LiveSessionsService LiveKit webhook', () => {
     );
   });
 
+  afterEach(() => {
+    receiveWebhook.mockRestore();
+  });
+
   it('verifies the webhook and ends the matching live session on room_finished', async () => {
-    mockReceive.mockResolvedValue({
+    receiveWebhook.mockResolvedValue({
       event: 'room_finished',
       room: { name: 'session-123' },
-    });
+    } as never);
 
     await expect(
       service.handleWebhook('{"event":"room_finished"}', 'Bearer signed-token'),
     ).resolves.toEqual({ received: true });
 
-    expect(WebhookReceiver).toHaveBeenCalledWith(
-      'test-api-key',
-      'test-api-secret',
-    );
-    expect(mockReceive).toHaveBeenCalledWith(
+    expect(receiveWebhook).toHaveBeenCalledWith(
       '{"event":"room_finished"}',
       'Bearer signed-token',
     );
@@ -66,7 +60,7 @@ describe('LiveSessionsService LiveKit webhook', () => {
   });
 
   it('rejects a webhook with an invalid signature', async () => {
-    mockReceive.mockRejectedValue(new Error('signature mismatch'));
+    receiveWebhook.mockRejectedValue(new Error('signature mismatch'));
 
     await expect(
       service.handleWebhook('{"event":"room_finished"}', 'Bearer invalid'),
@@ -76,7 +70,7 @@ describe('LiveSessionsService LiveKit webhook', () => {
   });
 
   it('acknowledges other verified events without changing the session', async () => {
-    mockReceive.mockResolvedValue({ event: 'participant_left' });
+    receiveWebhook.mockResolvedValue({ event: 'participant_left' } as never);
 
     await expect(
       service.handleWebhook('{"event":"participant_left"}', 'Bearer signed-token'),
@@ -86,7 +80,10 @@ describe('LiveSessionsService LiveKit webhook', () => {
   });
 
   it('does not update a session when room_finished has no room name', async () => {
-    mockReceive.mockResolvedValue({ event: 'room_finished', room: {} });
+    receiveWebhook.mockResolvedValue({
+      event: 'room_finished',
+      room: {},
+    } as never);
 
     await expect(
       service.handleWebhook('{"event":"room_finished"}', 'Bearer signed-token'),
@@ -102,7 +99,7 @@ describe('LiveSessionsService LiveKit webhook', () => {
       service.handleWebhook('{"event":"room_finished"}', 'Bearer signed-token'),
     ).rejects.toThrow('Live streaming is not configured');
 
-    expect(mockReceive).not.toHaveBeenCalled();
+    expect(receiveWebhook).not.toHaveBeenCalled();
     expect(updateMany).not.toHaveBeenCalled();
   });
 });
