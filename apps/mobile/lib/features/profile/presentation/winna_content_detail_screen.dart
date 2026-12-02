@@ -590,7 +590,7 @@ class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
                   minLines: 1,
                   maxLines: 4,
                   maxLength: 2000,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText: _replyToName == null ? 'Write a comment…' : 'Replying to $_replyToName…',
                     counterText: '',
                     border: OutlineInputBorder(),
