@@ -3230,19 +3230,23 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
         throw const FormatException('The downloaded video is empty.');
       }
       await Gal.putVideo(file.path, album: 'WINNA');
+      final videoMimeType = extension == 'mov' ? MimeType.custom : MimeType.mp4Video;
+      final customVideoMimeType = extension == 'mov' ? 'video/quicktime' : null;
       if (Platform.isIOS) {
         await FileSaver.instance.saveFile(
           name: 'winna_${widget.item.id}',
           file: file,
           fileExtension: extension,
-          mimeType: MimeType.mp4,
+          mimeType: videoMimeType,
+          customMimeType: customVideoMimeType,
         );
       } else {
         await FileSaver.instance.saveToDownloads(
           name: 'winna_${widget.item.id}',
           filePath: file.path,
           fileExtension: extension,
-          mimeType: MimeType.mp4,
+          mimeType: videoMimeType,
+          customMimeType: customVideoMimeType,
           subfolder: 'WINNA',
         );
       }
