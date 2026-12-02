@@ -1,0 +1,303 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+
+import '../../../core/network/winna_api_config.dart';
+
+class WinnaVideoUploadScreen extends StatefulWidget {
+  const WinnaVideoUploadScreen({super.key});
+
+  @override
+  State<WinnaVideoUploadScreen> createState() => _WinnaVideoUploadScreenState();
+}
+
+class _WinnaVideoUploadScreenState extends State<WinnaVideoUploadScreen> {
+  static const _blue = Color(0xFF20BFFF);
+  final _caption = TextEditingController();
+  final _storage = const FlutterSecureStorage();
+  final _client = http.Client();
+  PlatformFile? _file;
+  String _visibility = 'PUBLIC';
+  String _stage = 'Choose a video to get started';
+  bool _busy = false;
+
+  String get _base => WinnaApiConfig.baseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
+  Uri _uri(String path) => Uri.parse(_base + '/api/v1/' + path);
+
+  Future<void> _pick() async {
+    if (_busy) return;
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.video, allowMultiple: false, withData: false,
+      );
+      if (!mounted || result == null || result.files.isEmpty) return;
+      final file = result.files.single;
+      final ext = file.extension?.toLowerCase();
+      if (!['mp4', 'webm'].contains(ext)) {
+        _message('Choose an MP4 or WebM video.');
+        return;
+      }
+      if (file.size < 1 || file.size > 500 * 1024 * 1024 ||
+          file.path == null || file.path!.isEmpty) {
+        _message('The video must be accessible and no larger than 500 MB.');
+        return;
+      }
+      setState(() {
+        _file = file;
+        _stage = 'Ready to upload';
+      });
+    } catch (error) {
+      _message('Could not select video: ' + error.toString());
+    }
+  }
+
+  Map<String, dynamic> _decode(String body) {
+    final value = body.isEmpty ? <String, dynamic>{} : jsonDecode(body);
+    if (value is! Map<String, dynamic>) {
+      throw const FormatException('Invalid server response.');
+    }
+    return value;
+  }
+
+  String _error(Map<String, dynamic> value) {
+    final message = value['message'];
+    return message is List ? message.join(', ') : (message?.toString() ?? 'Request failed.');
+  }
+
+  Future<Map<String, dynamic>> _request(
+    String method, String path, String token, [Map<String, dynamic>? body]
+  ) async {
+    final headers = <String, String>{
+      'Accept': 'application/json',
+      'Authorization': 'Bearer ' + token,
+      if (body != null) 'Content-Type': 'application/json',
+    };
+    final uri = _uri(path);
+    final response = method == 'GET'
+        ? await _client.get(uri, headers: headers).timeout(const Duration(seconds: 25))
+        : await _client.post(uri, headers: headers,
+            body: body == null ? null : jsonEncode(body))
+            .timeout(const Duration(seconds: 30));
+    final data = _decode(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(_error(data));
+    }
+    return data;
+  }
+
+  Future<void> _sendFile(File file, Uri uri, Map<String, String> headers, int size) async {
+    final request = http.StreamedRequest('PUT', uri)
+      ..headers.addAll(headers)
+      ..contentLength = size;
+    final responseFuture = _client.send(request).timeout(const Duration(minutes: 15));
+    await request.sink.addStream(file.openRead());
+    await request.sink.close();
+    final response = await responseFuture;
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception('Storage upload failed (HTTP ' + response.statusCode.toString() + ').');
+    }
+  }
+
+  Future<void> _waitReady(String id, String token) async {
+    for (var i = 0; i < 180; i++) {
+      await Future<void>.delayed(const Duration(seconds: 5));
+      if (!mounted) throw Exception('Upload screen was closed.');
+      final status = await _request('GET', 'media/' + Uri.encodeComponent(id), token);
+      final value = status['status']?.toString().toUpperCase();
+      if (value == 'READY') return;
+      if (value == 'REJECTED' || value == 'FAILED') {
+        throw Exception('Video processing was not approved. Please choose another video.');
+      }
+      if (mounted) setState(() => _stage = value == 'PROCESSING'
+          ? 'Checking and processing video…'
+          : 'Waiting for secure video processing…');
+    }
+    throw Exception('Video processing is taking longer than expected.');
+  }
+
+  Future<void> _publish() async {
+    final selected = _file;
+    if (_busy || selected == null) return;
+    if (_base.isEmpty) {
+      _message('WINNA server is not connected yet.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _stage = 'Preparing secure upload…';
+    });
+    try {
+      final token = await _storage.read(key: 'winna_access_token');
+      if (token == null || token.isEmpty) throw Exception('Please sign in again.');
+      final file = File(selected.path!);
+      if (!await file.exists()) throw Exception('The selected video is unavailable.');
+      final size = await file.length();
+      final mime = selected.extension?.toLowerCase() == 'webm'
+          ? 'video/webm' : 'video/mp4';
+
+      final created = await _request('POST', 'media/uploads', token, {
+        'purpose': 'CONTENT',
+        'mimeType': mime,
+        'sizeBytes': size,
+        'filename': selected.name,
+      });
+      final asset = created['asset'];
+      final rawHeaders = created['requiredHeaders'];
+      if (asset is! Map || rawHeaders is! Map) {
+        throw const FormatException('Upload instructions are incomplete.');
+      }
+      final id = asset['id']?.toString() ?? '';
+      final objectKey = asset['objectKey']?.toString() ?? '';
+      final uploadUrl = created['uploadUrl']?.toString() ?? '';
+      if (id.isEmpty || objectKey.isEmpty || uploadUrl.isEmpty) {
+        throw const FormatException('The server did not return the upload object key.');
+      }
+      final headers = rawHeaders.map((key, value) =>
+          MapEntry(key.toString(), value.toString()));
+      if (mounted) setState(() => _stage = 'Uploading video securely…');
+      await _sendFile(file, Uri.parse(uploadUrl), headers, size);
+
+      if (mounted) setState(() => _stage = 'Confirming upload…');
+      await _request('POST', 'media/uploads/' + Uri.encodeComponent(id) + '/complete', token);
+      await _waitReady(id, token);
+
+      if (mounted) setState(() => _stage = 'Publishing to Watch…');
+      final caption = _caption.text.trim();
+      await _request('POST', 'content', token, {
+        'type': 'VIDEO',
+        'visibility': _visibility,
+        if (caption.isNotEmpty) 'body': caption,
+        'mediaObjectKey': objectKey,
+        'allowComments': true,
+        'publish': true,
+      });
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _stage = 'Upload did not finish');
+        _message('Could not publish video: ' + error.toString());
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _message(String value) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
+  }
+
+  @override
+  void dispose() {
+    _caption.dispose();
+    _client.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final file = _file;
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F9FC),
+      appBar: AppBar(
+        title: const Text('Upload video'),
+        backgroundColor: Colors.white,
+        foregroundColor: Colors.black87,
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(18),
+          children: [
+            InkWell(
+              onTap: _busy ? null : _pick,
+              borderRadius: BorderRadius.circular(18),
+              child: Container(
+                height: 180,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0xFFDCE5ED)),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.video_library_outlined, size: 48, color: _blue),
+                    const SizedBox(height: 12),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Text(file?.name ?? 'Choose a video',
+                        maxLines: 2, overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(file == null ? 'MP4 or WebM • Up to 500 MB'
+                        : (file.size / (1024 * 1024)).toStringAsFixed(1) + ' MB • Tap to change',
+                      style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            const Text('Caption', style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _caption, enabled: !_busy, maxLength: 50000, maxLines: 4,
+              decoration: InputDecoration(
+                hintText: 'Add a caption to your video…',
+                filled: true, fillColor: Colors.white,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text('Who can watch?', style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              value: _visibility,
+              decoration: InputDecoration(
+                filled: true, fillColor: Colors.white,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              items: const [
+                DropdownMenuItem(value: 'PUBLIC', child: Text('Everyone')),
+                DropdownMenuItem(value: 'FOLLOWERS', child: Text('Followers')),
+                DropdownMenuItem(value: 'PRIVATE', child: Text('Only me')),
+              ],
+              onChanged: _busy ? null : (value) {
+                if (value != null) setState(() => _visibility = value);
+              },
+            ),
+            const SizedBox(height: 18),
+            if (_busy) const LinearProgressIndicator(color: _blue),
+            const SizedBox(height: 10),
+            Text(_stage, style: const TextStyle(color: Colors.black54)),
+            const SizedBox(height: 18),
+            SizedBox(
+              height: 52,
+              child: FilledButton.icon(
+                onPressed: _busy || file == null ? null : _publish,
+                style: FilledButton.styleFrom(backgroundColor: _blue, foregroundColor: Colors.white),
+                icon: _busy
+                    ? const SizedBox(width: 18, height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Icon(Icons.cloud_upload_outlined),
+                label: Text(_busy ? 'Please wait…' : 'Publish video'),
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Videos are checked and processed securely before appearing in Watch.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.black45, fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
