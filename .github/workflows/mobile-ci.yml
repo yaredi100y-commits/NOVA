@@ -11,6 +11,12 @@ on:
       - 'apps/mobile/**'
       - '.github/workflows/mobile-ci.yml'
   workflow_dispatch:
+    inputs:
+      build_apk:
+        description: 'Build the Android APK only when the Watch page is complete'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -60,6 +66,7 @@ jobs:
       - name: Run tests
         run: flutter test
       - name: Build Android release APK
+        if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
         env:
           WINNA_FIREBASE_API_KEY: ${{ vars.WINNA_FIREBASE_API_KEY }}
           WINNA_FIREBASE_APP_ID: ${{ vars.WINNA_FIREBASE_APP_ID }}
@@ -74,6 +81,7 @@ jobs:
           --dart-define=WINNA_FIREBASE_PROJECT_ID="$WINNA_FIREBASE_PROJECT_ID"
           --dart-define=WINNA_FIREBASE_STORAGE_BUCKET="$WINNA_FIREBASE_STORAGE_BUCKET"
       - name: Upload Android release APK
+        if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
         uses: actions/upload-artifact@v4
         with:
           name: WINNA-Android-Release-APK
