@@ -2579,6 +2579,25 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
     }
   }
 
+  Future<WatchPlaybackAuthorization> _requestPlaybackAuthorization() async {
+    var accessToken = await _viewAuthService.accessToken();
+    try {
+      return await _viewService.createAuthorizedPlayback(
+        contentId: widget.item.id,
+        accessToken: accessToken,
+      );
+    } on PublicFeedException catch (error) {
+      // Refresh only when the server rejects an expired token, not for every video.
+      if (accessToken == null || !error.toString().contains('HTTP 401')) rethrow;
+      if (!await _viewAuthService.hasSession()) rethrow;
+      accessToken = await _viewAuthService.accessToken();
+      return _viewService.createAuthorizedPlayback(
+        contentId: widget.item.id,
+        accessToken: accessToken,
+      );
+    }
+  }
+
   Future<void> _initialize() async {
     if (_initializing) return;
     _initializing = true;
@@ -2586,12 +2605,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
     try {
     WatchPlaybackAuthorization playback;
     try {
-      final authenticated = await _viewAuthService.hasSession();
-      final accessToken = authenticated ? await _viewAuthService.accessToken() : null;
-      playback = await _viewService.createAuthorizedPlayback(
-        contentId: widget.item.id,
-        accessToken: accessToken,
-      );
+      playback = await _requestPlaybackAuthorization();
     } catch (_) {
       if (mounted) setState(() => _failed = true);
       return;
@@ -2688,12 +2702,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
     final position = previous.value.position;
     final wasPlaying = previous.value.isPlaying;
     try {
-      final authenticated = await _viewAuthService.hasSession();
-      final accessToken = authenticated ? await _viewAuthService.accessToken() : null;
-      final playback = await _viewService.createAuthorizedPlayback(
-        contentId: widget.item.id,
-        accessToken: accessToken,
-      );
+      final playback = await _requestPlaybackAuthorization();
       final replacement = VideoPlayerController.networkUrl(
         Uri.parse(playback.url),
         httpHeaders: playback.headers,
