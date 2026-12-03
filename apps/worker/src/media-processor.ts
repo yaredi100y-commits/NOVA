@@ -25,6 +25,51 @@ type Probe = {
 };
 class PermanentMediaError extends Error {}
 
+/** Validate the complete encrypted HLS VOD package before uploading any objects. */
+export async function validateHlsPackage(hlsDir: string): Promise<void> {
+  const playlistPath = join(hlsDir, 'index.m3u8');
+  const keyPath = join(hlsDir, 'encryption.key');
+  let playlist: string;
+  try {
+    playlist = await fs.readFile(playlistPath, 'utf8');
+  } catch {
+    throw new PermanentMediaError('HLS playlist is missing or unreadable');
+  }
+  if (!playlist.startsWith('#EXTM3U') || !playlist.includes('#EXT-X-ENDLIST')) {
+    throw new PermanentMediaError('HLS VOD playlist is incomplete');
+  }
+  if (!/^#EXT-X-KEY:METHOD=AES-128,URI="encryption\\.key"(?:,|$)/m.test(playlist)) {
+    throw new PermanentMediaError('HLS playlist does not reference the expected AES-128 key');
+  }
+  let key: Buffer;
+  try {
+    key = await fs.readFile(keyPath);
+  } catch {
+    throw new PermanentMediaError('HLS encryption key is missing or unreadable');
+  }
+  if (key.length !== 16) {
+    throw new PermanentMediaError('HLS AES-128 key must contain exactly 16 bytes');
+  }
+
+  const segments = playlist.split(/\\r?\\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !line.startsWith('#'));
+  if (segments.length === 0 || segments.some((name) => !/^segment_\\d{5}\\.ts$/.test(name))) {
+    throw new PermanentMediaError('HLS playlist contains missing or unsafe segment references');
+  }
+  for (const name of segments) {
+    let stats;
+    try {
+      stats = await fs.stat(join(hlsDir, name));
+    } catch {
+      throw new PermanentMediaError('HLS playlist references a missing segment');
+    }
+    if (!stats.isFile() || stats.size === 0) {
+      throw new PermanentMediaError('HLS playlist references an empty or invalid segment');
+    }
+  }
+}
+
 const signatures: Record<string, string[]> = {
   'image/jpeg': ['image/jpeg'], 'image/png': ['image/png'], 'image/webp': ['image/webp'],
   'video/mp4': ['video/mp4'], 'video/webm': ['video/webm'],
@@ -244,6 +289,7 @@ export class MediaProcessor {
             '-hls_segment_filename', join(hlsDir, 'segment_%05d.ts'),
             '-f', 'hls', join(hlsDir, 'index.m3u8'),
           ]);
+          await validateHlsPackage(hlsDir);
           const hlsPrefix = `processed/${asset.owner_id}/${asset.id}/hls`;
           hlsObjectPrefix = `${hlsPrefix}/`;
           hlsEncryptionKeyObjectKey = `${hlsPrefix}/encryption.key`;
