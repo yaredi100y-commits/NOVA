@@ -38,7 +38,7 @@ async function main() {
   await waitFor(async () => {
     const { response, data } = await jsonRequest(`${API}/health`);
     return response.ok && data?.status === 'ok';
-  }, 'NOVA API health');
+  }, 'WINNA API health');
 
   await waitFor(async () => {
     const response = await fetch(`${MAILPIT}/api/v1/messages?limit=1`);
@@ -46,7 +46,7 @@ async function main() {
   }, 'Mailpit email test service');
 
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const email = `nova.integration.${suffix}@example.test`;
+  const email = `winna.integration.${suffix}@example.test`;
   const password = 'Nova-Test9!Pass';
   const dateOfBirth = '2000-01-01';
   const username = `nova_${suffix.replace(/[^a-z0-9_]/gi, '').slice(-20)}`;
@@ -75,7 +75,7 @@ async function main() {
 
   const registration = await jsonRequest(`${API}/auth/register`, {
     method: 'POST',
-    body: { email, password, displayName: 'NOVA Integration', username, dateOfBirth, termsAccepted: true, privacyAccepted: true },
+    body: { email, password, displayName: 'WINNA Integration', username, dateOfBirth, termsAccepted: true, privacyAccepted: true },
   });
   assert.equal(registration.response.status, 201, JSON.stringify(registration.data));
   assert.equal(registration.data?.user?.status, 'PENDING');
@@ -83,7 +83,7 @@ async function main() {
 
   // Exercise the unique-index race: both requests can pass the preflight
   // lookup, but only one may create the same email/username.
-  const raceEmail = `nova.registration.race.${suffix}@example.test`;
+  const raceEmail = `winna.registration.race.${suffix}@example.test`;
   const raceUsername = `race_${username.slice(-16)}`;
   const raceBody = {
     email: raceEmail,
@@ -91,7 +91,7 @@ async function main() {
     dateOfBirth,
     termsAccepted: true,
     privacyAccepted: true,
-    displayName: 'NOVA Registration Race',
+    displayName: 'WINNA Registration Race',
     username: raceUsername,
   };
   const raceResults = await Promise.all([
@@ -344,12 +344,12 @@ async function main() {
     const allowed = await jsonRequest(`${API}/auth/register`, {
       method: 'POST',
       body: {
-        email: `nova.rate-limit.${suffix}-${index}@example.test`,
+        email: `winna.rate-limit.${suffix}-${index}@example.test`,
         password,
         dateOfBirth,
         termsAccepted: true,
         privacyAccepted: true,
-        displayName: 'NOVA Rate Limit',
+        displayName: 'WINNA Rate Limit',
         username: `limit_${suffix.replace(/[^a-z0-9]/gi, '').slice(-12)}_${index}`,
       },
     });
@@ -358,12 +358,12 @@ async function main() {
   const throttled = await jsonRequest(`${API}/auth/register`, {
     method: 'POST',
     body: {
-      email: `nova.rate-limit.blocked.${suffix}@example.test`,
+      email: `winna.rate-limit.blocked.${suffix}@example.test`,
       password,
       dateOfBirth,
       termsAccepted: true,
       privacyAccepted: true,
-      displayName: 'NOVA Rate Limit Blocked',
+      displayName: 'WINNA Rate Limit Blocked',
       username: `blocked_${suffix.replace(/[^a-z0-9]/gi, '').slice(-16)}`,
     },
   });
@@ -371,7 +371,7 @@ async function main() {
   assert.equal(throttled.data?.retryAfterSeconds > 0, true);
   console.log('PASS: eleventh registration attempt from the same source IP is rate-limited');
 
-  console.log('NOVA REAL API INTEGRATION: ALL CHECKS PASSED');
+  console.log('WINNA REAL API INTEGRATION: ALL CHECKS PASSED');
 }
 
 main().catch((error) => {
