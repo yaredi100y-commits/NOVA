@@ -17,6 +17,7 @@ class _WinnaContentDetailScreenState extends State<WinnaContentDetailScreen> {
   final _service = WinnaContentDetailService();
   late Future<PublicContentItem> _future;
   VideoPlayerController? _video;
+  bool _videoLoading = false;
   final PublicFeedService _playbackService = PublicFeedService();
   final WinnaAuthService _authService = WinnaAuthService();
   final AudioPlayer _audio = AudioPlayer();
@@ -26,7 +27,8 @@ class _WinnaContentDetailScreenState extends State<WinnaContentDetailScreen> {
   @override
   void initState() { super.initState(); _future = _service.fetch(widget.contentId); }
   Future<void> _prepareVideo() async {
-    if (_video != null) return;
+    if (_video != null || _videoLoading) return;
+    _videoLoading = true;
     try {
       final accessToken = await _authService.accessToken();
       final playback = await _playbackService.createAuthorizedPlayback(
@@ -39,8 +41,12 @@ class _WinnaContentDetailScreenState extends State<WinnaContentDetailScreen> {
       );
       _video = controller;
       await controller.initialize();
-      if (mounted) setState(() {});
-    } catch (_) { if (mounted) setState(() => _mediaError = 'Video could not be played.'); }
+      if (mounted) setState(() => _videoLoading = false);
+      else await controller.dispose();
+    } catch (_) {
+      _videoLoading = false;
+      if (mounted) setState(() => _mediaError = 'Video could not be played.');
+    }
   }
   Future<void> _toggleAudio(String url) async {
     try {
