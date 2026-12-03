@@ -32,6 +32,7 @@ export default function () {
   const payload = JSON.stringify({
     email: `nova-load-${unique}@example.test`,
     password: __ENV.TEST_PASSWORD || 'NOVA-Load-Test-Only-2026!',
+    dateOfBirth: '2000-01-01',
     termsAccepted: true,
     privacyAccepted: true,
     displayName: `NOVA Load ${__VU}`,
