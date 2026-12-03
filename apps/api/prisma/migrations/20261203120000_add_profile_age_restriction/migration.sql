@@ -1,0 +1,2 @@
+ALTER TABLE "profiles"
+ADD COLUMN "is_age_restricted" BOOLEAN NOT NULL DEFAULT FALSE;
