@@ -837,7 +837,9 @@ class _HomeTabState extends State<_HomeTab> {
   Future<void> _recordGuestHomeView(String contentId) async {
     if (!_guestViewsReady || contentId.isEmpty || _guestGatePending || _guestViewedIds.contains(contentId)) return;
     var authenticated = false;
-    try { authenticated = await WinnaAuthService().hasSession(); } catch (_) {}
+    final authService = WinnaAuthService();
+    try { authenticated = await authService.hasSession(); } catch (_) {}
+    finally { authService.close(); }
     if (!mounted || authenticated) return;
     if (_guestViewedIds.length >= _guestViewLimit) {
       _guestGatePending = true;
