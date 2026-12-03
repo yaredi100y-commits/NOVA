@@ -10,6 +10,6 @@ export class ResetPasswordDto {
   code!: string;
 
   @IsString()
-  @Length(12, 128)
+  @Length(12, 72)
   newPassword!: string;
 }
