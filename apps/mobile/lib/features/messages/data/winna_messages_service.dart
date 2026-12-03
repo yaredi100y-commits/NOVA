@@ -154,7 +154,7 @@ class WinnaMessagesService {
       final lifetime = int.tryParse(decoded['expiresInSeconds']?.toString() ?? '') ?? 0;
       if (decoded['playbackType'] != 'HLS' || playlist == null ||
           playlist.scheme != 'https' || playlist.host.isEmpty ||
-          cookie.isEmpty || cookie.contains('\\r') || cookie.contains('\\n') ||
+          cookie.isEmpty || cookie.contains('\r') || cookie.contains('\n') ||
           lifetime < 30 || lifetime > 86400) {
         throw const WinnaMessageException('The server returned invalid Inbox playback credentials.');
       }
@@ -220,7 +220,7 @@ class WinnaMessagesService {
           if (_closed) break;
           if (line.isEmpty) {
             if (dataLines.isNotEmpty) {
-              final raw = dataLines.join('\\n');
+              final raw = dataLines.join('\n');
               try {
                 final decoded = jsonDecode(raw);
                 if (decoded is Map) {
