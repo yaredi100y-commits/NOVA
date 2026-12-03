@@ -801,6 +801,7 @@ class _HomeTabState extends State<_HomeTab> {
   final Set<String> _guestViewedIds = <String>{};
   bool _guestViewsReady = false;
   bool _guestGatePending = false;
+  Future<void> _guestViewQueue = Future<void>.value();
 
   @override
   void didUpdateWidget(covariant _HomeTab oldWidget) {
@@ -851,13 +852,21 @@ class _HomeTabState extends State<_HomeTab> {
     if (WinnaApiConfig.isConfigured) _loadFirstPage();
   }
 
-  Future<void> _recordGuestHomeView(String contentId) async {
+  Future<void> _recordGuestHomeView(String contentId) {
+    // Serialize view events so simultaneous visible cards cannot exceed the
+    // guest quota or overwrite a newer secure-storage snapshot.
+    final operation = _guestViewQueue.then((_) => _recordGuestHomeViewSerial(contentId));
+    _guestViewQueue = operation.catchError((Object _) {});
+    return operation;
+  }
+
+  Future<void> _recordGuestHomeViewSerial(String contentId) async {
     if (!_guestViewsReady || contentId.isEmpty || _guestGatePending || _guestViewedIds.contains(contentId)) return;
     var authenticated = false;
     final authService = WinnaAuthService();
     try { authenticated = await authService.hasSession(); } catch (_) {}
     finally { authService.close(); }
-    if (!mounted || authenticated) return;
+    if (!mounted || authenticated || _guestViewedIds.contains(contentId)) return;
     if (_guestViewedIds.length >= _guestViewLimit) {
       _guestGatePending = true;
       try { await widget.onRequireAuth(); } finally {
@@ -869,7 +878,7 @@ class _HomeTabState extends State<_HomeTab> {
     try {
       await _guestViewStorage.write(key: _guestViewsKey, value: jsonEncode(_guestViewedIds.toList()));
     } catch (_) {
-      // Keep the current-session count even if persistence is unavailable.
+      // Keep the current-session count if secure storage is unavailable.
     }
   }
 
