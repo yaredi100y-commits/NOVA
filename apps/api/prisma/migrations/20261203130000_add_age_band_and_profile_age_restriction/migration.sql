@@ -1,7 +1,11 @@
-CREATE TYPE "AgeBand" AS ENUM ('UNDER_18', 'ADULT');
+DO $$ BEGIN
+  CREATE TYPE "AgeBand" AS ENUM ('UNDER_18', 'ADULT');
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END $$;
 
 ALTER TABLE "users"
-ADD COLUMN "age_band" "AgeBand";
+ADD COLUMN IF NOT EXISTS "age_band" "AgeBand";
 
 ALTER TABLE "profiles"
-ADD COLUMN "is_age_restricted" BOOLEAN NOT NULL DEFAULT FALSE;
+ADD COLUMN IF NOT EXISTS "is_age_restricted" BOOLEAN NOT NULL DEFAULT FALSE;
