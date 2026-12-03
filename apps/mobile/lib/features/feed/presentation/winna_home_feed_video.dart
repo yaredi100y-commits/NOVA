@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import '../data/public_feed_service.dart';
+import '../../auth/data/winna_auth_service.dart';
 
 /// Plays the Home-feed video that occupies the largest visible area.
 /// Only one feed video can play at a time.
@@ -41,6 +42,8 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
   }
 
   VideoPlayerController? _controller;
+  final PublicFeedService _playbackService = PublicFeedService();
+  final WinnaAuthService _authService = WinnaAuthService();
   bool _visibleEnough = false;
   bool _loading = false;
   bool _userPaused = false;
@@ -108,8 +111,7 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
 
   Future<void> _activate() async {
     if (!mounted || !widget.isVisible || !_visibleEnough || _userPaused) return;
-    final url = widget.item.mediaUrl;
-    if (url == null || url.isEmpty) return;
+    if (widget.item.type != 'VIDEO') return;
     final previous = _activePlayer;
     if (previous != null && previous != this) previous._pause();
     _activePlayer = this;
@@ -118,7 +120,15 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
       if (_loading) return;
       setState(() { _loading = true; _error = null; });
       try {
-        final controller = VideoPlayerController.networkUrl(Uri.parse(url));
+        final accessToken = await _authService.accessToken();
+        final playback = await _playbackService.createAuthorizedPlayback(
+          contentId: widget.item.id,
+          accessToken: accessToken,
+        );
+        final controller = VideoPlayerController.networkUrl(
+          Uri.parse(playback.url),
+          httpHeaders: playback.headers,
+        );
         await controller.initialize();
         await controller.setLooping(true);
         await controller.setVolume(_soundOn ? 1 : 0);
@@ -193,6 +203,7 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
     _players.remove(this);
     if (identical(_activePlayer, this)) _activePlayer = null;
     _controller?.dispose();
+    _playbackService.close();
     super.dispose();
   }
 
