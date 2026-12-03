@@ -1710,7 +1710,7 @@ class _ListenTabState extends State<_ListenTab>
 
   @override
   void dispose() {
-    _playbackRenewalTimer?.cancel();
+
     _appRouteObserver.unsubscribe(this);
     _subscribedRoute = null;
     WidgetsBinding.instance.removeObserver(this);
