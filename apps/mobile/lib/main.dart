@@ -566,7 +566,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingO
     await _startRealtimeEvents();
     await _refreshUnreadNotificationCount();
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => _WinnaInboxHubScreen(initialTab: initialTab, initialConversationId: initialConversationId, onOpenFollowRequests: _openFollowRequestsFromInbox),
+      builder: (_) => _WinnaInboxHubScreen(initialTab: initialTab, initialConversationId: initialConversationId, onOpenFollowRequests: _openFollowRequestsFromInbox, onRequireAuth: _ensureSignedIn),
     ));
   }
 
@@ -3753,7 +3753,7 @@ class _WinnaInboxHubScreen extends StatelessWidget {
       ),
       body: TabBarView(children: [
         WinnaInboxScreen(embedded: true, initialConversationId: initialConversationId),
-        WinnaNotificationsScreen(embedded: true, onOpenFollowRequests: onOpenFollowRequests),
+        WinnaNotificationsScreen(embedded: true, onOpenFollowRequests: onOpenFollowRequests, onRequireAuth: onRequireAuth),
       ]),
     ),
   );
@@ -4178,7 +4178,7 @@ class _ProfileTabState extends State<_ProfileTab> {
 
   Future<void> _openSavedContent() async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => WinnaSavedContentScreen(profileService: _profileService),
+      builder: (_) => WinnaSavedContentScreen(profileService: _profileService, onRequireAuth: widget.onRequireAuth),
     ));
   }
 

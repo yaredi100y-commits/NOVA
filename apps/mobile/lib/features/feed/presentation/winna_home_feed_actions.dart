@@ -113,6 +113,7 @@ class _WinnaHomeFeedActionsState extends State<WinnaHomeFeedActions> {
       builder: (_) => WinnaContentDetailScreen(
         profileService: _profileService,
         contentId: widget.item.id,
+        onRequireAuth: widget.ensureSignedIn,
         openCommentsOnLoad: true,
       ),
     ));

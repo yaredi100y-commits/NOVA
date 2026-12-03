@@ -6,8 +6,9 @@ import 'winna_content_detail_screen.dart';
 const _savedBlue = Color(0xFF20BFFF);
 
 class WinnaSavedContentScreen extends StatefulWidget {
-  const WinnaSavedContentScreen({super.key, required this.profileService});
+  const WinnaSavedContentScreen({super.key, required this.profileService, required this.onRequireAuth});
   final WinnaProfileService profileService;
+  final Future<bool> Function() onRequireAuth;
 
   @override
   State<WinnaSavedContentScreen> createState() => _WinnaSavedContentScreenState();
@@ -89,6 +90,7 @@ class _WinnaSavedContentScreenState extends State<WinnaSavedContentScreen> {
                                   builder: (_) => WinnaContentDetailScreen(
                                     profileService: widget.profileService,
                                     contentId: id,
+                                    onRequireAuth: widget.onRequireAuth,
                                   ),
                                 ),
                               ),
