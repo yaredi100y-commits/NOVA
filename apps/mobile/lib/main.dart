@@ -3396,10 +3396,8 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
       _showError('Download unavailable', 'The creator has not enabled downloads.');
       return;
     }
-    if (widget.item.mediaUrl == null || widget.item.mediaUrl!.isEmpty) {
-      _showError('Download unavailable', 'The media link is not available.');
-      return;
-    }
+    // HLS videos intentionally expose no direct mediaUrl. The authenticated
+    // download endpoint is the source of truth for media availability.
     if (_busy) return;
     setState(() => _busy = true);
     Directory? tempDirectory;
