@@ -1,4 +1,4 @@
-import { IsBoolean, IsEmail, IsString, Length, Matches, MaxLength, IsTrue } from 'class-validator';
+import { IsBoolean, IsEmail, IsString, Length, Matches, MaxLength, IsIn } from 'class-validator';
 
 export class RegisterDto {
   @IsEmail()
@@ -11,7 +11,7 @@ export class RegisterDto {
   password!: string;
 
   @IsBoolean()
-  @IsTrue()
+  @IsIn([true])
   termsAccepted!: boolean;
 
   @IsBoolean()
