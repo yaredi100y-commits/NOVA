@@ -172,7 +172,7 @@ class _WinnaPublicContentDetailScreenState
                         Center(child: _videoLoading
                             ? const CircularProgressIndicator()
                             : IconButton.filled(
-                                onPressed: () => _prepareVideo(mediaUrl!),
+                                onPressed: _prepareVideo,
                                 icon: const Icon(Icons.play_arrow),
                               )),
                       ]),
