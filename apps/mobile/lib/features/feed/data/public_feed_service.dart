@@ -108,20 +108,6 @@ class PublicFeedPage {
   }
 }
 
-class WatchPlaybackAuthorization {
-  const WatchPlaybackAuthorization({
-    required this.url,
-    required this.headers,
-    required this.expiresInSeconds,
-    this.expiresAt,
-  });
-
-  final String url;
-  final Map<String, String> headers;
-  final int expiresInSeconds;
-  final DateTime? expiresAt;
-}
-
 class PublicFeedService {
   PublicFeedService({http.Client? client, String? baseUrl})
       : _client = client ?? http.Client(),
@@ -187,7 +173,6 @@ class PublicFeedService {
 
 
   /// Requests short-lived HLS access for a signed-in viewer or a public guest.
-  /// The Cookie header is passed to the native player for playlist, segment and key requests.
   Future<WatchPlaybackAuthorization> createAuthorizedPlayback({
     required String contentId,
     String? accessToken,
@@ -321,13 +306,11 @@ class PublicFeedService {
         throw const FormatException('Playback response is missing its HLS playlist.');
       }
       final playlistUri = Uri.tryParse(decoded['playlistUrl'] as String);
-      if (playlistUri == null ||
-          playlistUri.scheme != 'https' ||
-          playlistUri.host.isEmpty) {
+      if (playlistUri == null || playlistUri.scheme != 'https' || playlistUri.host.isEmpty) {
         throw const FormatException('HLS playlist URL must use HTTPS.');
       }
       final cookieHeader = decoded['cookieHeader']?.toString().trim() ?? '';
-      if (cookieHeader.isEmpty || cookieHeader.contains('\r') || cookieHeader.contains('\n')) {
+      if (cookieHeader.isEmpty || cookieHeader.contains('\\r') || cookieHeader.contains('\\n')) {
         throw const FormatException('Playback response is missing valid signed cookies.');
       }
       final expiresAt = DateTime.tryParse(decoded['expiresAt']?.toString() ?? '');
