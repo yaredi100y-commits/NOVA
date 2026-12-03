@@ -70,7 +70,7 @@ class WinnaStoriesService {
     final lifetime = int.tryParse(value['expiresInSeconds']?.toString() ?? '') ?? 0;
     if (value['playbackType'] != 'HLS' || playlist == null ||
         playlist.scheme != 'https' || playlist.host.isEmpty ||
-        cookie.isEmpty || cookie.contains('\\r') || cookie.contains('\\n') ||
+        cookie.isEmpty || cookie.contains('\r') || cookie.contains('\n') ||
         lifetime < 30 || lifetime > 86400) {
       throw const WinnaStoriesException('The server returned invalid Story playback credentials.');
     }
