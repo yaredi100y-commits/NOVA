@@ -7,7 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { getSignedUrl as getCloudFrontSignedUrl } from '@aws-sdk/cloudfront-signer';
+import { getSignedCookies, getSignedUrl as getCloudFrontSignedUrl } from '@aws-sdk/cloudfront-signer';
 import { MediaAssetStatus, MediaPurpose } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { InjectQueue } from '@nestjs/bullmq';
@@ -282,6 +282,57 @@ export class MediaStorageService {
   }
 
 
+  async createHlsPlaybackCredentials(playlistKey: string, objectPrefix: string) {
+    const distributionUrl = this.config.get<string>('CDN_BASE_URL')?.trim();
+    const keyPairId = this.config.get<string>('CDN_KEY_PAIR_ID')?.trim();
+    const configuredPrivateKey = this.config.get<string>('CDN_PRIVATE_KEY');
+    if (!distributionUrl || !keyPairId || !configuredPrivateKey) {
+      throw new InternalServerErrorException('CloudFront playback signing is not configured');
+    }
+    if (
+      !objectPrefix.startsWith('processed/') ||
+      !objectPrefix.endsWith('/') ||
+      objectPrefix.split('/').some((part) => part === '.' || part === '..') ||
+      !playlistKey.startsWith(objectPrefix) ||
+      !playlistKey.endsWith('.m3u8')
+    ) {
+      throw new InternalServerErrorException('HLS storage references are invalid');
+    }
+
+    let base: URL;
+    try {
+      base = new URL(distributionUrl);
+    } catch {
+      throw new InternalServerErrorException('CDN base URL is invalid');
+    }
+    if (base.protocol !== 'https:' || base.username || base.password || base.search || base.hash) {
+      throw new InternalServerErrorException('CDN base URL must be HTTPS without credentials, query, or fragment');
+    }
+
+    const expiresInSeconds = this.ttl('HLS_PLAYBACK_COOKIE_TTL_SECONDS', 300);
+    const expiresAt = new Date(Date.now() + expiresInSeconds * 1000);
+    const privateKey = configuredPrivateKey.replace(/\\n/g, '\n');
+    const encodePath = (key: string) => key.split('/').map((part) => encodeURIComponent(part)).join('/');
+    const basePath = base.pathname.replace(/\/$/, '');
+    const playlistUrl = `${base.origin}${basePath}/${encodePath(playlistKey)}`;
+    const resource = `${base.origin}${basePath}/${encodePath(objectPrefix)}*`;
+    const policy = JSON.stringify({
+      Statement: [{
+        Resource: resource,
+        Condition: { DateLessThan: { 'AWS:EpochTime': Math.floor(expiresAt.getTime() / 1000) } },
+      }],
+    });
+
+    try {
+      const cookies = getSignedCookies({ keyPairId, privateKey, policy });
+      const cookieHeader = Object.entries(cookies).map(([name, value]) => `${name}=${value}`).join('; ');
+      if (!cookieHeader) throw new Error('CloudFront signer returned no cookies');
+      return { playbackType: 'HLS', playlistUrl, cookies, cookieHeader, expiresAt: expiresAt.toISOString(), expiresInSeconds };
+    } catch {
+      throw new InternalServerErrorException('CloudFront playback signing failed');
+    }
+  }
+
   async getReadyProfileImageAsset(ownerId: string, assetId: string, purpose: MediaPurpose) {
     if (purpose !== MediaPurpose.AVATAR && purpose !== MediaPurpose.COVER) {
       throw new BadRequestException('Invalid profile image purpose');
@@ -319,6 +370,7 @@ export class MediaStorageService {
     ownerId: string,
     processedMediaKey: string | null,
     thumbnailKey: string | null,
+    includeMediaUrl = true,
   ) {
     if (!processedMediaKey) {
       throw new NotFoundException('Processed media not found');
@@ -344,7 +396,9 @@ export class MediaStorageService {
 
     const expiresInSeconds = this.ttl('MEDIA_DOWNLOAD_URL_TTL_SECONDS', 300);
     const expiresAt = new Date(Date.now() + expiresInSeconds * 1000);
-    const mediaUrl = await this.createDeliveryUrl(asset.processedObjectKey, expiresInSeconds);
+    const mediaUrl = includeMediaUrl
+      ? await this.createDeliveryUrl(asset.processedObjectKey, expiresInSeconds)
+      : null;
 
     let thumbnailUrl: string | null = null;
     if (thumbnailKey) {
