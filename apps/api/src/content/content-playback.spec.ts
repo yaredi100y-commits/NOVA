@@ -80,4 +80,49 @@ describe('ContentService HLS playback authorization', () => {
     prisma.contentItem.findUnique.mockResolvedValue(video({ author: { id: 'creator-1', status: 'SUSPENDED', deletedAt: null } }));
     await expect(service.createPlaybackAuthorization('viewer-1', 'video-1')).rejects.toBeInstanceOf(NotFoundException);
   });
+
+  it('blocks authenticated viewers whose age is unknown or below the adult band', async () => {
+    prisma.profile.findUnique.mockResolvedValue({ isAgeRestricted: true, isPrivate: false });
+    prisma.user.findUnique.mockResolvedValue({ ageBand: 'TEEN' });
+    await expect(service.createPlaybackAuthorization('viewer-1', 'video-1')).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.mediaAsset.findFirst).not.toHaveBeenCalled();
+
+    prisma.user.findUnique.mockResolvedValue({ ageBand: null });
+    await expect(service.createPlaybackAuthorization('viewer-1', 'video-1')).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.mediaAsset.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('allows an accepted follower to play followers-only content on a private profile', async () => {
+    prisma.profile.findUnique.mockResolvedValue({ isAgeRestricted: false, isPrivate: true });
+    prisma.contentItem.findUnique.mockResolvedValue(video({ visibility: ContentVisibility.FOLLOWERS }));
+    follows.canViewPrivateProfile.mockResolvedValue(true);
+    prisma.followRequest.findFirst.mockResolvedValue({ id: 'follow-1' });
+
+    await expect(service.createPlaybackAuthorization('viewer-1', 'video-1')).resolves.toMatchObject({ playbackType: 'HLS' });
+    expect(prisma.followRequest.findFirst).toHaveBeenCalledWith({
+      where: { senderId: 'viewer-1', recipientId: 'creator-1', status: 'ACCEPTED' },
+      select: { id: true },
+    });
+  });
+
+  it('blocks non-followers from private profiles and followers-only content', async () => {
+    prisma.profile.findUnique.mockResolvedValue({ isAgeRestricted: false, isPrivate: true });
+    follows.canViewPrivateProfile.mockResolvedValue(false);
+    await expect(service.createPlaybackAuthorization('viewer-1', 'video-1')).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.mediaAsset.findFirst).not.toHaveBeenCalled();
+
+    prisma.profile.findUnique.mockResolvedValue({ isAgeRestricted: false, isPrivate: false });
+    follows.canViewPrivateProfile.mockResolvedValue(true);
+    prisma.contentItem.findUnique.mockResolvedValue(video({ visibility: ContentVisibility.FOLLOWERS }));
+    prisma.followRequest.findFirst.mockResolvedValue(null);
+    await expect(service.createPlaybackAuthorization('viewer-1', 'video-1')).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.mediaAsset.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('allows the creator to play their own private video without follower checks', async () => {
+    prisma.contentItem.findUnique.mockResolvedValue(video({ visibility: ContentVisibility.PRIVATE }));
+    await expect(service.createPlaybackAuthorization('creator-1', 'video-1')).resolves.toMatchObject({ playbackType: 'HLS' });
+    expect(prisma.profile.findUnique).not.toHaveBeenCalled();
+    expect(follows.canViewPrivateProfile).not.toHaveBeenCalled();
+  });
 });
