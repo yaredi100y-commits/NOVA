@@ -60,6 +60,7 @@ class WinnaAuthService {
     required String password,
     required String displayName,
     required String username,
+    required String dateOfBirth,
     required bool termsAccepted,
     required bool privacyAccepted,
   }) async {
@@ -68,6 +69,7 @@ class WinnaAuthService {
       'password': password,
       'displayName': displayName.trim(),
       'username': username.trim(),
+      'dateOfBirth': dateOfBirth,
       'termsAccepted': termsAccepted,
       'privacyAccepted': privacyAccepted,
     });
