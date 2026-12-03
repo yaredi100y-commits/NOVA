@@ -1,0 +1,155 @@
+{
+  "contractVersion": "1",
+  "basePath": "/api/v1",
+  "auth": {
+    "method": "POST",
+    "endpoints": [
+      {
+        "path": "auth/register",
+        "apiRoute": "register",
+        "mobilePath": "auth/register",
+        "webPath": "auth/register",
+        "requiredRequestFields": [
+          "email",
+          "password",
+          "displayName",
+          "username",
+          "dateOfBirth",
+          "termsAccepted",
+          "privacyAccepted"
+        ]
+      },
+      {
+        "path": "auth/verify-email",
+        "apiRoute": "verify-email",
+        "mobilePath": "auth/verify-email",
+        "webPath": "auth/verify-email",
+        "requiredRequestFields": [
+          "email",
+          "code"
+        ],
+        "responseFields": [
+          "accessToken",
+          "refreshToken"
+        ]
+      },
+      {
+        "path": "auth/resend-verification",
+        "apiRoute": "resend-verification",
+        "mobilePath": "auth/resend-verification",
+        "webPath": "auth/resend-verification"
+      },
+      {
+        "path": "auth/password/forgot",
+        "apiRoute": "password/forgot",
+        "mobilePath": "auth/password/forgot",
+        "webPath": "auth/password/forgot",
+        "requiredRequestFields": [
+          "email"
+        ]
+      },
+      {
+        "path": "auth/password/reset",
+        "apiRoute": "password/reset",
+        "mobilePath": "auth/password/reset",
+        "webPath": "auth/password/reset",
+        "requiredRequestFields": [
+          "email",
+          "code",
+          "newPassword"
+        ]
+      },
+      {
+        "path": "auth/login",
+        "apiRoute": "login",
+        "mobilePath": "auth/login",
+        "webPath": "auth/login",
+        "requiredRequestFields": [
+          "email",
+          "password"
+        ],
+        "responseFields": [
+          "accessToken",
+          "refreshToken"
+        ]
+      },
+      {
+        "path": "auth/refresh",
+        "apiRoute": "refresh",
+        "mobilePath": "auth/refresh",
+        "webPath": "auth/refresh",
+        "requiredRequestFields": [
+          "refreshToken"
+        ],
+        "responseFields": [
+          "accessToken",
+          "refreshToken"
+        ]
+      },
+      {
+        "path": "auth/logout",
+        "apiRoute": "logout",
+        "mobilePath": "auth/logout",
+        "webPath": "auth/logout",
+        "requiredRequestFields": [
+          "refreshToken"
+        ]
+      }
+    ]
+  },
+  "feed": {
+    "public": {
+      "method": "GET",
+      "path": "content/public/feed",
+      "apiRoute": "public/feed",
+      "mobilePath": "content/public/feed",
+      "webPath": "content/public/feed",
+      "queryFields": [
+        "type",
+        "cursor",
+        "limit",
+        "mode"
+      ],
+      "response": {
+        "required": [
+          "items"
+        ],
+        "optional": [
+          "nextCursor"
+        ],
+        "itemRequired": [
+          "id"
+        ],
+        "itemOptional": [
+          "type",
+          "title",
+          "body",
+          "author",
+          "media"
+        ]
+      },
+      "webQueryFields": [
+        "cursor",
+        "limit",
+        "mode"
+      ]
+    },
+    "authenticated": {
+      "method": "GET",
+      "path": "content/feed",
+      "apiRoute": "feed",
+      "mobilePath": "content/feed",
+      "queryFields": [
+        "type",
+        "cursor",
+        "limit",
+        "mode"
+      ]
+    }
+  },
+  "errors": {
+    "statusField": "statusCode",
+    "messageField": "message",
+    "errorField": "error"
+  }
+}
