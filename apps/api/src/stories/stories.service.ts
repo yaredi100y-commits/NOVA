@@ -38,7 +38,7 @@ export class StoriesService {
     expiry: StoryExpiry;
     publishedAt: Date;
     expiresAt: Date;
-    mediaAsset: { processedObjectKey: string | null; thumbnailObjectKey: string | null };
+    mediaAsset: { processedObjectKey: string | null; thumbnailObjectKey: string | null; mimeType: string };
     user: { profile: { displayName: string; username: string; avatarObjectKey: string | null } | null };
   }, hasViewed = false, isOwner = false, viewCount = 0, isLive = false) {
     if (!story.mediaAsset.processedObjectKey) throw new NotFoundException('Story media is unavailable');
@@ -65,9 +65,10 @@ export class StoriesService {
       publishedAt: story.publishedAt,
       expiresAt: story.expiresAt,
       remainingMilliseconds: Math.max(0, story.expiresAt.getTime() - Date.now()),
-      mediaUrl: delivery.mediaUrl,
+      // Never expose the legacy MP4 delivery URL for Story videos; video playback must use the authorized HLS route.
+      mediaUrl: story.mediaAsset.mimeType.startsWith('video/') ? null : delivery.mediaUrl,
       thumbnailUrl: delivery.thumbnailUrl,
-      mimeType: delivery.mimeType,
+      mimeType: story.mediaAsset.mimeType,
       profile: story.user.profile
         ? {
             displayName: story.user.profile.displayName,
@@ -109,7 +110,7 @@ export class StoriesService {
         expiresAt,
       },
       include: {
-        mediaAsset: { select: { processedObjectKey: true, thumbnailObjectKey: true } },
+        mediaAsset: { select: { processedObjectKey: true, thumbnailObjectKey: true, mimeType: true } },
         user: { select: { profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } },
       },
     });
@@ -122,7 +123,7 @@ export class StoriesService {
       where: { userId, expiresAt: { gt: now } },
       orderBy: { publishedAt: 'desc' },
       include: {
-        mediaAsset: { select: { processedObjectKey: true, thumbnailObjectKey: true } },
+        mediaAsset: { select: { processedObjectKey: true, thumbnailObjectKey: true, mimeType: true } },
         user: { select: { profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } },
       },
     });
@@ -167,7 +168,7 @@ export class StoriesService {
       orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
       take: 100,
       include: {
-        mediaAsset: { select: { processedObjectKey: true, thumbnailObjectKey: true } },
+        mediaAsset: { select: { processedObjectKey: true, thumbnailObjectKey: true, mimeType: true } },
         user: { select: { profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } },
       },
     });
