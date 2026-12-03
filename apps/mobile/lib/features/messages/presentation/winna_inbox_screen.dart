@@ -973,7 +973,6 @@ class _WinnaAttachmentViewState extends State<_WinnaAttachmentView> {
   @override
   Widget build(BuildContext context) {
     final item = widget.attachment;
-    if (item.downloadUrl.isEmpty) return Text(item.fileName, style: const TextStyle(color: Colors.black54));
     if (item.kind == 'IMAGE') {
       return ClipRRect(
         borderRadius: BorderRadius.circular(12),
@@ -1001,6 +1000,7 @@ class _WinnaAttachmentViewState extends State<_WinnaAttachmentView> {
         },
       );
     }
+    if (item.downloadUrl.isEmpty) return Text(item.fileName, style: const TextStyle(color: Colors.black54));
     if (item.kind == 'AUDIO') {
       return Row(mainAxisSize: MainAxisSize.min, children: [
         IconButton(onPressed: _toggleAudio, icon: Icon(_audioPlaying ? Icons.pause_circle : Icons.play_circle, color: _winnaBlue, size: 32)),
