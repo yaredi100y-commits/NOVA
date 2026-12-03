@@ -105,7 +105,12 @@ async function main() {
     body: { email, code: verificationCode },
   });
   assert.equal(verification.response.status, 201, JSON.stringify(verification.data));
-  console.log('PASS: email verification consumes the emailed one-time code');
+  assert.ok(verification.data?.accessToken, 'email verification must create an access token');
+  assert.ok(verification.data?.refreshToken, 'email verification must create a persisted refresh session');
+  const verifiedMe = await jsonRequest(`${API}/auth/me`, { token: verification.data.accessToken });
+  assert.equal(verifiedMe.response.status, 200, JSON.stringify(verifiedMe.data));
+  assert.equal(verifiedMe.data?.userId, registration.data.user.id);
+  console.log('PASS: email verification consumes the code and creates an authenticated session');
 
   const login = await jsonRequest(`${API}/auth/login`, {
     method: 'POST',
