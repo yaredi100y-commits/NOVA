@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:file_picker/file_picker.dart';
 import 'features/push/data/winna_push_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:gal/gal.dart';
 import 'package:file_saver/file_saver.dart';
 import 'package:http/http.dart' as http;
@@ -356,6 +358,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingO
           builder: (_) => profile_detail.WinnaContentDetailScreen(
             profileService: profileService,
             contentId: target['contentId'].toString(),
+            onRequireAuth: _ensureSignedIn,
             openCommentsOnLoad: true,
             focusCommentId: target['rootCommentId']?.toString(),
           ),
@@ -381,6 +384,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingO
             builder: (_) => profile_detail.WinnaContentDetailScreen(
               profileService: profileService,
               contentId: resourceId,
+              onRequireAuth: _ensureSignedIn,
               openCommentsOnLoad: true,
             ),
           ));
@@ -564,7 +568,20 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingO
     await _startRealtimeEvents();
     await _refreshUnreadNotificationCount();
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => _WinnaInboxHubScreen(initialTab: initialTab, initialConversationId: initialConversationId, onOpenFollowRequests: _openFollowRequestsFromInbox),
+      builder: (_) => _WinnaInboxHubScreen(initialTab: initialTab, initialConversationId: initialConversationId, onOpenFollowRequests: _openFollowRequestsFromInbox, onRequireAuth: _ensureSignedIn),
+    ));
+  }
+
+  Future<void> _openHomeSearch() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        appBar: AppBar(title: const Text('Search'), centerTitle: false),
+        body: _DiscoverTab(
+          onRequireAuth: _ensureSignedIn,
+          presenceRevision: _presenceRevision,
+          searchOnly: true,
+        ),
+      ),
     ));
   }
 
@@ -576,7 +593,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingO
       _DiscoverTab(onRequireAuth: _ensureSignedIn, presenceRevision: _presenceRevision),
       _WatchTab(isVisible: _selectedIndex == 2, ensureSignedIn: _ensureSignedIn, presenceRevision: _presenceRevision),
       _ListenTab(isVisible: _selectedIndex == 3),
-      _ProfileTab(key: ValueKey(_profileRefreshKey), locale: widget.locale, onLocaleChanged: widget.onLocaleChanged, onOpenAccount: _openAccount, authService: _authService, onSessionChanged: _profileSessionChanged),
+      _ProfileTab(key: ValueKey(_profileRefreshKey), locale: widget.locale, onLocaleChanged: widget.onLocaleChanged, onOpenAccount: _openAccount, authService: _authService, onSessionChanged: _profileSessionChanged, onRequireAuth: _ensureSignedIn),
     ];
 
     return Scaffold(
@@ -585,6 +602,12 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingO
               automaticallyImplyLeading: false,
               title: const SizedBox.shrink(),
               actions: [
+                IconButton(
+                  key: const ValueKey('open_home_search'),
+                  tooltip: 'Search content',
+                  onPressed: _openHomeSearch,
+                  icon: const Icon(Icons.search_rounded, size: 27, color: _blue),
+                ),
                 IconButton(
                   key: const ValueKey('open_inbox'),
                   tooltip: 'Inbox and notifications',
@@ -772,6 +795,13 @@ class _HomeTabState extends State<_HomeTab> {
   bool _isLoadingInitial = false;
   bool _isLoadingMore = false;
   bool _hasLoaded = false;
+  static const _guestViewsKey = 'winna_guest_home_viewed_ids_v1';
+  static const _guestViewLimit = 20;
+  static const FlutterSecureStorage _guestViewStorage = FlutterSecureStorage();
+  final Set<String> _guestViewedIds = <String>{};
+  bool _guestViewsReady = false;
+  bool _guestGatePending = false;
+  Future<void> _guestViewQueue = Future<void>.value();
 
   @override
   void didUpdateWidget(covariant _HomeTab oldWidget) {
@@ -802,7 +832,54 @@ class _HomeTabState extends State<_HomeTab> {
     super.initState();
     _feedService = PublicFeedService();
     _scrollController.addListener(_handleFeedScroll);
+    unawaited(_initializeGuestViews());
+  }
+
+  Future<void> _initializeGuestViews() async {
+    try {
+      final stored = await _guestViewStorage.read(key: _guestViewsKey);
+      if (stored != null && stored.isNotEmpty) {
+        final decoded = jsonDecode(stored);
+        if (decoded is List) {
+          _guestViewedIds.addAll(decoded.map((value) => value.toString()).where((id) => id.isNotEmpty));
+        }
+      }
+    } catch (_) {
+      // If secure storage is unavailable, the in-memory limit still applies.
+    }
+    if (!mounted) return;
+    setState(() => _guestViewsReady = true);
     if (WinnaApiConfig.isConfigured) _loadFirstPage();
+  }
+
+  Future<void> _recordGuestHomeView(String contentId) {
+    // Serialize view events so simultaneous visible cards cannot exceed the
+    // guest quota or overwrite a newer secure-storage snapshot.
+    final operation = _guestViewQueue.then((_) => _recordGuestHomeViewSerial(contentId));
+    _guestViewQueue = operation.catchError((Object _) {});
+    return operation;
+  }
+
+  Future<void> _recordGuestHomeViewSerial(String contentId) async {
+    if (!_guestViewsReady || contentId.isEmpty || _guestGatePending || _guestViewedIds.contains(contentId)) return;
+    var authenticated = false;
+    final authService = WinnaAuthService();
+    try { authenticated = await authService.hasSession(); } catch (_) {}
+    finally { authService.close(); }
+    if (!mounted || authenticated || _guestViewedIds.contains(contentId)) return;
+    if (_guestViewedIds.length >= _guestViewLimit) {
+      _guestGatePending = true;
+      try { await widget.onRequireAuth(); } finally {
+        if (mounted) _guestGatePending = false;
+      }
+      return;
+    }
+    _guestViewedIds.add(contentId);
+    try {
+      await _guestViewStorage.write(key: _guestViewsKey, value: jsonEncode(_guestViewedIds.toList()));
+    } catch (_) {
+      // Keep the current-session count if secure storage is unavailable.
+    }
   }
 
   void _handleFeedScroll() {
@@ -921,7 +998,14 @@ class _HomeTabState extends State<_HomeTab> {
       ));
     }
     return Column(children: [
-      ..._feedItems.map((item) => _PublicPostCard(item: item, scrollController: _scrollController, isVisible: widget.isVisible, onRequireAuth: widget.onRequireAuth)),
+      ..._feedItems.map((item) => _GuestViewTrackedPostCard(
+        key: ValueKey('guest_view_${item.id}'),
+        itemId: item.id,
+        scrollController: _scrollController,
+        enabled: widget.isVisible,
+        onViewed: _recordGuestHomeView,
+        child: _PublicPostCard(item: item, scrollController: _scrollController, isVisible: widget.isVisible, onRequireAuth: widget.onRequireAuth),
+      )),
       if (_isLoadingMore)
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 18),
@@ -1004,6 +1088,80 @@ class _HomeTabState extends State<_HomeTab> {
       ),
     );
   }
+}
+
+class _GuestViewTrackedPostCard extends StatefulWidget {
+  const _GuestViewTrackedPostCard({
+    super.key,
+    required this.itemId,
+    required this.scrollController,
+    required this.enabled,
+    required this.onViewed,
+    required this.child,
+  });
+
+  final String itemId;
+  final ScrollController scrollController;
+  final bool enabled;
+  final Future<void> Function(String contentId) onViewed;
+  final Widget child;
+
+  @override
+  State<_GuestViewTrackedPostCard> createState() => _GuestViewTrackedPostCardState();
+}
+
+class _GuestViewTrackedPostCardState extends State<_GuestViewTrackedPostCard> {
+  bool _reported = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.scrollController.addListener(_scheduleCheck);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkVisibility());
+  }
+
+  @override
+  void didUpdateWidget(covariant _GuestViewTrackedPostCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.scrollController != widget.scrollController) {
+      oldWidget.scrollController.removeListener(_scheduleCheck);
+      widget.scrollController.addListener(_scheduleCheck);
+    }
+    if (oldWidget.itemId != widget.itemId) _reported = false;
+    _scheduleCheck();
+  }
+
+  void _scheduleCheck() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _checkVisibility();
+    });
+  }
+
+  void _checkVisibility() {
+    if (!mounted || _reported || !widget.enabled || !widget.scrollController.hasClients) return;
+    final render = context.findRenderObject();
+    if (render is! RenderBox || !render.hasSize) return;
+    final top = render.localToGlobal(Offset.zero).dy;
+    final bottom = top + render.size.height;
+    final media = MediaQuery.of(context);
+    final visibleTop = media.padding.top;
+    final visibleBottom = media.size.height - media.padding.bottom - 80;
+    final visibleHeight = (bottom.clamp(visibleTop, visibleBottom) -
+        top.clamp(visibleTop, visibleBottom)).clamp(0.0, render.size.height);
+    if (render.size.height > 0 && visibleHeight / render.size.height >= 0.5) {
+      _reported = true;
+      unawaited(widget.onViewed(widget.itemId));
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.scrollController.removeListener(_scheduleCheck);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _PublicPostCard extends StatelessWidget {
@@ -1241,10 +1399,11 @@ class _HomeFeatureCard extends StatelessWidget {
 }
 
 class _DiscoverTab extends StatefulWidget {
-  const _DiscoverTab({required this.onRequireAuth, required this.presenceRevision});
+  const _DiscoverTab({required this.onRequireAuth, required this.presenceRevision, this.searchOnly = false});
 
   final Future<bool> Function() onRequireAuth;
   final int presenceRevision;
+  final bool searchOnly;
 
   @override
   State<_DiscoverTab> createState() => _DiscoverTabState();
@@ -1261,6 +1420,9 @@ class _DiscoverTabState extends State<_DiscoverTab> {
 
   late final PublicFeedService _service;
   final TextEditingController _search = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
+  bool _searchEnabled = false;
+  bool _searchAuthPending = false;
   String? _type;
   String _selectedCategory = 'All';
   Future<PublicFeedPage>? _future;
@@ -1303,8 +1465,11 @@ class _DiscoverTabState extends State<_DiscoverTab> {
   @override
   void didUpdateWidget(covariant _DiscoverTab oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.presenceRevision != widget.presenceRevision && WinnaApiConfig.isConfigured) {
-      _load();
+    if (oldWidget.presenceRevision != widget.presenceRevision) {
+      _searchEnabled = false;
+      _search.clear();
+      _searchFocusNode.unfocus();
+      if (WinnaApiConfig.isConfigured) _load();
     }
   }
 
@@ -1320,6 +1485,7 @@ class _DiscoverTabState extends State<_DiscoverTab> {
   @override
   void dispose() {
     _search.dispose();
+    _searchFocusNode.dispose();
     _service.close();
     super.dispose();
   }
@@ -1331,7 +1497,7 @@ class _DiscoverTabState extends State<_DiscoverTab> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
         children: [
-          Row(
+          if (!widget.searchOnly) Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               const Expanded(
@@ -1359,6 +1525,18 @@ class _DiscoverTabState extends State<_DiscoverTab> {
           const SizedBox(height: 16),
           TextField(
             controller: _search,
+            focusNode: _searchFocusNode,
+            readOnly: !_searchEnabled,
+            onTap: _searchEnabled ? null : () async {
+              if (_searchAuthPending) return;
+              _searchAuthPending = true;
+              FocusScope.of(context).unfocus();
+              final signedIn = await widget.onRequireAuth();
+              _searchAuthPending = false;
+              if (!mounted || !signedIn) return;
+              setState(() => _searchEnabled = true);
+              _searchFocusNode.requestFocus();
+            },
             decoration: InputDecoration(
               hintText: 'Search posts or creators',
               prefixIcon: const Icon(Icons.search, color: _blue),
@@ -1373,7 +1551,7 @@ class _DiscoverTabState extends State<_DiscoverTab> {
             ),
           ),
           const SizedBox(height: 14),
-          SizedBox(
+          if (!widget.searchOnly) SizedBox(
             height: 42,
             child: ListView(
               scrollDirection: Axis.horizontal,
@@ -1401,7 +1579,7 @@ class _DiscoverTabState extends State<_DiscoverTab> {
             ),
           ),
           const SizedBox(height: 10),
-          SizedBox(
+          if (!widget.searchOnly) SizedBox(
             height: 42,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
@@ -1425,7 +1603,7 @@ class _DiscoverTabState extends State<_DiscoverTab> {
             ),
           ),
           const SizedBox(height: 16),
-          InkWell(
+          if (!widget.searchOnly) InkWell(
             key: const ValueKey('discover_live_hub_card'),
             borderRadius: BorderRadius.circular(18),
             onTap: () async {
@@ -3027,6 +3205,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
                               builder: (_) => WinnaPublicProfileScreen(
                                 profileService: profileService,
                                 username: username,
+                                onRequireAuth: widget.ensureSignedIn,
                               ),
                             ));
                           } finally {
@@ -3364,6 +3543,7 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
       context: context,
       profileService: _service,
       contentId: widget.item.id,
+      onRequireAuth: widget.ensureSignedIn,
     );
     if (!mounted) return;
     setState(() { _loaded = false; _engagement = {}; });
@@ -3716,10 +3896,11 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
 }
 
 class _WinnaInboxHubScreen extends StatelessWidget {
-  const _WinnaInboxHubScreen({this.initialTab = 0, this.initialConversationId, required this.onOpenFollowRequests});
+  const _WinnaInboxHubScreen({this.initialTab = 0, this.initialConversationId, required this.onOpenFollowRequests, required this.onRequireAuth});
   final int initialTab;
   final String? initialConversationId;
   final VoidCallback onOpenFollowRequests;
+  final Future<bool> Function() onRequireAuth;
   @override
   Widget build(BuildContext context) => DefaultTabController(
     length: 2,
@@ -3734,19 +3915,20 @@ class _WinnaInboxHubScreen extends StatelessWidget {
       ),
       body: TabBarView(children: [
         WinnaInboxScreen(embedded: true, initialConversationId: initialConversationId),
-        WinnaNotificationsScreen(embedded: true, onOpenFollowRequests: onOpenFollowRequests),
+        WinnaNotificationsScreen(embedded: true, onOpenFollowRequests: onOpenFollowRequests, onRequireAuth: onRequireAuth),
       ]),
     ),
   );
 }
 
 class _ProfileTab extends StatefulWidget {
-  const _ProfileTab({super.key, required this.locale, required this.onLocaleChanged, required this.onOpenAccount, required this.authService, required this.onSessionChanged});
+  const _ProfileTab({super.key, required this.locale, required this.onLocaleChanged, required this.onOpenAccount, required this.authService, required this.onSessionChanged, required this.onRequireAuth});
   final Locale locale;
   final ValueChanged<Locale> onLocaleChanged;
   final VoidCallback onOpenAccount;
   final WinnaAuthService authService;
   final VoidCallback onSessionChanged;
+  final Future<bool> Function() onRequireAuth;
 
   @override
   State<_ProfileTab> createState() => _ProfileTabState();
@@ -4158,7 +4340,7 @@ class _ProfileTabState extends State<_ProfileTab> {
 
   Future<void> _openSavedContent() async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => WinnaSavedContentScreen(profileService: _profileService),
+      builder: (_) => WinnaSavedContentScreen(profileService: _profileService, onRequireAuth: widget.onRequireAuth),
     ));
   }
 
@@ -4177,6 +4359,7 @@ class _ProfileTabState extends State<_ProfileTab> {
         profileService: _profileService,
         userId: userId,
         relation: relation,
+        onRequireAuth: widget.onRequireAuth,
       ),
     ));
   }
@@ -4253,6 +4436,7 @@ class _ProfileTabState extends State<_ProfileTab> {
               title: Text(playlist['name']?.toString() ?? 'Playlist'),
               subtitle: Text('$count items · ${playlist['visibility'] ?? 'PRIVATE'}'),
               onTap: id.isEmpty ? null : () async {
+                if (!await widget.onRequireAuth() || !mounted) return;
                 await Navigator.of(context).push(MaterialPageRoute<void>(
                   builder: (_) => WinnaPlaylistDetailScreen(
                     playlistId: id,
@@ -4274,6 +4458,7 @@ class _ProfileTabState extends State<_ProfileTab> {
   }
 
   Future<void> _createPlaylist() async {
+    if (!await widget.onRequireAuth() || !mounted) return;
     final name = TextEditingController();
     final description = TextEditingController();
     final result = await showDialog<bool>(
@@ -4310,6 +4495,7 @@ class _ProfileTabState extends State<_ProfileTab> {
   }
 
   Future<void> _deletePlaylist(String id) async {
+    if (!await widget.onRequireAuth() || !mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(

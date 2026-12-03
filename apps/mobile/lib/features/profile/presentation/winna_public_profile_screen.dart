@@ -11,10 +11,12 @@ class WinnaPublicProfileScreen extends StatefulWidget {
     super.key,
     required this.profileService,
     required this.username,
+    required this.onRequireAuth,
   });
 
   final WinnaProfileService profileService;
   final String username;
+  final Future<bool> Function() onRequireAuth;
 
   @override
   State<WinnaPublicProfileScreen> createState() => _WinnaPublicProfileScreenState();
@@ -97,6 +99,7 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
   }
 
   Future<void> _followAction() async {
+    if (!await widget.onRequireAuth() || !mounted) return;
     final profile = _profile;
     final userId = profile?['userId']?.toString() ?? '';
     if (userId.isEmpty || _actionBusy) return;
@@ -147,7 +150,8 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
     final value = raw is num ? raw.toString() : '0';
     return Expanded(
       child: InkWell(
-        onTap: !navigable ? null : () {
+        onTap: !navigable ? null : () async {
+          if (!await widget.onRequireAuth() || !mounted) return;
           final userId = _profile?['userId']?.toString() ?? '';
           if (userId.isEmpty) return;
           Navigator.of(context).push(MaterialPageRoute<void>(
@@ -155,6 +159,7 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
               profileService: widget.profileService,
               userId: userId,
               relation: key,
+              onRequireAuth: widget.onRequireAuth,
             ),
           ));
         },
@@ -220,6 +225,7 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
           builder: (_) => WinnaContentDetailScreen(
             profileService: widget.profileService,
             contentId: contentId,
+            onRequireAuth: widget.onRequireAuth,
           ),
         ));
       },

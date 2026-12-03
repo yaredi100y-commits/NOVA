@@ -88,10 +88,11 @@ Future<void> showWinnaNotificationPreferences(BuildContext context) async {
 
 
 class WinnaNotificationsScreen extends StatefulWidget {
-  const WinnaNotificationsScreen({super.key, this.onOpenContent, this.onOpenFollowRequests, this.embedded = false});
+  const WinnaNotificationsScreen({super.key, this.onOpenContent, this.onOpenFollowRequests, required this.onRequireAuth, this.embedded = false});
   final bool embedded;
   final ValueChanged<String>? onOpenContent;
   final VoidCallback? onOpenFollowRequests;
+  final Future<bool> Function() onRequireAuth;
   @override
   State<WinnaNotificationsScreen> createState() => _WinnaNotificationsScreenState();
 }
@@ -171,6 +172,7 @@ class _WinnaNotificationsScreenState extends State<WinnaNotificationsScreen> {
           builder: (_) => WinnaContentDetailScreen(
             profileService: _profileService,
             contentId: target['contentId'].toString(),
+            onRequireAuth: widget.onRequireAuth,
             openCommentsOnLoad: true,
             focusCommentId: target['rootCommentId']?.toString(),
           ),
@@ -187,6 +189,7 @@ class _WinnaNotificationsScreenState extends State<WinnaNotificationsScreen> {
           builder: (_) => WinnaContentDetailScreen(
             profileService: _profileService,
             contentId: n.resourceId!,
+            onRequireAuth: widget.onRequireAuth,
           ),
         ));
       }
