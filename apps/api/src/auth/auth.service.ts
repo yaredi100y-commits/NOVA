@@ -82,11 +82,24 @@ export class AuthService {
     const expected = Buffer.from(record.codeHash, 'hex');
     const supplied = Buffer.from(this.hashCode(user.id, purpose, code), 'hex');
     const matches = expected.length === supplied.length && timingSafeEqual(expected, supplied);
-    await this.prisma.verificationCode.update({
-      where: { id: record.id },
-      data: { attempts: { increment: 1 }, ...(matches ? { consumedAt: new Date() } : {}) },
+    // Atomically consume/increment only while the code is still active.
+    // This prevents parallel requests from reusing a valid code or bypassing
+    // the five-attempt limit through a read-then-write race.
+    const updated = await this.prisma.verificationCode.updateMany({
+      where: {
+        id: record.id,
+        consumedAt: null,
+        expiresAt: { gt: new Date() },
+        attempts: { lt: 5 },
+      },
+      data: {
+        attempts: { increment: 1 },
+        ...(matches ? { consumedAt: new Date() } : {}),
+      },
     });
-    if (!matches) throw new BadRequestException('Invalid or expired code');
+    if (updated.count !== 1 || !matches) {
+      throw new BadRequestException('Invalid or expired code');
+    }
     return user;
   }
 
