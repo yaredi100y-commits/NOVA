@@ -81,11 +81,38 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
         ? null : 'Enter a valid email address.';
   }
 
+  bool get _passwordLengthOk => _password.text.length >= 6 && _password.text.length <= 24;
+  bool get _passwordHasLetter => RegExp(r'[A-Za-z]').hasMatch(_password.text);
+  bool get _passwordHasNumber => RegExp(r'\d').hasMatch(_password.text);
+  bool get _passwordHasSymbol => RegExp(r'[^A-Za-z0-9\s]').hasMatch(_password.text);
+
   String? _passwordValidator(String? value) {
-    final error = _required(value, 'a password', min: 12);
-    if (error != null) return error;
-    return value!.length <= 128 ? null : 'Password must be 128 characters or fewer.';
+    final password = value ?? '';
+    if (password.length < 6 || password.length > 24) return 'Password must contain 6–24 characters.';
+    if (!RegExp(r'[A-Za-z]').hasMatch(password)) return 'Add at least one letter.';
+    if (!RegExp(r'\d').hasMatch(password)) return 'Add at least one number.';
+    if (!RegExp(r'[^A-Za-z0-9\s]').hasMatch(password)) return 'Add at least one symbol.';
+    return null;
   }
+
+  Widget _passwordRule(bool passed, String label) => Padding(
+    padding: const EdgeInsets.only(top: 5),
+    child: Row(children: [
+      Icon(passed ? Icons.check_circle : Icons.cancel, size: 16, color: passed ? Colors.green : Colors.red),
+      const SizedBox(width: 7),
+      Text(label, style: TextStyle(fontSize: 12, color: passed ? Colors.green.shade700 : Colors.red.shade700)),
+    ]),
+  );
+
+  Widget _passwordRules() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _passwordRule(_passwordLengthOk, '6–24 characters'),
+      _passwordRule(_passwordHasLetter, 'At least one letter'),
+      _passwordRule(_passwordHasNumber, 'At least one number'),
+      _passwordRule(_passwordHasSymbol, 'At least one symbol'),
+    ],
+  );
 
   Future<void> _register() => _run(() async {
     if (!_termsAccepted || !_privacyAccepted) {
@@ -305,9 +332,10 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _password, obscureText: _hidePassword,
+                  onChanged: (_) => setState(() {}),
                   validator: _passwordValidator,
                   decoration: InputDecoration(
-                    labelText: 'Password (12–128 characters)', filled: true, fillColor: _authPanel,
+                    labelText: 'Password (6–24 characters)', filled: true, fillColor: _authPanel,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                     suffixIcon: IconButton(
                       onPressed: () => setState(() => _hidePassword = !_hidePassword),
@@ -315,15 +343,22 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                     ),
                   ),
                 ),
+                if (registrationSecurityStep || isReset) ...[
+                  const SizedBox(height: 8),
+                  _passwordRules(),
+                ],
                 if (registrationSecurityStep) ...[
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _confirmPassword,
                     obscureText: _hidePassword,
+                    onChanged: (_) => setState(() {}),
                     validator: (value) => value == _password.text ? null : 'Passwords do not match.',
                     decoration: InputDecoration(
                       labelText: 'Confirm password', filled: true, fillColor: _authPanel,
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                      suffixIcon: Icon(_confirmPassword.text.isEmpty ? Icons.circle_outlined : _confirmPassword.text == _password.text ? Icons.check_circle : Icons.cancel,
+                        color: _confirmPassword.text.isEmpty ? Colors.grey : _confirmPassword.text == _password.text ? Colors.green : Colors.red),
                     ),
                   ),
                   const SizedBox(height: 14),
