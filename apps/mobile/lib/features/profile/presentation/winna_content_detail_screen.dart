@@ -12,6 +12,7 @@ Future<void> showWinnaCommentsSheet({
   required BuildContext context,
   required WinnaProfileService profileService,
   required String contentId,
+  required Future<bool> Function() onRequireAuth,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -24,6 +25,7 @@ Future<void> showWinnaCommentsSheet({
     builder: (_) => _WinnaCommentsSheet(
       profileService: profileService,
       contentId: contentId,
+      onRequireAuth: onRequireAuth,
     ),
   );
 }
@@ -35,12 +37,14 @@ class WinnaContentDetailScreen extends StatefulWidget {
     required this.contentId,
     this.openCommentsOnLoad = false,
     this.focusCommentId,
+    required this.onRequireAuth,
   });
 
   final WinnaProfileService profileService;
   final String contentId;
   final bool openCommentsOnLoad;
   final String? focusCommentId;
+  final Future<bool> Function() onRequireAuth;
 
   @override
   State<WinnaContentDetailScreen> createState() => _WinnaContentDetailScreenState();
@@ -110,7 +114,7 @@ class _WinnaContentDetailScreenState extends State<WinnaContentDetailScreen> {
   }
 
   Future<void> _toggleLike() async {
-    if (_reactionBusy) return;
+    if (!await widget.onRequireAuth() || !mounted || _reactionBusy) return;
     final liked = _engagement['myReaction']?.toString() == 'LIKE';
     setState(() => _reactionBusy = true);
     try {
@@ -134,7 +138,7 @@ class _WinnaContentDetailScreenState extends State<WinnaContentDetailScreen> {
   }
 
   Future<void> _toggleSaved() async {
-    if (_saveBusy) return;
+    if (!await widget.onRequireAuth() || !mounted || _saveBusy) return;
     final isSaved = _engagement['isSaved'] == true;
     setState(() => _saveBusy = true);
     try {
@@ -173,6 +177,7 @@ class _WinnaContentDetailScreenState extends State<WinnaContentDetailScreen> {
   }
 
   Future<void> _openComments() async {
+    if (!await widget.onRequireAuth() || !mounted) return;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -181,6 +186,7 @@ class _WinnaContentDetailScreenState extends State<WinnaContentDetailScreen> {
         profileService: widget.profileService,
         contentId: widget.contentId,
         focusCommentId: widget.focusCommentId,
+        onRequireAuth: widget.onRequireAuth,
       ),
     );
     if (!mounted) return;
@@ -399,11 +405,13 @@ class _WinnaCommentsSheet extends StatefulWidget {
     required this.profileService,
     required this.contentId,
     this.focusCommentId,
+    required this.onRequireAuth,
   });
 
   final WinnaProfileService profileService;
   final String contentId;
   final String? focusCommentId;
+  final Future<bool> Function() onRequireAuth;
 
   @override
   State<_WinnaCommentsSheet> createState() => _WinnaCommentsSheetState();
@@ -499,6 +507,7 @@ class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
   }
 
   Future<void> _toggleCommentLike(Map<String, dynamic> comment) async {
+    if (!await widget.onRequireAuth() || !mounted) return;
     final id = comment['id']?.toString();
     if (id == null || id.isEmpty) return;
     final reactions = comment['reactions'] is List ? comment['reactions'] as List : const [];
@@ -518,6 +527,7 @@ class _WinnaCommentsSheetState extends State<_WinnaCommentsSheet> {
   }
 
   Future<void> _send() async {
+    if (!await widget.onRequireAuth() || !mounted) return;
     final body = _controller.text.trim();
     if (body.isEmpty || _sending) return;
     setState(() => _sending = true);

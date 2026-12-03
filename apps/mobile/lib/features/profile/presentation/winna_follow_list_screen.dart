@@ -10,11 +10,13 @@ class WinnaFollowListScreen extends StatefulWidget {
     required this.profileService,
     required this.userId,
     required this.relation,
+    required this.onRequireAuth,
   });
 
   final WinnaProfileService profileService;
   final String userId;
   final String relation;
+  final Future<bool> Function() onRequireAuth;
 
   @override
   State<WinnaFollowListScreen> createState() => _WinnaFollowListScreenState();
@@ -106,6 +108,7 @@ class _WinnaFollowListScreenState extends State<WinnaFollowListScreen> {
                     builder: (_) => WinnaPublicProfileScreen(
                       profileService: widget.profileService,
                       username: username,
+                      onRequireAuth: widget.onRequireAuth,
                     ),
                   ));
                 },
