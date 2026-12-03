@@ -108,8 +108,7 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
 
   Future<void> _activate() async {
     if (!mounted || !widget.isVisible || !_visibleEnough || _userPaused) return;
-    final url = widget.item.mediaUrl;
-    if (url == null || url.isEmpty) return;
+    if (widget.item.type != 'VIDEO') return;
     final previous = _activePlayer;
     if (previous != null && previous != this) previous._pause();
     _activePlayer = this;
@@ -118,7 +117,13 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
       if (_loading) return;
       setState(() { _loading = true; _error = null; });
       try {
-        final controller = VideoPlayerController.networkUrl(Uri.parse(url));
+        final authorization = await PublicFeedService().createAuthorizedPlayback(
+          contentId: widget.item.id,
+        );
+        final controller = VideoPlayerController.networkUrl(
+          authorization.playlistUrl,
+          httpHeaders: {'Cookie': authorization.cookieHeader},
+        );
         await controller.initialize();
         await controller.setLooping(true);
         await controller.setVolume(_soundOn ? 1 : 0);

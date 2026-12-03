@@ -1181,7 +1181,7 @@ class _PublicPostCard extends StatelessWidget {
               const SizedBox(height: 10),
               Text(item.body!, maxLines: 4, overflow: TextOverflow.ellipsis),
             ],
-            if ((item.mediaUrl?.isNotEmpty == true) || item.type == 'AUDIO') ...[
+            if ((item.mediaUrl?.isNotEmpty == true) || item.type == 'VIDEO' || item.type == 'AUDIO') ...[
               const SizedBox(height: 12),
               _mediaPreview(context),
             ],
@@ -2113,7 +2113,7 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
         final allVideos = [
           ...(snapshot.data?.items ?? const <PublicContentItem>[]),
           ..._extraVideos,
-        ].where((item) => item.mediaUrl?.isNotEmpty == true).toList(growable: false);
+        ].where((item) => item.type == 'VIDEO').toList(growable: false);
         final videos = allVideos.map((item) {
           final presence = _watchPresenceOverrides[item.id];
           return presence == null ? item : item.copyWithPresence(
@@ -2581,13 +2581,13 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
     _initializing = true;
     _watchProgress.reset();
     try {
-    final url = widget.item.mediaUrl;
-    if (url == null || url.isEmpty) {
+    if (widget.item.type != 'VIDEO') {
       if (mounted) setState(() => _failed = true);
       return;
     }
 
-    // Retry transient network/player failures silently, with a short backoff.
+    // Retry transient authorization/network/player failures silently.
+
     const maxAttempts = 3;
     for (var attempt = 0; attempt < maxAttempts; attempt++) {
       if (!mounted) return;
@@ -2599,7 +2599,15 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
       VideoPlayerController? controller;
       try {
         await _disposePlaybackController();
-        controller = VideoPlayerController.networkUrl(Uri.parse(url));
+        final accessToken = await _viewAuthService.accessToken();
+        final authorization = await _viewService.createAuthorizedPlayback(
+          contentId: widget.item.id,
+          accessToken: accessToken,
+        );
+        controller = VideoPlayerController.networkUrl(
+          authorization.playlistUrl,
+          httpHeaders: {'Cookie': authorization.cookieHeader},
+        );
         _controller = controller;
         await controller.initialize();
         await controller.setLooping(true);
