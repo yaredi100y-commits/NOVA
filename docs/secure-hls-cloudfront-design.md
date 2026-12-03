@@ -17,6 +17,7 @@ Status: HLS packaging and API playback authorization are implemented in the curr
    - The API issues CloudFront custom-policy signed cookies scoped to the single asset HLS prefix.
    - The same cookie policy covers the playlist, segment objects, and `encryption.key`; the current implementation does not expose a separate key endpoint.
    - The default cookie lifetime is 300 seconds. `HLS_PLAYBACK_COOKIE_TTL_SECONDS` can override it within the configured 60–900 second range.
+   - Signed cookies are bearer credentials: changing a creator's 18+ setting does not revoke cookies already issued. Those cookies remain usable until expiry unless the CDN policy/key is separately revoked. With the current maximum configurable lifetime, that residual access window can be up to 15 minutes.
    - The mobile client requests playback credentials and supplies the cookie header to the HLS player, with credential renewal logic.
 
 ## Required production deployment configuration (not yet verified)
@@ -29,6 +30,12 @@ Status: HLS packaging and API playback authorization are implemented in the curr
 - Verification that signed cookies are required for every playlist, segment, and key request and that one asset's cookie cannot access another asset.
 
 The application storage adapter uses authenticated S3-compatible API credentials, but application code alone does not prove the deployed bucket policy or origin access configuration. No live CloudFront distribution, production secrets, DNS/domain, or origin policy has been verified. Do not describe CDN protection as active until these deployment checks pass.
+
+## Cache and restriction-change behavior
+
+- The public feed response now uses `Cache-Control: private, no-store` so shared caches do not retain public-feed entries after a creator enables the 18+ restriction.
+- Playback authorization endpoints already use `Cache-Control: private, no-store`.
+- This does not revoke CloudFront cookies that were issued before the setting changed. Existing cookies remain valid until their signed-policy expiry; immediate revocation is not provided by the current signed-cookie design. Keep this limitation explicit until a tested revocation mechanism is deployed.
 
 ## Security boundary and limitations
 
