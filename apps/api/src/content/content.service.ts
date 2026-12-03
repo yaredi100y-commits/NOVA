@@ -91,6 +91,7 @@ export class ContentService {
           item.authorId,
           mediaObjectKey,
           thumbnailObjectKey,
+          item.type !== ContentType.VIDEO,
         )
       : null;
 
