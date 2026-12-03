@@ -80,6 +80,7 @@ class _WinnaPublicContentDetailScreenState
     final controller = _video;
     if (controller == null || !controller.value.isInitialized) return;
     if (controller.value.isPlaying) {
+      _playbackGeneration++;
       _playbackRenewalTimer?.cancel();
       await controller.pause();
     } else {
