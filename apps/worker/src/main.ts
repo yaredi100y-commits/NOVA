@@ -174,7 +174,7 @@ void cleanupExpiredStories(database).catch(error => {
 
 
 const storyMediaCleanupTimer = setInterval(() => {
-  void cleanupOrphanedStoryMedia(database, deleteStoredMediaObject).then(count => {
+  void cleanupOrphanedStoryMedia(database, deleteStoredMediaObject, new Date(), deleteStoredMediaPrefix).then(count => {
     if (count > 0) process.stdout.write(JSON.stringify({ event: 'orphaned_story_media_cleaned', count }) + '\\n');
   }).catch(error => {
     process.stderr.write(JSON.stringify({ event: 'story_media_cleanup_error', error: error instanceof Error ? error.message.slice(0, 300) : 'Unknown cleanup error' }) + '\\n');
