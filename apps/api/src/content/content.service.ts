@@ -213,16 +213,10 @@ export class ContentService {
       throw new ForbiddenException('The creator has disabled downloads');
     }
 
-    const delivery = await this.media.createContentDeliveryUrls(
+    return this.media.createContentDownloadUrl(
       item.authorId,
       item.mediaObjectKey,
-      item.thumbnailObjectKey,
     );
-    return {
-      url: delivery.mediaUrl,
-      expiresAt: delivery.expiresAt,
-      mimeType: delivery.mimeType,
-    };
   }
 
   async update(authorId: string, contentId: string, input: UpdateContentDto) {
