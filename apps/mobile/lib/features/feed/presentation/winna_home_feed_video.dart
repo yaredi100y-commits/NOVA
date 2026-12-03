@@ -211,13 +211,14 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
     final generation = _playbackGeneration;
     final wasPlaying = oldController.value.isPlaying;
     final position = oldController.value.position;
+    VideoPlayerController? replacement;
     try {
       final accessToken = await _authService.accessToken();
       final playback = await _playbackService.createAuthorizedPlayback(
         contentId: widget.item.id,
         accessToken: accessToken,
       );
-      final replacement = VideoPlayerController.networkUrl(
+      replacement = VideoPlayerController.networkUrl(
         Uri.parse(playback.url),
         httpHeaders: playback.headers,
       );
@@ -231,19 +232,27 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
         await replacement.dispose();
         return;
       }
+      if (wasPlaying) await replacement.play();
       _controller = replacement;
       _playbackExpiresAt = playback.expiresAt ??
           DateTime.now().add(Duration(seconds: playback.expiresInSeconds));
       _schedulePlaybackRenewal();
-      if (wasPlaying) await replacement.play();
       await oldController.dispose();
       if (mounted) setState(() {});
-    } catch (_) {
+    } catch (error) {
+      if (replacement != null && !identical(replacement, _controller)) {
+        await replacement.dispose();
+      }
       if (mounted && generation == _playbackGeneration) {
-        _playbackRenewalTimer?.cancel();
-        _playbackRenewalTimer = Timer(const Duration(seconds: 10), () {
-          if (mounted && _visibleEnough && !_userPaused) _renewPlaybackAuthorization();
-        });
+        if (error.toString().contains('permission to watch')) {
+          _pause(release: true);
+          if (mounted) setState(() => _error = 'You do not have permission to watch this video.');
+        } else {
+          _playbackRenewalTimer?.cancel();
+          _playbackRenewalTimer = Timer(const Duration(seconds: 10), () {
+            if (mounted && _visibleEnough && !_userPaused) _renewPlaybackAuthorization();
+          });
+        }
       }
     } finally {
       _renewingPlayback = false;
