@@ -20,11 +20,15 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
   final _username = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _confirmPassword = TextEditingController();
   final _code = TextEditingController();
   final _auth = WinnaAuthService();
   _AuthMode _mode = _AuthMode.login;
   bool _busy = false;
   bool _hidePassword = true;
+  int _registrationStep = 0;
+  bool _termsAccepted = false;
+  bool _privacyAccepted = false;
   String? _error;
   String? _notice;
 
@@ -34,6 +38,7 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
     _username.dispose();
     _email.dispose();
     _password.dispose();
+    _confirmPassword.dispose();
     _code.dispose();
     _auth.close();
     super.dispose();
@@ -73,8 +78,13 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
   }
 
   Future<void> _register() => _run(() async {
+    if (!_termsAccepted || !_privacyAccepted) {
+      setState(() => _error = 'Please accept the Terms of Service and Privacy Policy to continue.');
+      return;
+    }
     await _auth.register(email: _email.text, password: _password.text,
-      displayName: _name.text, username: _username.text);
+      displayName: _name.text, username: _username.text,
+      termsAccepted: _termsAccepted, privacyAccepted: _privacyAccepted);
     if (!mounted) return;
     setState(() {
       _mode = _AuthMode.verify;
@@ -153,6 +163,8 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
     final isForgot = _mode == _AuthMode.forgot;
     final isReset = _mode == _AuthMode.reset;
     final isLogin = _mode == _AuthMode.login;
+    final registrationDetailsStep = isRegister && _registrationStep == 0;
+    final registrationSecurityStep = isRegister && _registrationStep == 1;
     final title = isVerify ? 'Verify your email'
         : isRegister ? 'Create your WINNA account'
         : isForgot ? 'Reset your password'
@@ -178,12 +190,17 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                 isVerify ? 'Enter the six-digit code sent to your email address.'
                 : isReset ? 'Enter the code sent to your email and your new password.'
                 : isForgot ? 'We will send a password reset code if the account is registered.'
-                : isRegister ? 'Join WINNA to message, share and connect.'
+                : isRegister ? (registrationDetailsStep ? 'Enter your name, username and email to get started.' : 'Secure your account and review the required agreements.')
                 : 'Sign in to access your account and Inbox.',
                 textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54),
               ),
               const SizedBox(height: 24),
               if (isRegister) ...[
+                Text('Step ${_registrationStep + 1} of 2', textAlign: TextAlign.center,
+                  style: const TextStyle(color: _authBlue, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 14),
+              ],
+              if (registrationDetailsStep) ...[
                 _field(_name, 'Display name', validator: (v) {
                   final error = _required(v, 'your display name', min: 2);
                   if (error != null) return error;
@@ -199,7 +216,7 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                 }),
                 const SizedBox(height: 12),
               ],
-              if (!isReset) _field(_email, 'Email address',
+              if (registrationDetailsStep || isLogin || isForgot || isVerify) _field(_email, 'Email address',
                 keyboard: TextInputType.emailAddress, validator: _emailValidator),
               if (isVerify || isReset) ...[
                 const SizedBox(height: 12),
@@ -207,7 +224,7 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                   validator: (v) => RegExp(r'^\d{6}$').hasMatch(v?.trim() ?? '')
                     ? null : 'Enter the six-digit code.'),
               ],
-              if (!isVerify && !isForgot) ...[
+              if (registrationSecurityStep || (!isRegister && !isVerify && !isForgot)) ...[
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _password, obscureText: _hidePassword,
@@ -221,6 +238,35 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                     ),
                   ),
                 ),
+                if (registrationSecurityStep) ...[
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _confirmPassword,
+                    obscureText: _hidePassword,
+                    validator: (value) => value == _password.text ? null : 'Passwords do not match.',
+                    decoration: InputDecoration(
+                      labelText: 'Confirm password', filled: true, fillColor: _authPanel,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _termsAccepted,
+                    onChanged: _busy ? null : (value) => setState(() { _termsAccepted = value ?? false; _error = null; }),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: const Text('I agree to the Terms of Service'),
+                  ),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _privacyAccepted,
+                    onChanged: _busy ? null : (value) => setState(() { _privacyAccepted = value ?? false; _error = null; }),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: const Text('I acknowledge the Privacy Policy'),
+                  ),
+                  const Text('Your account will start as PERSONAL. You can complete your profile later.',
+                    style: TextStyle(color: Colors.black54, fontSize: 13)),
+                ],
               ],
               if (_error != null) ...[
                 const SizedBox(height: 14),
@@ -232,14 +278,15 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
               ],
               const SizedBox(height: 20),
               FilledButton(
-                onPressed: _busy ? null : (isVerify ? _verify : isRegister ? _register
-                  : isForgot ? _requestReset : isReset ? _resetPassword : _login),
+                onPressed: _busy ? null : (isVerify ? _verify : registrationDetailsStep ? () {
+                  if (_formKey.currentState!.validate()) setState(() { _registrationStep = 1; _error = null; _notice = null; });
+                } : isRegister ? _register : isForgot ? _requestReset : isReset ? _resetPassword : _login),
                 style: FilledButton.styleFrom(backgroundColor: _authBlue,
                   foregroundColor: const Color(0xFF07111F),
                   padding: const EdgeInsets.symmetric(vertical: 15)),
                 child: _busy
                   ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : Text(isVerify ? 'Verify email' : isRegister ? 'Create account'
+                  : Text(isVerify ? 'Verify email' : registrationDetailsStep ? 'Continue' : isRegister ? 'Create account'
                     : isForgot ? 'Send reset code' : isReset ? 'Update password' : 'Log in'),
               ),
               const SizedBox(height: 12),
@@ -247,10 +294,13 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                 TextButton(onPressed: _busy ? null : () => setState(() {
                   _mode = _AuthMode.forgot; _error = null; _notice = null;
                 }), child: const Text('Forgot password?')),
+              if (registrationSecurityStep)
+                TextButton(onPressed: _busy ? null : () => setState(() { _registrationStep = 0; _error = null; _notice = null; }),
+                  child: const Text('Back to details')),
               if (!isVerify && !isForgot && !isReset)
                 TextButton(onPressed: _busy ? null : () => setState(() {
                   _mode = isRegister ? _AuthMode.login : _AuthMode.register;
-                  _error = null; _notice = null;
+                  _registrationStep = 0; _error = null; _notice = null;
                 }), child: Text(isRegister ? 'Already have an account? Log in' : 'New to WINNA? Create an account')),
               if (isVerify)
                 TextButton(onPressed: _busy ? null : _resendCode,
