@@ -52,6 +52,11 @@ enum AdBudgetTransactionType {
   ADJUSTMENT
 }
 
+enum AgeBand {
+  UNDER_18
+  ADULT
+}
+
 enum UserStatus {
   PENDING
   ACTIVE
@@ -207,6 +212,7 @@ model User {
   emailNormalized String?    @unique @map("email_normalized") @db.VarChar(320)
   phone          String?     @unique @db.VarChar(32)
   passwordHash   String?     @map("password_hash") @db.VarChar(255)
+  ageBand        AgeBand?    @map("age_band")
   status         UserStatus  @default(PENDING)
   emailVerifiedAt DateTime?  @map("email_verified_at") @db.Timestamptz(6)
   phoneVerifiedAt DateTime?  @map("phone_verified_at") @db.Timestamptz(6)
