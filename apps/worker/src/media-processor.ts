@@ -160,6 +160,7 @@ export class MediaProcessor {
       let width: number | null = null; let height: number | null = null; let duration: number | null = null;
       let hlsPlaylistObjectKey: string | null = null;
       let hlsEncryptionKeyObjectKey: string | null = null;
+      let hlsObjectPrefix: string | null = null;
 
       if (asset.mime_type === 'application/pdf') {
         // PDF documents are signature-checked and scanned by ClamAV above, then stored privately unchanged.
@@ -244,6 +245,7 @@ export class MediaProcessor {
             '-f', 'hls', join(hlsDir, 'index.m3u8'),
           ]);
           const hlsPrefix = `processed/${asset.owner_id}/${asset.id}/hls`;
+          hlsObjectPrefix = `${hlsPrefix}/`;
           hlsEncryptionKeyObjectKey = `${hlsPrefix}/encryption.key`;
           for (const filename of (await fs.readdir(hlsDir)).sort()) {
             const localPath = join(hlsDir, filename);
@@ -306,8 +308,8 @@ export class MediaProcessor {
       }
 
       await this.db.query(
-        "UPDATE media_assets SET status = 'READY', processed_object_key = $2, processed_mime_type = $3, thumbnail_object_key = $4, width = $5, height = $6, duration_seconds = $7, hls_playlist_object_key = $8, hls_encryption_key_object_key = $9, processed_at = NOW(), processing_error = NULL, updated_at = NOW() WHERE id = $1 AND status = 'PROCESSING'",
-        [asset.id, outputKey, outputMime, thumbnailKey, width, height, duration, hlsPlaylistObjectKey, hlsEncryptionKeyObjectKey],
+        "UPDATE media_assets SET status = 'READY', processed_object_key = $2, processed_mime_type = $3, thumbnail_object_key = $4, width = $5, height = $6, duration_seconds = $7, hls_playlist_object_key = $8, hls_encryption_key_object_key = $9, hls_object_prefix = $10, processed_at = NOW(), processing_error = NULL, updated_at = NOW() WHERE id = $1 AND status = 'PROCESSING'",
+        [asset.id, outputKey, outputMime, thumbnailKey, width, height, duration, hlsPlaylistObjectKey, hlsEncryptionKeyObjectKey, hlsObjectPrefix],
       );
       return { assetId, status: 'READY', processedMimeType: outputMime };
     } catch (error) {
