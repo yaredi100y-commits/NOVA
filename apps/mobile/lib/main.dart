@@ -2709,6 +2709,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
           await replacement.dispose();
           return;
         }
+        await previous.pause();
         replacement.addListener(_handlePlaybackProgress);
         _controller = replacement;
         _playbackAuthorization = authorization;
@@ -2720,6 +2721,14 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
           _scheduleWatchAuthorizationRefresh(authorization.expiresAt);
         }
       } catch (_) {
+        if (identical(_controller, replacement)) {
+          _controller = previous;
+          _playbackAuthorization = null;
+          if (previous.value.isInitialized) {
+            try { await previous.play(); } catch (_) {}
+          }
+        }
+        replacement.removeListener(_handlePlaybackProgress);
         await replacement.dispose();
         rethrow;
       }
@@ -2932,12 +2941,17 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
               },
               onTap: () {
                 if (controller.value.isPlaying) {
+                  _authorizationRefreshTimer?.cancel();
                   _watchProgress.resetPosition();
                   _userPausedPlayback = true;
                   unawaited(controller.pause());
                 } else if (widget.isActive) {
                   _userPausedPlayback = false;
                   unawaited(controller.play());
+                  final authorization = _playbackAuthorization;
+                  if (authorization != null) {
+                    _scheduleWatchAuthorizationRefresh(authorization.expiresAt);
+                  }
                 }
                 setState(() {});
               },
