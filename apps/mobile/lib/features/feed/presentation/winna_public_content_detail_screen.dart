@@ -140,7 +140,7 @@ class _WinnaPublicContentDetailScreenState
         await replacement.dispose();
         return;
       }
-      final shouldPlay = resumeAfterRenewal && wasPlaying;
+      final shouldPlay = resumeAfterRenewal;
       if (shouldPlay) await replacement.play();
       _video = replacement;
       _playbackExpiresAt = playback.expiresAt ??
