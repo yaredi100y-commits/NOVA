@@ -400,6 +400,11 @@ async function main() {
   assert.equal(replay.response.status, 401);
   console.log('PASS: previously rotated refresh token cannot be reused');
 
+  const beforeResetListResponse = await fetch(`${MAILPIT}/api/v1/messages?limit=50`);
+  assert.ok(beforeResetListResponse.ok, 'Mailpit must list messages before password recovery');
+  const beforeResetList = await beforeResetListResponse.json();
+  const previousMessageIds = new Set((beforeResetList.messages || []).map((item) => item.ID));
+
   const resetRequest = await jsonRequest(`${API}/auth/password/forgot`, {
     method: 'POST',
     body: { email },
@@ -410,6 +415,7 @@ async function main() {
     if (!listResponse.ok) return null;
     const list = await listResponse.json();
     const message = (list.messages || []).find((item) =>
+      !previousMessageIds.has(item.ID) &&
       (item.To || []).some((recipient) => recipient.Address?.toLowerCase() === email.toLowerCase()) &&
       /reset your WINNA password/i.test(String(item.Subject || '')),
     );
