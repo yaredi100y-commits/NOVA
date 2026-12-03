@@ -80,6 +80,22 @@ import { LiveSessionsModule } from './live/live-sessions.module';
           if (origins.length === 0 || origins.some((origin) => !origin || origin === '*')) {
             throw new Error('Production CORS_ORIGIN must list explicit trusted origins');
           }
+
+          const smtpHost = String(config.SMTP_HOST ?? '').trim();
+          const smtpFrom = String(config.SMTP_FROM ?? '').trim();
+          const smtpPort = Number(config.SMTP_PORT ?? 587);
+          const smtpSecure = String(config.SMTP_SECURE ?? 'false') === 'true';
+          if (!smtpHost || !smtpFrom || ![465, 587].includes(smtpPort)) {
+            throw new Error('Production SMTP_HOST, SMTP_FROM and SMTP_PORT (465 or 587) are required');
+          }
+          if ((smtpPort === 465) !== smtpSecure) {
+            throw new Error('Production SMTP port 465 requires SMTP_SECURE=true; port 587 requires SMTP_SECURE=false with mandatory STARTTLS');
+          }
+          const smtpUser = String(config.SMTP_USER ?? '').trim();
+          const smtpPassword = String(config.SMTP_PASSWORD ?? '');
+          if (Boolean(smtpUser) !== Boolean(smtpPassword)) {
+            throw new Error('SMTP_USER and SMTP_PASSWORD must either both be configured or both be empty');
+          }
         }
         return config;
       },
