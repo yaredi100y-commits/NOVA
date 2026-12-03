@@ -81,10 +81,7 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
         ? null : 'Enter a valid email address.';
   }
 
-  bool get _passwordLengthOk => _password.text.length >= 6 && _password.text.length <= 24;
-  bool get _passwordHasLetter => RegExp(r'[A-Za-z]').hasMatch(_password.text);
-  bool get _passwordHasNumber => RegExp(r'\d').hasMatch(_password.text);
-  bool get _passwordHasSymbol => RegExp(r'[^A-Za-z0-9\s]').hasMatch(_password.text);
+  bool get _passwordLengthOk => _password.text.length >= 12 && _password.text.length <= 128;
 
   String? _loginPasswordValidator(String? value) {
     final password = value ?? '';
@@ -94,10 +91,7 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
 
   String? _passwordValidator(String? value) {
     final password = value ?? '';
-    if (password.length < 6 || password.length > 24) return 'Password must contain 6–24 characters.';
-    if (!RegExp(r'[A-Za-z]').hasMatch(password)) return 'Add at least one letter.';
-    if (!RegExp(r'\d').hasMatch(password)) return 'Add at least one number.';
-    if (!RegExp(r'[^A-Za-z0-9\s]').hasMatch(password)) return 'Add at least one symbol.';
+    if (password.length < 12 || password.length > 128) return 'Password must contain 12–128 characters.';
     return null;
   }
 
@@ -113,10 +107,7 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
   Widget _passwordRules() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      _passwordRule(_passwordLengthOk, '6–24 characters'),
-      _passwordRule(_passwordHasLetter, 'At least one letter'),
-      _passwordRule(_passwordHasNumber, 'At least one number'),
-      _passwordRule(_passwordHasSymbol, 'At least one symbol'),
+      _passwordRule(_passwordLengthOk, '12–128 characters; long passphrases are allowed'),
     ],
   );
 
@@ -391,7 +382,7 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                   onChanged: (_) => setState(() {}),
                   validator: isLogin ? _loginPasswordValidator : _passwordValidator,
                   decoration: InputDecoration(
-                    labelText: isLogin ? 'Password' : 'Password (6–24 characters)', filled: true, fillColor: _authPanel,
+                    labelText: isLogin ? 'Password' : 'Password (12–128 characters)', filled: true, fillColor: _authPanel,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                     suffixIcon: IconButton(
                       onPressed: () => setState(() => _hidePassword = !_hidePassword),
