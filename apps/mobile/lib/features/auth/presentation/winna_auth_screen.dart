@@ -383,7 +383,7 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                   label: Text(_dateOfBirth == null ? 'Date of birth (required)' : 'Date of birth: $_dateOfBirthIso'),
                 ),
                 const SizedBox(height: 6),
-                const Text('WINNA is for people aged 13 and older. Your full birth date is used for the age check and is not stored; only your age group is saved.',
+                const Text('WINNA is for people aged 14 and older. Your full birth date is used for the age check and is not stored; only your age group is saved.',
                   style: TextStyle(color: Colors.black54, fontSize: 12)),
                 const SizedBox(height: 12),
               ],
