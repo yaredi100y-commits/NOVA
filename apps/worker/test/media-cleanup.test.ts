@@ -85,3 +85,68 @@ test('does not query or delete when there are no expired candidates', async () =
   } as any;
   assert.equal(await cleanupExpiredMedia(pool, async () => {}, now), 0);
 });
+
+
+test('deletes every object under the HLS prefix, including unindexed segments, before marking DELETED', async () => {
+  const asset = {
+    id: 'asset-hls', status: 'REJECTED', object_key: 'uploads/u1/hls',
+    processed_object_key: 'processed/u1/asset-hls/media.mp4',
+    thumbnail_object_key: 'processed/u1/asset-hls/thumbnail.jpg',
+    hls_playlist_object_key: 'processed/u1/asset-hls/hls/index.m3u8',
+    hls_encryption_key_object_key: 'processed/u1/asset-hls/hls/encryption.key',
+    hls_object_prefix: 'processed/u1/asset-hls/hls/',
+  };
+  const { pool, calls } = database(asset);
+  const deletedObjects: string[] = [];
+  const deletedPrefixes: string[] = [];
+
+  const count = await cleanupExpiredMedia(
+    pool,
+    async key => { deletedObjects.push(key); },
+    now,
+    async prefix => { deletedPrefixes.push(prefix); },
+  );
+
+  assert.equal(count, 1);
+  assert.deepEqual(deletedPrefixes, ['processed/u1/asset-hls/hls/']);
+  assert.ok(deletedObjects.includes(asset.hls_playlist_object_key));
+  assert.ok(deletedObjects.includes(asset.hls_encryption_key_object_key));
+  assert.ok(calls.findIndex(call => call.sql.includes("SET status = 'DELETED'")) > 0);
+});
+
+test('keeps the asset row eligible for retry when HLS prefix deletion is unavailable', async () => {
+  const { pool, calls } = database({
+    id: 'asset-hls', status: 'REJECTED', object_key: 'uploads/u1/hls',
+    processed_object_key: null, thumbnail_object_key: null,
+    hls_playlist_object_key: 'processed/u1/asset-hls/hls/index.m3u8',
+    hls_encryption_key_object_key: 'processed/u1/asset-hls/hls/encryption.key',
+    hls_object_prefix: 'processed/u1/asset-hls/hls/',
+  });
+
+  await assert.rejects(
+    cleanupExpiredMedia(pool, async () => {}, now),
+    /HLS prefix cleanup is not configured/,
+  );
+  assert.equal(calls.some(call => call.sql.includes("SET status = 'DELETED'")), false);
+});
+
+test('keeps the asset row eligible for retry when bulk HLS prefix deletion fails', async () => {
+  const { pool, calls } = database({
+    id: 'asset-hls', status: 'REJECTED', object_key: 'uploads/u1/hls',
+    processed_object_key: null, thumbnail_object_key: null,
+    hls_playlist_object_key: 'processed/u1/asset-hls/hls/index.m3u8',
+    hls_encryption_key_object_key: 'processed/u1/asset-hls/hls/encryption.key',
+    hls_object_prefix: 'processed/u1/asset-hls/hls/',
+  });
+
+  await assert.rejects(
+    cleanupExpiredMedia(
+      pool,
+      async () => {},
+      now,
+      async () => { throw new Error('bulk HLS deletion failed'); },
+    ),
+    /bulk HLS deletion failed/,
+  );
+  assert.equal(calls.some(call => call.sql.includes("SET status = 'DELETED'")), false);
+});
