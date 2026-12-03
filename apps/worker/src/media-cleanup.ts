@@ -6,6 +6,9 @@ export type CleanupAsset = {
   object_key: string;
   processed_object_key: string | null;
   thumbnail_object_key: string | null;
+  hls_playlist_object_key: string | null;
+  hls_encryption_key_object_key: string | null;
+  hls_object_prefix: string | null;
 };
 
 export type DeleteStoredObject = (key: string) => Promise<void>;
@@ -23,6 +26,7 @@ export async function cleanupExpiredMedia(
   database: Pool,
   deleteObject: DeleteStoredObject,
   now = new Date(),
+  deletePrefix?: (prefix: string) => Promise<void>,
 ): Promise<number> {
   const cutoff = new Date(now.getTime() - RETENTION_MS);
   const candidates = await database.query<{ id: string }>(
@@ -48,7 +52,7 @@ export async function cleanupExpiredMedia(
       if (!locked) continue;
 
       const current = await client.query<CleanupAsset>(
-        `SELECT id, status, object_key, processed_object_key, thumbnail_object_key
+        `SELECT id, status, object_key, processed_object_key, thumbnail_object_key, hls_playlist_object_key, hls_encryption_key_object_key, hls_object_prefix
            FROM media_assets
           WHERE id = $1
             AND status IN ('PENDING', 'REJECTED')
@@ -62,9 +66,15 @@ export async function cleanupExpiredMedia(
         asset.object_key,
         asset.processed_object_key,
         asset.thumbnail_object_key,
+        asset.hls_playlist_object_key,
+        asset.hls_encryption_key_object_key,
       ].filter((key): key is string => Boolean(key)))];
 
       for (const key of keys) await deleteObject(key);
+      if (asset.hls_object_prefix) {
+        if (!deletePrefix) throw new Error('HLS prefix cleanup is not configured');
+        await deletePrefix(asset.hls_object_prefix);
+      }
 
       const updated = await client.query(
         `UPDATE media_assets

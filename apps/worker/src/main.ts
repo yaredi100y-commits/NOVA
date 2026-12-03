@@ -4,7 +4,7 @@ import { Worker, Job } from 'bullmq';
 import { Pool } from 'pg';
 import { MediaProcessor } from './media-processor.js';
 import { Queue } from 'bullmq';
-import { S3Client, DeleteObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, DeleteObjectCommand, DeleteObjectsCommand, ListObjectsV2Command } from '@aws-sdk/client-s3';
 import { recoverStalledMedia } from './media-recovery.js';
 import { cleanupExpiredMedia } from './media-cleanup.js';
 import { cleanupExpiredStories } from './story-cleanup.js';
@@ -33,6 +33,29 @@ async function deleteStoredMediaObject(key: string) {
     throw new Error('Refusing unsafe media object deletion');
   }
   await storageClient.send(new DeleteObjectCommand({ Bucket: storageBucket, Key: key }));
+}
+async function deleteStoredMediaPrefix(prefix: string) {
+  const parts = prefix.split('/').filter(Boolean);
+  if (!storageBucket || !prefix.startsWith('processed/') || !prefix.endsWith('/')
+    || parts.some(part => part === '.' || part === '..') || !prefix.includes('/hls/')) {
+    throw new Error('Refusing unsafe HLS prefix deletion');
+  }
+  let continuationToken: string | undefined;
+  do {
+    const page = await storageClient.send(new ListObjectsV2Command({
+      Bucket: storageBucket, Prefix: prefix, ContinuationToken: continuationToken,
+    }));
+    const keys = (page.Contents ?? []).flatMap(item => item.Key ? [{ Key: item.Key }] : []);
+    if (keys.length) {
+      const deleted = await storageClient.send(new DeleteObjectsCommand({
+        Bucket: storageBucket, Delete: { Objects: keys, Quiet: true },
+      }));
+      if (deleted.Errors?.length) {
+        throw new Error('One or more HLS objects could not be deleted');
+      }
+    }
+    continuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
+  } while (continuationToken);
 }
 const concurrency = Math.max(1, Math.min(4, Number(process.env.MEDIA_WORKER_CONCURRENCY ?? 1)));
 
@@ -130,7 +153,7 @@ void recoverStalledMedia(database, recoveryQueue).catch(error => {
 process.stdout.write(JSON.stringify({ event: 'media_worker_started', concurrency }) + '\n');
 
 const cleanupTimer = setInterval(() => {
-  void cleanupExpiredMedia(database, deleteStoredMediaObject).then(count => {
+  void cleanupExpiredMedia(database, deleteStoredMediaObject, new Date(), deleteStoredMediaPrefix).then(count => {
     if (count > 0) process.stdout.write(JSON.stringify({ event: 'media_cleanup_completed', count }) + '\\n');
   }).catch(error => {
     process.stderr.write(JSON.stringify({ event: 'media_cleanup_error', error: error instanceof Error ? error.message.slice(0, 300) : 'Unknown cleanup error' }) + '\\n');
