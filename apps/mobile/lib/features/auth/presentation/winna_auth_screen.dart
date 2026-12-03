@@ -262,15 +262,15 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
     final isLogin = _mode == _AuthMode.login;
     final registrationDetailsStep = isRegister && _registrationStep == 0;
     final registrationSecurityStep = isRegister && _registrationStep == 1;
-    final title = isSignupOptions ? 'Create your NOVA account'
-        : isEnterNova ? 'You are ready for NOVA'
+    final title = isSignupOptions ? 'Create your WINNA account'
+        : isEnterNova ? 'You are ready for WINNA'
         : isCompleteProfile ? 'Complete your profile'
         : isVerify ? 'Verify your email'
-        : isRegister ? 'Create your NOVA account'
+        : isRegister ? 'Create your WINNA account'
         : isForgot ? 'Reset your password'
         : isReset ? 'Choose a new password' : 'Welcome back';
     return Scaffold(
-      appBar: AppBar(title: const Text('NOVA Account'), leading: IconButton(
+      appBar: AppBar(title: const Text('WINNA Account'), leading: IconButton(
         tooltip: 'Back', onPressed: () => Navigator.of(context).pop(false),
         icon: const Icon(Icons.arrow_back),
       )),
@@ -288,7 +288,7 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
               const SizedBox(height: 8),
               Text(
                 isSignupOptions ? 'Email is the main signup method. You can also choose another sign-in method when it is available.'
-                : isEnterNova ? 'Your PERSONAL account is ready. You can now enter NOVA.'
+                : isEnterNova ? 'Your PERSONAL account is ready. You can now enter WINNA.'
                 : isCompleteProfile ? 'Add a short bio if you like. You can skip this and add a profile photo or more details later.'
                 : isVerify ? 'Enter the six-digit code sent to your email address.'
                 : isReset ? 'Enter the code sent to your email and your new password.'
@@ -457,7 +457,7 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 15)),
                 child: _busy
                   ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : Text(isEnterNova ? 'Enter NOVA' : isCompleteProfile ? 'Save and continue' : isVerify ? 'Verify email' : registrationDetailsStep ? 'Continue' : isRegister ? 'Create account'
+                  : Text(isEnterNova ? 'Enter WINNA' : isCompleteProfile ? 'Save and continue' : isVerify ? 'Verify email' : registrationDetailsStep ? 'Continue' : isRegister ? 'Create account'
                     : isForgot ? 'Send reset code' : isReset ? 'Update password' : 'Log in'),
               ),
               const SizedBox(height: 12),
@@ -472,7 +472,7 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                 TextButton(onPressed: _busy ? null : () => setState(() {
                   _mode = isLogin ? _AuthMode.signupOptions : _AuthMode.login;
                   _registrationStep = 0; _error = null; _notice = null;
-                }), child: Text(isLogin ? 'New to NOVA? Create an account' : 'Back to log in')),
+                }), child: Text(isLogin ? 'New to WINNA? Create an account' : 'Back to log in')),
               if (isVerify)
                 TextButton(onPressed: _busy ? null : _resendCode,
                   child: const Text('Resend verification code')),
