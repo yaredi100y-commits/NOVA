@@ -136,6 +136,9 @@ jobs:
       - name: Validate privileged bootstrap script syntax
         run: node --check prisma/bootstrap-platform-owner.cjs
 
+      - name: Verify API contracts across Web and Flutter clients
+        run: npm run test:contracts
+
       - name: Run API unit tests
         run: npm test -- --runInBand
 
