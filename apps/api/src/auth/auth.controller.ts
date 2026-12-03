@@ -13,7 +13,7 @@ import { RateLimit } from '../security/rate-limit.decorator';
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
-  @RateLimit({ limit: 5, windowSeconds: 900 })
+  @RateLimit({ limit: 10, windowSeconds: 900 })
   @Post('register')
   register(@Body() dto: RegisterDto) {
     return this.auth.register(dto);
