@@ -9,6 +9,9 @@ export class RegisterDto {
   @Length(12, 72)
   password!: string;
 
+  @IsDateString({ strict: true })
+  dateOfBirth!: string;
+
   @IsBoolean()
   @IsIn([true])
   termsAccepted!: boolean;
