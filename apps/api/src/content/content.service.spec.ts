@@ -36,6 +36,8 @@ describe('ContentService authorized video downloads', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     follows.canViewPrivateProfile.mockResolvedValue(true);
+    prisma.profile.findUnique.mockResolvedValue({ isAgeRestricted: false });
+    prisma.user.findUnique.mockResolvedValue({ ageBand: 'ADULT' });
     prisma.mediaAsset.findFirst.mockResolvedValue({
       hlsPlaylistObjectKey: 'processed/creator-1/asset-1/hls/index.m3u8',
       hlsObjectPrefix: 'processed/creator-1/asset-1/hls/',
@@ -131,6 +133,8 @@ describe('ContentService HLS playback authorization', () => {
     contentItem: { findUnique: jest.fn() },
     mediaAsset: { findFirst: jest.fn() },
     followRequest: { findFirst: jest.fn() },
+    profile: { findUnique: jest.fn() },
+    user: { findUnique: jest.fn() },
   };
   const follows = { canViewPrivateProfile: jest.fn() };
   const media = { createHlsPlaybackCredentials: jest.fn() };
@@ -175,6 +179,50 @@ describe('ContentService HLS playback authorization', () => {
       'processed/creator-1/asset-1/hls/index.m3u8',
       'processed/creator-1/asset-1/hls/',
     );
+  });
+
+  it('denies guest playback when the creator enables the 18+ restriction', async () => {
+    prisma.contentItem.findUnique.mockResolvedValue(makeItem());
+    prisma.profile.findUnique.mockResolvedValue({ isAgeRestricted: true });
+
+    await expect(service.createPlaybackAuthorization(null, 'video-1')).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(media.createHlsPlaybackCredentials).not.toHaveBeenCalled();
+  });
+
+  it('denies playback to an under-18 account when the creator enables the restriction', async () => {
+    prisma.contentItem.findUnique.mockResolvedValue(makeItem());
+    prisma.profile.findUnique.mockResolvedValue({ isAgeRestricted: true });
+    prisma.user.findUnique.mockResolvedValue({ ageBand: 'UNDER_18' });
+
+    await expect(service.createPlaybackAuthorization('viewer-1', 'video-1')).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(media.createHlsPlaybackCredentials).not.toHaveBeenCalled();
+  });
+
+  it('denies playback when the viewer age band is unknown on a restricted profile', async () => {
+    prisma.contentItem.findUnique.mockResolvedValue(makeItem());
+    prisma.profile.findUnique.mockResolvedValue({ isAgeRestricted: true });
+    prisma.user.findUnique.mockResolvedValue({ ageBand: null });
+
+    await expect(service.createPlaybackAuthorization('viewer-1', 'video-1')).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(media.createHlsPlaybackCredentials).not.toHaveBeenCalled();
+  });
+
+  it('allows an adult account to play a restricted creator video', async () => {
+    prisma.contentItem.findUnique.mockResolvedValue(makeItem());
+    prisma.profile.findUnique.mockResolvedValue({ isAgeRestricted: true });
+    prisma.user.findUnique.mockResolvedValue({ ageBand: 'ADULT' });
+
+    await expect(service.createPlaybackAuthorization('viewer-1', 'video-1')).resolves.toHaveProperty(
+      'playbackType',
+      'HLS',
+    );
+    expect(media.createHlsPlaybackCredentials).toHaveBeenCalledTimes(1);
   });
 
   it('denies guest playback of followers-only content', async () => {
