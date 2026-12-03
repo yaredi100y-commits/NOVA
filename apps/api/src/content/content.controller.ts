@@ -74,6 +74,15 @@ export class ContentController {
     );
   }
 
+  @Get(':contentId/playback')
+  @Header('Cache-Control', 'private, no-store')
+  createPlaybackAuthorization(
+    @Req() req: AuthenticatedRequest,
+    @Param('contentId', ParseUUIDPipe) contentId: string,
+  ) {
+    return this.content.createPlaybackAuthorization(req.user.sub, contentId);
+  }
+
   @Get(':contentId/download')
   @Header('Cache-Control', 'private, no-store')
   createDownload(
