@@ -24,8 +24,8 @@ export class JwtAuthGuard implements CanActivate {
     try {
       const payload = await this.jwt.verifyAsync<JwtPayload>(token, {
         secret: this.config.getOrThrow<string>('JWT_ACCESS_SECRET'),
-        issuer: 'nova-api',
-        audience: 'nova-clients',
+        issuer: 'winna-api',
+        audience: 'winna-clients',
       });
       if (!payload.sub) throw new UnauthorizedException('Invalid access token');
 
