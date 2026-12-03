@@ -91,7 +91,7 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
 
   String? _passwordValidator(String? value) {
     final password = value ?? '';
-    if (password.length < 12 || password.length > 128) return 'Password must contain 12–72 characters.';
+    if (password.length < 12 || password.length > 72) return 'Password must contain 12–72 characters.';
     return null;
   }
 
