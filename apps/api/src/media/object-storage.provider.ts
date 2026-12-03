@@ -19,5 +19,6 @@ export interface ObjectStorageProvider {
     bucket: string;
     key: string;
     expiresIn: number;
+    responseContentDisposition?: string;
   }): Promise<string>;
 }
