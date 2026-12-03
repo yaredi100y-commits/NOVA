@@ -186,24 +186,33 @@ export class ContentService {
   }
 
   async createAuthorizedDownload(viewerId: string, contentId: string) {
-    // Reuse the normal visibility checks before evaluating the creator's download preference.
-    await this.getById(viewerId, contentId);
     const item = await this.prisma.contentItem.findUnique({
       where: { id: contentId },
-      select: {
-        authorId: true,
-        mediaObjectKey: true,
-        thumbnailObjectKey: true,
-        allowDownloads: true,
-        type: true,
+      include: {
+        author: { select: { id: true, status: true, deletedAt: true } },
       },
     });
-    if (!item?.mediaObjectKey || item.type !== ContentType.VIDEO) {
+    if (
+      !item ||
+      item.status === ContentStatus.ARCHIVED ||
+      item.author.status !== 'ACTIVE' ||
+      item.author.deletedAt
+    ) {
+      throw new NotFoundException('Video not found');
+    }
+    if (item.authorId !== viewerId) {
+      if (item.status !== ContentStatus.PUBLISHED) {
+        throw new NotFoundException('Video not found');
+      }
+      await this.assertCanView(viewerId, item);
+    }
+    if (item.type !== ContentType.VIDEO || !item.mediaObjectKey) {
       throw new NotFoundException('Video not found');
     }
     if (item.authorId !== viewerId && !item.allowDownloads) {
       throw new ForbiddenException('The creator has disabled downloads');
     }
+
     const delivery = await this.media.createContentDeliveryUrls(
       item.authorId,
       item.mediaObjectKey,
