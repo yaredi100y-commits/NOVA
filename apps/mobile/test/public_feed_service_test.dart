@@ -78,6 +78,50 @@ void main() {
       });
     });
 
+    test('requests an authenticated URL for an allowed Watch download', () async {
+      http.Request? requested;
+      final service = PublicFeedService(
+        client: MockClient((request) async {
+          requested = request;
+          return http.Response(
+            jsonEncode({'url': 'https://cdn.winna.test/video.mp4'}),
+            200,
+          );
+        }),
+        baseUrl: 'https://api.winna.test',
+      );
+      addTearDown(service.close);
+
+      final url = await service.createAuthorizedDownloadUrl(
+        contentId: 'video-123',
+        accessToken: 'session-token',
+      );
+
+      expect(url, 'https://cdn.winna.test/video.mp4');
+      expect(requested!.method, 'GET');
+      expect(requested!.url.path, '/api/v1/content/video-123/download');
+      expect(requested!.headers['Authorization'], 'Bearer session-token');
+    });
+
+    test('rejects Watch download when creator has disabled it', () async {
+      final service = PublicFeedService(
+        client: MockClient((_) async => http.Response(
+          jsonEncode({'message': 'The creator has disabled downloads'}),
+          403,
+        )),
+        baseUrl: 'https://api.winna.test',
+      );
+      addTearDown(service.close);
+
+      await expectLater(
+        service.createAuthorizedDownloadUrl(
+          contentId: 'video-123',
+          accessToken: 'session-token',
+        ),
+        throwsA(isA<PublicFeedException>()),
+      );
+    });
+
     test('reports non-success server responses', () async {
       final service = PublicFeedService(
         client: MockClient((_) async => http.Response('Unavailable', 503)),
