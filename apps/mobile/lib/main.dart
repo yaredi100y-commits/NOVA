@@ -356,7 +356,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingO
           builder: (_) => profile_detail.WinnaContentDetailScreen(
             profileService: profileService,
             contentId: target['contentId'].toString(),
-            onRequireAuth: _ensureSignedIn,
+            onRequireAuth: widget.ensureSignedIn,
             openCommentsOnLoad: true,
             focusCommentId: target['rootCommentId']?.toString(),
           ),
