@@ -21,7 +21,33 @@ import { LiveSessionsModule } from './live/live-sessions.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      validate: (config: Record<string, unknown>) => {
+        if (config.NODE_ENV === 'production') {
+          const jwtSecret = String(config.JWT_ACCESS_SECRET ?? '');
+          const otpSecret = String(config.OTP_HASH_SECRET ?? '');
+          const emailKey = String(config.EMAIL_QUEUE_ENCRYPTION_KEY ?? '');
+          if (Buffer.byteLength(jwtSecret, 'utf8') < 32) {
+            throw new Error('JWT_ACCESS_SECRET must contain at least 32 bytes in production');
+          }
+          if (Buffer.byteLength(otpSecret, 'utf8') < 32) {
+            throw new Error('OTP_HASH_SECRET must contain at least 32 bytes in production');
+          }
+          const decodedEmailKey = Buffer.from(emailKey, 'base64');
+          if (
+            decodedEmailKey.length !== 32 ||
+            decodedEmailKey.toString('base64').replace(/=+$/, '') !== emailKey.replace(/=+$/, '')
+          ) {
+            throw new Error('EMAIL_QUEUE_ENCRYPTION_KEY must be a base64-encoded 32-byte key in production');
+          }
+          if (new Set([jwtSecret, otpSecret, emailKey]).size !== 3) {
+            throw new Error('JWT, OTP and email queue encryption secrets must be different');
+          }
+        }
+        return config;
+      },
+    }),
     BullModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
