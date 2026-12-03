@@ -1308,8 +1308,11 @@ class _DiscoverTabState extends State<_DiscoverTab> {
   @override
   void didUpdateWidget(covariant _DiscoverTab oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.presenceRevision != widget.presenceRevision && WinnaApiConfig.isConfigured) {
-      _load();
+    if (oldWidget.presenceRevision != widget.presenceRevision) {
+      _searchEnabled = false;
+      _search.clear();
+      _searchFocusNode.unfocus();
+      if (WinnaApiConfig.isConfigured) _load();
     }
   }
 
