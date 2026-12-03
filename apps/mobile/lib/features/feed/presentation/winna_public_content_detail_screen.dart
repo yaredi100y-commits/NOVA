@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
@@ -26,6 +28,10 @@ class _WinnaPublicContentDetailScreenState
   bool _audioPlaying = false;
   bool _videoLoading = false;
   String? _mediaError;
+  Timer? _playbackRenewalTimer;
+  DateTime? _playbackExpiresAt;
+  bool _renewingPlayback = false;
+  int _playbackGeneration = 0;
 
   @override
   void initState() {
@@ -54,8 +60,10 @@ class _WinnaPublicContentDetailScreenState
         await controller.dispose();
         return;
       }
+      _video = controller;
+      _playbackExpiresAt = playback.expiresAt ??
+          DateTime.now().add(Duration(seconds: playback.expiresInSeconds));
       setState(() {
-        _video = controller;
         _videoLoading = false;
       });
     } catch (_) {
@@ -72,11 +80,95 @@ class _WinnaPublicContentDetailScreenState
     final controller = _video;
     if (controller == null || !controller.value.isInitialized) return;
     if (controller.value.isPlaying) {
+      _playbackRenewalTimer?.cancel();
       await controller.pause();
     } else {
-      await controller.play();
+      final expiry = _playbackExpiresAt;
+      if (expiry != null &&
+          !expiry.isAfter(DateTime.now().add(const Duration(seconds: 45)))) {
+        await _renewPlaybackAuthorization(resumeAfterRenewal: true);
+      } else {
+        await controller.play();
+        _schedulePlaybackRenewal();
+      }
     }
     if (mounted) setState(() {});
+  }
+
+  void _schedulePlaybackRenewal() {
+    _playbackRenewalTimer?.cancel();
+    final expiry = _playbackExpiresAt;
+    if (expiry == null || !mounted || _video?.value.isPlaying != true) return;
+    final seconds = expiry.difference(DateTime.now()).inSeconds - 45;
+    _playbackRenewalTimer = Timer(
+      Duration(seconds: seconds < 5 ? 5 : seconds),
+      () {
+        if (mounted && _video?.value.isPlaying == true) {
+          _renewPlaybackAuthorization(resumeAfterRenewal: true);
+        }
+      },
+    );
+  }
+
+  Future<void> _renewPlaybackAuthorization({
+    required bool resumeAfterRenewal,
+  }) async {
+    if (_renewingPlayback || !mounted) return;
+    final oldController = _video;
+    if (oldController == null || !oldController.value.isInitialized) return;
+    _renewingPlayback = true;
+    final generation = _playbackGeneration;
+    final position = oldController.value.position;
+    final wasPlaying = oldController.value.isPlaying;
+    VideoPlayerController? replacement;
+    try {
+      final accessToken = await _authService.accessToken();
+      final playback = await _playbackService.createAuthorizedPlayback(
+        contentId: widget.item.id,
+        accessToken: accessToken,
+      );
+      replacement = VideoPlayerController.networkUrl(
+        Uri.parse(playback.url),
+        httpHeaders: playback.headers,
+      );
+      await replacement.initialize();
+      await replacement.setLooping(true);
+      final duration = replacement.value.duration;
+      final resumeAt = position < duration ? position : duration;
+      if (resumeAt > Duration.zero) await replacement.seekTo(resumeAt);
+      if (!mounted || generation != _playbackGeneration) {
+        await replacement.dispose();
+        return;
+      }
+      final shouldPlay = resumeAfterRenewal && wasPlaying;
+      if (shouldPlay) await replacement.play();
+      _video = replacement;
+      _playbackExpiresAt = playback.expiresAt ??
+          DateTime.now().add(Duration(seconds: playback.expiresInSeconds));
+      await oldController.dispose();
+      if (shouldPlay) _schedulePlaybackRenewal();
+      if (mounted) setState(() {});
+    } catch (error) {
+      if (replacement != null && !identical(replacement, _video)) {
+        await replacement.dispose();
+      }
+      if (mounted && generation == _playbackGeneration) {
+        if (error.toString().contains('permission to watch')) {
+          _playbackRenewalTimer?.cancel();
+          await oldController.pause();
+          setState(() => _mediaError = 'You do not have permission to watch this video.');
+        } else if (wasPlaying) {
+          _playbackRenewalTimer?.cancel();
+          _playbackRenewalTimer = Timer(const Duration(seconds: 10), () {
+            if (mounted && _video?.value.isPlaying == true) {
+              _renewPlaybackAuthorization(resumeAfterRenewal: true);
+            }
+          });
+        }
+      }
+    } finally {
+      _renewingPlayback = false;
+    }
   }
 
   Future<void> _toggleAudio(String url) async {
@@ -94,6 +186,8 @@ class _WinnaPublicContentDetailScreenState
 
   @override
   void dispose() {
+    _playbackGeneration++;
+    _playbackRenewalTimer?.cancel();
     _video?.dispose();
     _playbackService.close();
     _audio.dispose();
