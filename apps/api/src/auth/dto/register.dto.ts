@@ -15,7 +15,7 @@ export class RegisterDto {
   termsAccepted!: boolean;
 
   @IsBoolean()
-  @IsTrue()
+  @IsIn([true])
   privacyAccepted!: boolean;
 
   @IsString()
