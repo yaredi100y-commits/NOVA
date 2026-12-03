@@ -47,6 +47,7 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
   Timer? _authorizationRefreshTimer;
   HlsPlaybackAuthorization? _playbackAuthorization;
   bool _visibleEnough = false;
+  bool _refreshingAuthorization = false;
   bool _loading = false;
   bool _userPaused = false;
   bool _soundOn = true;
@@ -171,10 +172,10 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
 
   Future<void> _refreshAuthorization() async {
     final previous = _controller;
-    if (!mounted || previous == null || !_visibleEnough || _userPaused ||
-        !previous.value.isInitialized || !previous.value.isPlaying) {
-      return;
-    }
+    if (!mounted || _refreshingAuthorization || previous == null ||
+        !_visibleEnough || _userPaused || !previous.value.isInitialized ||
+        !previous.value.isPlaying) return;
+    _refreshingAuthorization = true;
     final position = previous.value.position;
     try {
       final authorization = await _feedService.createAuthorizedPlayback(
@@ -184,32 +185,50 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
         authorization.playlistUrl,
         httpHeaders: {'Cookie': authorization.cookieHeader},
       );
-      await replacement.initialize();
-      await replacement.setLooping(true);
-      await replacement.setVolume(_soundOn ? 1 : 0);
-      await replacement.seekTo(position);
-      if (!mounted || !_visibleEnough || _userPaused ||
-          !identical(_controller, previous)) {
+      try {
+        await replacement.initialize();
+        await replacement.setLooping(true);
+        await replacement.setVolume(_soundOn ? 1 : 0);
+        final duration = replacement.value.duration;
+        final safePosition = duration > Duration.zero && position >= duration
+            ? Duration.zero : position;
+        if (safePosition > Duration.zero) await replacement.seekTo(safePosition);
+        if (!mounted || !_visibleEnough || _userPaused ||
+            !identical(_controller, previous)) {
+          await replacement.dispose();
+          return;
+        }
+        await previous.pause();
+        _controller = replacement;
+        _playbackAuthorization = authorization;
+        await replacement.play();
+        await previous.dispose();
+        if (mounted) {
+          setState(() {});
+          _scheduleAuthorizationRefresh(authorization);
+        }
+      } catch (_) {
+        if (identical(_controller, replacement)) {
+          _controller = previous;
+          _playbackAuthorization = null;
+          if (mounted && _visibleEnough && !_userPaused &&
+              previous.value.isInitialized) {
+            try { await previous.play(); } catch (_) {}
+          }
+        }
         await replacement.dispose();
-        return;
-      }
-      _controller = replacement;
-      _playbackAuthorization = authorization;
-      await replacement.play();
-      await previous.dispose();
-      if (mounted) {
-        setState(() {});
-        _scheduleAuthorizationRefresh(authorization);
+        rethrow;
       }
     } catch (_) {
       if (mounted && _visibleEnough && !_userPaused &&
           identical(_controller, previous)) {
         _authorizationRefreshTimer?.cancel();
         _authorizationRefreshTimer = Timer(
-          const Duration(seconds: 10),
-          _refreshAuthorization,
+          const Duration(seconds: 10), () => _refreshAuthorization(),
         );
       }
+    } finally {
+      _refreshingAuthorization = false;
     }
   }
 
