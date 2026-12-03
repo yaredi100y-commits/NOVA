@@ -33,4 +33,8 @@ export class UpdateProfileDto {
   @IsOptional()
   @IsBoolean()
   isPrivate?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  isAgeRestricted?: boolean;
 }
