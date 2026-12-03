@@ -112,6 +112,9 @@ export class AuthService {
     });
     if (existing) throw new ConflictException('Account details are unavailable');
 
+    if (Buffer.byteLength(dto.password, 'utf8') > 72) {
+      throw new BadRequestException('Password must not exceed 72 UTF-8 bytes.');
+    }
     const passwordHash = await bcrypt.hash(dto.password, 12);
     let user: { id: string; status: string; createdAt: Date };
     try {
@@ -215,6 +218,9 @@ export class AuthService {
 
   async resetPassword(dto: ResetPasswordDto) {
     const user = await this.consumeCode(dto.email, 'PASSWORD_RESET', dto.code);
+    if (Buffer.byteLength(dto.newPassword, 'utf8') > 72) {
+      throw new BadRequestException('Password must not exceed 72 UTF-8 bytes.');
+    }
     const passwordHash = await bcrypt.hash(dto.newPassword, 12);
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: user.id }, data: { passwordHash } });
