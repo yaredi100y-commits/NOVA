@@ -231,8 +231,8 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                 textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54),
               ),
               const SizedBox(height: 24),
-              if (isRegister) ...[
-                Text('Step ${_registrationStep + 1} of 2', textAlign: TextAlign.center,
+              if (isRegister || isVerify || isCompleteProfile || isEnterNova) ...[
+                Text(isRegister ? 'Step ${_registrationStep + 1} of 5' : isVerify ? 'Step 3 of 5' : isCompleteProfile ? 'Step 4 of 5' : 'Step 5 of 5', textAlign: TextAlign.center,
                   style: const TextStyle(color: _authBlue, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 14),
               ],
@@ -254,7 +254,12 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
               ],
               if (registrationDetailsStep || isLogin || isForgot || isVerify) _field(_email, 'Email address',
                 keyboard: TextInputType.emailAddress, validator: _emailValidator),
-              if (isCompleteProfile) ...[\n                _field(_bio, 'Bio (optional)'),\n              ],\n              if (isVerify || isReset) ...[
+              if (isCompleteProfile) ...[
+                _field(_bio, 'Bio (optional)'),
+                const SizedBox(height: 8),
+                const Text('A profile photo can be added later from your Profile.', style: TextStyle(color: Colors.black54, fontSize: 12)),
+              ],
+              if (isVerify || isReset) ...[
                 const SizedBox(height: 12),
                 _field(_code, 'Six-digit code', keyboard: TextInputType.number,
                   validator: (v) => RegExp(r'^\d{6}$').hasMatch(v?.trim() ?? '')
