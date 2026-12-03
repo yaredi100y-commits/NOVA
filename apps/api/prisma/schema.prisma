@@ -276,6 +276,7 @@ model Profile {
   coverObjectKey    String?     @map("cover_object_key") @db.VarChar(512)
   preferredLanguage String      @default("en") @map("preferred_language") @db.VarChar(5)
   isPrivate         Boolean     @default(false) @map("is_private")
+  isAgeRestricted   Boolean     @default(false) @map("is_age_restricted")
   createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
 
