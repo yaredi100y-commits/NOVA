@@ -412,7 +412,7 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                   onChanged: (_) => setState(() {}),
                   validator: isLogin ? _loginPasswordValidator : _passwordValidator,
                   decoration: InputDecoration(
-                    labelText: isLogin ? 'Password' : 'Password (12–128 characters)', filled: true, fillColor: _authPanel,
+                    labelText: isLogin ? 'Password' : 'Password (12–72 characters)', filled: true, fillColor: _authPanel,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                     suffixIcon: IconButton(
                       onPressed: () => setState(() => _hidePassword = !_hidePassword),
@@ -471,7 +471,13 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                   : isCompleteProfile ? () => _finishProfile(saveBio: true)
                   : isEnterNova ? () => Navigator.of(context).pop(true)
                   : registrationDetailsStep ? () {
-                    if (_formKey.currentState!.validate()) setState(() { _registrationStep = 1; _error = null; _notice = null; });
+                    if (_formKey.currentState!.validate()) {
+                      if (_dateOfBirth == null) {
+                        setState(() => _error = 'Select your date of birth to continue.');
+                      } else {
+                        setState(() { _registrationStep = 1; _error = null; _notice = null; });
+                      }
+                    }
                   } : isRegister ? _register : isForgot ? _requestReset : isReset ? _resetPassword : _login),
                 style: FilledButton.styleFrom(backgroundColor: _authBlue,
                   foregroundColor: const Color(0xFF07111F),
