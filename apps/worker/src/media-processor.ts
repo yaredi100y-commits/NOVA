@@ -1,8 +1,9 @@
-import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Pool } from 'pg';
 import { fileTypeFromFile } from 'file-type';
 import sharp from 'sharp';
 import { createReadStream, createWriteStream, promises as fs } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -23,6 +24,51 @@ type Probe = {
   streams?: Array<{ codec_type?: string; width?: number; height?: number }>;
 };
 class PermanentMediaError extends Error {}
+
+/** Validate the complete encrypted HLS VOD package before uploading any objects. */
+export async function validateHlsPackage(hlsDir: string): Promise<void> {
+  const playlistPath = join(hlsDir, 'index.m3u8');
+  const keyPath = join(hlsDir, 'encryption.key');
+  let playlist: string;
+  try {
+    playlist = await fs.readFile(playlistPath, 'utf8');
+  } catch {
+    throw new PermanentMediaError('HLS playlist is missing or unreadable');
+  }
+  if (!playlist.startsWith('#EXTM3U') || !playlist.includes('#EXT-X-ENDLIST')) {
+    throw new PermanentMediaError('HLS VOD playlist is incomplete');
+  }
+  if (!/^#EXT-X-KEY:METHOD=AES-128,URI="encryption\.key"(?:,|$)/m.test(playlist)) {
+    throw new PermanentMediaError('HLS playlist does not reference the expected AES-128 key');
+  }
+  let key: Buffer;
+  try {
+    key = await fs.readFile(keyPath);
+  } catch {
+    throw new PermanentMediaError('HLS encryption key is missing or unreadable');
+  }
+  if (key.length !== 16) {
+    throw new PermanentMediaError('HLS AES-128 key must contain exactly 16 bytes');
+  }
+
+  const segments = playlist.split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !line.startsWith('#'));
+  if (segments.length === 0 || segments.some((name) => !/^segment_\d{5}\.ts$/.test(name))) {
+    throw new PermanentMediaError('HLS playlist contains missing or unsafe segment references');
+  }
+  for (const name of segments) {
+    let stats;
+    try {
+      stats = await fs.stat(join(hlsDir, name));
+    } catch {
+      throw new PermanentMediaError('HLS playlist references a missing segment');
+    }
+    if (!stats.isFile() || stats.size === 0) {
+      throw new PermanentMediaError('HLS playlist references an empty or invalid segment');
+    }
+  }
+}
 
 const signatures: Record<string, string[]> = {
   'image/jpeg': ['image/jpeg'], 'image/png': ['image/png'], 'image/webp': ['image/webp'],
@@ -141,6 +187,7 @@ export class MediaProcessor {
 
     const dir = await fs.mkdtemp(join(tmpdir(), 'nova-media-'));
     const source = join(dir, 'source');
+    const generatedOutputKeys: string[] = [];
     try {
       const object = await this.s3.send(new GetObjectCommand({ Bucket: this.bucket, Key: asset.object_key }));
       if (!object.Body) throw new Error('Source object is empty');
@@ -156,6 +203,9 @@ export class MediaProcessor {
 
       let output: string; let outputMime: string; let thumbnail: string | null = null;
       let width: number | null = null; let height: number | null = null; let duration: number | null = null;
+      let hlsPlaylistObjectKey: string | null = null;
+      let hlsEncryptionKeyObjectKey: string | null = null;
+      let hlsObjectPrefix: string | null = null;
 
       if (asset.mime_type === 'application/pdf') {
         // PDF documents are signature-checked and scanned by ClamAV above, then stored privately unchanged.
@@ -220,6 +270,46 @@ export class MediaProcessor {
             '-crf', '24', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k',
             '-movflags', '+faststart', '-f', 'mp4', output,
           ]);
+
+          // Produce an encrypted HLS VOD rendition alongside the MP4 fallback.
+          const hlsDir = join(dir, 'hls');
+          await fs.mkdir(hlsDir, { recursive: true });
+          const hlsKeyPath = join(hlsDir, 'encryption.key');
+          const hlsKeyInfoPath = join(dir, 'hls-key-info.txt');
+          await fs.writeFile(hlsKeyPath, randomBytes(16), { mode: 0o600 });
+          await fs.writeFile(hlsKeyInfoPath, `encryption.key\n${hlsKeyPath}\n`, { mode: 0o600 });
+          await run('ffmpeg', [
+            '-y', '-i', source,
+            '-ss', String(effectiveStart), '-t', String(effectiveDuration),
+            '-map', '0:v:0', '-map', '0:a?', '-sn', '-dn', '-map_metadata', '-1',
+            '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24', '-pix_fmt', 'yuv420p',
+            '-c:a', 'aac', '-b:a', '128k',
+            '-hls_time', '6', '-hls_playlist_type', 'vod', '-hls_flags', 'independent_segments',
+            '-hls_key_info_file', hlsKeyInfoPath,
+            '-hls_segment_filename', join(hlsDir, 'segment_%05d.ts'),
+            '-f', 'hls', join(hlsDir, 'index.m3u8'),
+          ]);
+          await validateHlsPackage(hlsDir);
+          const hlsPrefix = `processed/${asset.owner_id}/${asset.id}/hls`;
+          hlsObjectPrefix = `${hlsPrefix}/`;
+          hlsEncryptionKeyObjectKey = `${hlsPrefix}/encryption.key`;
+          for (const filename of (await fs.readdir(hlsDir)).sort()) {
+            const localPath = join(hlsDir, filename);
+            const fileStats = await fs.stat(localPath);
+            if (!fileStats.isFile()) continue;
+            const objectKey = `${hlsPrefix}/${filename}`;
+            const contentType = filename.endsWith('.m3u8')
+              ? 'application/vnd.apple.mpegurl'
+              : filename.endsWith('.ts') ? 'video/mp2t' : 'application/octet-stream';
+            await this.s3.send(new PutObjectCommand({
+              Bucket: this.bucket, Key: objectKey, Body: createReadStream(localPath),
+              ContentLength: fileStats.size, ContentType: contentType,
+              Metadata: { 'asset-id': asset.id, 'owner-id': asset.owner_id },
+            }));
+            generatedOutputKeys.push(objectKey);
+          }
+          hlsPlaylistObjectKey = `${hlsPrefix}/index.m3u8`;
+
           const coverPosition = requestedCoverAt ?? (effectiveStart + Math.min(1, effectiveDuration / 2));
           if (coverPosition < effectiveStart || coverPosition >= effectiveStart + effectiveDuration) {
             throw new PermanentMediaError('Video cover position must be inside the selected trim range');
@@ -248,6 +338,7 @@ export class MediaProcessor {
         ContentLength: outputStats.size, ContentType: outputMime,
         Metadata: { 'asset-id': asset.id, 'owner-id': asset.owner_id },
       }));
+      generatedOutputKeys.push(outputKey);
 
       let thumbnailKey: string | null = null;
       if (thumbnail) {
@@ -259,14 +350,19 @@ export class MediaProcessor {
           ContentLength: thumbStats.size, ContentType: thumbExt === 'jpg' ? 'image/jpeg' : 'image/webp',
           Metadata: { 'asset-id': asset.id, 'owner-id': asset.owner_id },
         }));
+        generatedOutputKeys.push(thumbnailKey);
       }
 
       await this.db.query(
-        "UPDATE media_assets SET status = 'READY', processed_object_key = $2, processed_mime_type = $3, thumbnail_object_key = $4, width = $5, height = $6, duration_seconds = $7, processed_at = NOW(), processing_error = NULL, updated_at = NOW() WHERE id = $1 AND status = 'PROCESSING'",
-        [asset.id, outputKey, outputMime, thumbnailKey, width, height, duration],
+        "UPDATE media_assets SET status = 'READY', processed_object_key = $2, processed_mime_type = $3, thumbnail_object_key = $4, width = $5, height = $6, duration_seconds = $7, hls_playlist_object_key = $8, hls_encryption_key_object_key = $9, hls_object_prefix = $10, processed_at = NOW(), processing_error = NULL, updated_at = NOW() WHERE id = $1 AND status = 'PROCESSING'",
+        [asset.id, outputKey, outputMime, thumbnailKey, width, height, duration, hlsPlaylistObjectKey, hlsEncryptionKeyObjectKey, hlsObjectPrefix],
       );
       return { assetId, status: 'READY', processedMimeType: outputMime };
     } catch (error) {
+      await Promise.all(generatedOutputKeys.map(async key => {
+        try { await this.s3.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key })); }
+        catch { /* Keep the original processing error; lifecycle cleanup can retry orphan removal. */ }
+      }));
       if (error instanceof PermanentMediaError || (error instanceof Error && error.message === 'MALWARE_DETECTED')) {
         await this.db.query(
           "UPDATE media_assets SET status = 'REJECTED', processing_error = $2, updated_at = NOW() WHERE id = $1 AND status = 'PROCESSING'",
