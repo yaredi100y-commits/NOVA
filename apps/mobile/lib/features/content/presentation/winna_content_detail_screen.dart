@@ -3,6 +3,7 @@ import 'package:video_player/video_player.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:nova_mobile/features/feed/data/public_feed_service.dart';
 import '../data/winna_content_detail_service.dart';
+import 'package:nova_mobile/features/auth/data/winna_auth_service.dart';
 
 const _detailBlue = Color(0xFF20BFFF);
 
@@ -16,16 +17,26 @@ class _WinnaContentDetailScreenState extends State<WinnaContentDetailScreen> {
   final _service = WinnaContentDetailService();
   late Future<PublicContentItem> _future;
   VideoPlayerController? _video;
+  final PublicFeedService _playbackService = PublicFeedService();
+  final WinnaAuthService _authService = WinnaAuthService();
   final AudioPlayer _audio = AudioPlayer();
   bool _audioPlaying = false;
   String? _mediaError;
 
   @override
   void initState() { super.initState(); _future = _service.fetch(widget.contentId); }
-  Future<void> _prepareVideo(String url) async {
+  Future<void> _prepareVideo() async {
     if (_video != null) return;
     try {
-      final controller = VideoPlayerController.networkUrl(Uri.parse(url));
+      final accessToken = await _authService.accessToken();
+      final playback = await _playbackService.createAuthorizedPlayback(
+        contentId: widget.contentId,
+        accessToken: accessToken,
+      );
+      final controller = VideoPlayerController.networkUrl(
+        Uri.parse(playback.url),
+        httpHeaders: playback.headers,
+      );
       _video = controller;
       await controller.initialize();
       if (mounted) setState(() {});
@@ -41,6 +52,7 @@ class _WinnaContentDetailScreenState extends State<WinnaContentDetailScreen> {
   @override
   void dispose() {
     _video?.dispose();
+    _playbackService.close();
     _audio.dispose();
     _service.close();
     super.dispose();
@@ -59,7 +71,7 @@ class _WinnaContentDetailScreenState extends State<WinnaContentDetailScreen> {
         ])));
       final item=s.data!;
       final url=item.mediaUrl;
-      if(item.type=='VIDEO' && url!=null) _prepareVideo(url);
+      if(item.type=='VIDEO') _prepareVideo();
       return ListView(padding:const EdgeInsets.all(18),children:[
         Row(children:[
           const CircleAvatar(backgroundColor:Color(0xFFEAF8FF),child:Icon(Icons.person_outline,color:_detailBlue)),
