@@ -120,6 +120,10 @@ async function main() {
     const detailResponse = await fetch(`${MAILPIT}/api/v1/message/${encodeURIComponent(message.ID)}`);
     if (!detailResponse.ok) return null;
     const detail = await detailResponse.json();
+    assert.match(String(detail.Subject || ''), /verify your WINNA email/i);
+    assert.doesNotMatch(String(detail.Subject || ''), /NOVA/i);
+    assert.match(String(detail.Text || ''), /WINNA security code/i);
+    assert.doesNotMatch(String(detail.Text || ''), /NOVA/i);
     const match = String(detail.Text || '').match(/security code is (\d{6})/i);
     return match?.[1] || null;
   }, 'registration verification email');
