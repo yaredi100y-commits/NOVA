@@ -563,7 +563,7 @@ export class ContentService {
       }
       // Guests may view only public content on public profiles.
       if (!viewerId) {
-        if (author?.isPrivate || item.visibility !== ContentVisibility.PUBLIC) {
+        if (!author || author.isPrivate || item.visibility !== ContentVisibility.PUBLIC) {
           throw new ForbiddenException('Sign in and obtain access to view this content');
         }
         return;
