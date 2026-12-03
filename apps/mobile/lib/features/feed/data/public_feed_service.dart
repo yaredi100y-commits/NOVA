@@ -183,52 +183,10 @@ class PublicFeedService {
     if (selectedBase.isEmpty) {
       throw const PublicFeedException('WINNA server is not connected yet.');
     }
-    final normalizedBase = selectedBase.replaceFirst(RegExp(r'/+
-    required String contentId,
-    required String accessToken,
-    required int watchedSeconds,
-    bool completed = false,
-  }) async {
-    if (accessToken.isEmpty) return;
-    final selectedBase = (_baseUrl ?? WinnaApiConfig.baseUrl).trim();
-    if (selectedBase.isEmpty) {
-      throw const PublicFeedException('WINNA server is not connected yet.');
-    }
     var normalizedBase = selectedBase;
     while (normalizedBase.endsWith('/')) {
       normalizedBase = normalizedBase.substring(0, normalizedBase.length - 1);
     }
-    final uri = Uri.parse(
-      '$normalizedBase/api/v1/content/${Uri.encodeComponent(contentId)}/view',
-    );
-    try {
-      final response = await _client.post(
-        uri,
-        headers: {
-          'Accept': 'application/json',
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $accessToken',
-        },
-        body: jsonEncode({
-          'watchedSeconds': watchedSeconds.clamp(0, 86400),
-          'completed': completed,
-        }),
-      ).timeout(const Duration(seconds: 10));
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw PublicFeedException(
-          'Could not save watch progress (HTTP ${response.statusCode}).',
-        );
-      }
-    } on PublicFeedException {
-      rethrow;
-    } on Exception catch (error) {
-      throw PublicFeedException('Could not save watch progress: $error');
-    }
-  }
-
-  void close() => _client.close();
-}
-), '');
     final uri = Uri.parse(
       '$normalizedBase/api/v1/content/${Uri.encodeComponent(contentId)}/download',
     );
