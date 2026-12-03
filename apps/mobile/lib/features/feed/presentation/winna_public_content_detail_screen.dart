@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import '../data/public_feed_service.dart';
+import '../../auth/data/winna_auth_service.dart';
 
 const _publicDetailBlue = Color(0xFF20BFFF);
 
@@ -19,6 +20,8 @@ class WinnaPublicContentDetailScreen extends StatefulWidget {
 class _WinnaPublicContentDetailScreenState
     extends State<WinnaPublicContentDetailScreen> {
   VideoPlayerController? _video;
+  final PublicFeedService _playbackService = PublicFeedService();
+  final WinnaAuthService _authService = WinnaAuthService();
   final AudioPlayer _audio = AudioPlayer();
   bool _audioPlaying = false;
   bool _videoLoading = false;
@@ -27,16 +30,24 @@ class _WinnaPublicContentDetailScreenState
   @override
   void initState() {
     super.initState();
-    final url = widget.item.mediaUrl;
-    if (widget.item.type == 'VIDEO' && url != null && url.isNotEmpty) {
-      _prepareVideo(url);
+    if (widget.item.type == 'VIDEO') {
+      _prepareVideo();
     }
   }
 
-  Future<void> _prepareVideo(String url) async {
+  Future<void> _prepareVideo() async {
+    if (_videoLoading || _video != null) return;
     setState(() => _videoLoading = true);
     try {
-      final controller = VideoPlayerController.networkUrl(Uri.parse(url));
+      final accessToken = await _authService.accessToken();
+      final playback = await _playbackService.createAuthorizedPlayback(
+        contentId: widget.item.id,
+        accessToken: accessToken,
+      );
+      final controller = VideoPlayerController.networkUrl(
+        Uri.parse(playback.url),
+        httpHeaders: playback.headers,
+      );
       await controller.initialize();
       await controller.setLooping(true);
       if (!mounted) {
@@ -84,6 +95,7 @@ class _WinnaPublicContentDetailScreenState
   @override
   void dispose() {
     _video?.dispose();
+    _playbackService.close();
     _audio.dispose();
     super.dispose();
   }
