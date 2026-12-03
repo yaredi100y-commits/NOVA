@@ -7,11 +7,14 @@ import { ConfigService } from '@nestjs/config';
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Job, Queue } from 'bullmq';
 import * as nodemailer from 'nodemailer';
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 
 type TransactionalEmailJob = {
   email: string;
   purpose: 'EMAIL_VERIFICATION' | 'PASSWORD_RESET';
-  code: string;
+  encryptedCode: string;
+  iv: string;
+  authTag: string;
 };
 
 @Processor('transactional-email', { concurrency: 10 })
@@ -38,9 +41,21 @@ export class EmailDeliveryService extends WorkerHost implements OnModuleDestroy 
       throw new ServiceUnavailableException('Email delivery is not configured');
     }
 
+    const key = this.getEncryptionKey();
+    const iv = randomBytes(12);
+    const cipher = createCipheriv('aes-256-gcm', key, iv);
+    const encryptedCode = Buffer.concat([cipher.update(code, 'utf8'), cipher.final()]);
+    const authTag = cipher.getAuthTag();
+
     await this.emailQueue.add(
       purpose === 'EMAIL_VERIFICATION' ? 'verify-email' : 'reset-password',
-      { email, purpose, code },
+      {
+        email,
+        purpose,
+        encryptedCode: encryptedCode.toString('base64'),
+        iv: iv.toString('base64'),
+        authTag: authTag.toString('base64'),
+      },
       {
         attempts: 8,
         backoff: { type: 'exponential', delay: 2000 },
@@ -51,7 +66,17 @@ export class EmailDeliveryService extends WorkerHost implements OnModuleDestroy 
   }
 
   async process(job: Job<TransactionalEmailJob>): Promise<void> {
-    const { email, purpose, code } = job.data;
+    const { email, purpose } = job.data;
+    const decipher = createDecipheriv(
+      'aes-256-gcm',
+      this.getEncryptionKey(),
+      Buffer.from(job.data.iv, 'base64'),
+    );
+    decipher.setAuthTag(Buffer.from(job.data.authTag, 'base64'));
+    const code = Buffer.concat([
+      decipher.update(Buffer.from(job.data.encryptedCode, 'base64')),
+      decipher.final(),
+    ]).toString('utf8');
     const host = this.config.get<string>('SMTP_HOST');
     const from = this.config.get<string>('SMTP_FROM');
     if (!host || !from) {
@@ -75,14 +100,26 @@ export class EmailDeliveryService extends WorkerHost implements OnModuleDestroy 
 
     const subject =
       purpose === 'EMAIL_VERIFICATION'
-        ? 'Verify your NOVA email'
-        : 'Reset your NOVA password';
+        ? 'Verify your WINNA email'
+        : 'Reset your WINNA password';
     await this.transporter.sendMail({
       from,
       to: email,
       subject,
-      text: `Your NOVA security code is ${code}. It expires in 10 minutes. If you did not request this, ignore this email.`,
+      text: `Your WINNA security code is ${code}. It expires in 10 minutes. If you did not request this, ignore this email.`,
     });
+  }
+
+  private getEncryptionKey(): Buffer {
+    const encoded = this.config.getOrThrow<string>('EMAIL_QUEUE_ENCRYPTION_KEY');
+    const key = Buffer.from(encoded, 'base64');
+    if (
+      key.length !== 32 ||
+      key.toString('base64').replace(/=+$/, '') !== encoded.replace(/=+$/, '')
+    ) {
+      throw new Error('EMAIL_QUEUE_ENCRYPTION_KEY must be a base64-encoded 32-byte key');
+    }
+    return key;
   }
 
   async onModuleDestroy(): Promise<void> {
