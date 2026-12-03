@@ -16,7 +16,7 @@ class WinnaAuthScreen extends StatefulWidget {
   State<WinnaAuthScreen> createState() => _WinnaAuthScreenState();
 }
 
-enum _AuthMode { login, register, verify, completeProfile, enterNova, forgot, reset }
+enum _AuthMode { login, signupOptions, register, verify, completeProfile, enterNova, forgot, reset }
 
 class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
   final _formKey = GlobalKey<FormState>();
@@ -253,6 +253,7 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
   @override
   Widget build(BuildContext context) {
     final isRegister = _mode == _AuthMode.register;
+    final isSignupOptions = _mode == _AuthMode.signupOptions;
     final isVerify = _mode == _AuthMode.verify;
     final isCompleteProfile = _mode == _AuthMode.completeProfile;
     final isEnterNova = _mode == _AuthMode.enterNova;
@@ -261,7 +262,8 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
     final isLogin = _mode == _AuthMode.login;
     final registrationDetailsStep = isRegister && _registrationStep == 0;
     final registrationSecurityStep = isRegister && _registrationStep == 1;
-    final title = isEnterNova ? 'You are ready for NOVA'
+    final title = isSignupOptions ? 'Create your NOVA account'
+        : isEnterNova ? 'You are ready for NOVA'
         : isCompleteProfile ? 'Complete your profile'
         : isVerify ? 'Verify your email'
         : isRegister ? 'Create your WINNA account'
@@ -285,7 +287,8 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
               Text(
-                isEnterNova ? 'Your PERSONAL account is ready. You can now enter NOVA.'
+                isSignupOptions ? 'Email is the main signup method. You can also choose another sign-in method when it is available.'
+                : isEnterNova ? 'Your PERSONAL account is ready. You can now enter NOVA.'
                 : isCompleteProfile ? 'Add a short bio if you like. You can skip this and add a profile photo or more details later.'
                 : isVerify ? 'Enter the six-digit code sent to your email address.'
                 : isReset ? 'Enter the code sent to your email and your new password.'
@@ -299,6 +302,53 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                 Text(isRegister ? 'Step ${_registrationStep + 1} of 5' : isVerify ? 'Step 3 of 5' : isCompleteProfile ? 'Step 4 of 5' : 'Step 5 of 5', textAlign: TextAlign.center,
                   style: const TextStyle(color: _authBlue, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 14),
+              ],
+              if (isSignupOptions) ...[
+                FilledButton.icon(
+                  onPressed: _busy ? null : () => setState(() {
+                    _mode = _AuthMode.register;
+                    _registrationStep = 0;
+                    _error = null;
+                    _notice = null;
+                  }),
+                  icon: const Icon(Icons.mail_outline),
+                  label: const Text('Continue with Email'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _authBlue,
+                    foregroundColor: const Color(0xFF07111F),
+                    padding: const EdgeInsets.symmetric(vertical: 15),
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 14),
+                  child: Text('OR CONTINUE WITH', textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.black54, fontSize: 12, fontWeight: FontWeight.w600)),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : () => setState(() => _notice =
+                    'Phone signup is not active yet. It will be enabled after SMS OTP verification is configured.'),
+                  icon: const Icon(Icons.phone_iphone),
+                  label: const Text('Phone Number'),
+                ),
+                const SizedBox(height: 10),
+                Row(children: [
+                  Expanded(child: OutlinedButton.icon(
+                    onPressed: _busy ? null : () => setState(() => _notice =
+                      'Apple signup is not active yet. Secure Apple Sign-In setup is still required.'),
+                    icon: const Text('', style: TextStyle(fontSize: 21)),
+                    label: const Text('Apple'),
+                  )),
+                  const SizedBox(width: 10),
+                  Expanded(child: OutlinedButton.icon(
+                    onPressed: _busy ? null : () => setState(() => _notice =
+                      'Google signup is not active yet. Secure Google OAuth setup is still required.'),
+                    icon: const Text('G', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF4285F4))),
+                    label: const Text('Google'),
+                  )),
+                ]),
+                const SizedBox(height: 8),
+                const Text('Email is available now. Phone, Apple and Google will be enabled after their verification providers are connected.',
+                  textAlign: TextAlign.center, style: TextStyle(color: Colors.black54, fontSize: 12)),
               ],
               if (registrationDetailsStep) ...[
                 _field(_name, 'Display name', validator: (v) {
@@ -420,9 +470,9 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                   child: const Text('Back to details')),
               if (!isVerify && !isCompleteProfile && !isEnterNova && !isForgot && !isReset)
                 TextButton(onPressed: _busy ? null : () => setState(() {
-                  _mode = isRegister ? _AuthMode.login : _AuthMode.register;
+                  _mode = isLogin ? _AuthMode.signupOptions : _AuthMode.login;
                   _registrationStep = 0; _error = null; _notice = null;
-                }), child: Text(isRegister ? 'Already have an account? Log in' : 'New to WINNA? Create an account')),
+                }), child: Text(isLogin ? 'New to NOVA? Create an account' : 'Back to log in')),
               if (isVerify)
                 TextButton(onPressed: _busy ? null : _resendCode,
                   child: const Text('Resend verification code')),
