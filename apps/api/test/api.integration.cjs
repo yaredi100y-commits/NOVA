@@ -52,7 +52,7 @@ async function main() {
 
   const registration = await jsonRequest(`${API}/auth/register`, {
     method: 'POST',
-    body: { email, password, displayName: 'NOVA Integration', username },
+    body: { email, password, displayName: 'NOVA Integration', username, termsAccepted: true, privacyAccepted: true },
   });
   assert.equal(registration.response.status, 201, JSON.stringify(registration.data));
   assert.equal(registration.data?.user?.status, 'PENDING');
@@ -65,6 +65,8 @@ async function main() {
   const raceBody = {
     email: raceEmail,
     password,
+    termsAccepted: true,
+    privacyAccepted: true,
     displayName: 'NOVA Registration Race',
     username: raceUsername,
   };
