@@ -578,7 +578,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingO
       _DiscoverTab(onRequireAuth: _ensureSignedIn, presenceRevision: _presenceRevision),
       _WatchTab(isVisible: _selectedIndex == 2, ensureSignedIn: _ensureSignedIn, presenceRevision: _presenceRevision),
       _ListenTab(isVisible: _selectedIndex == 3),
-      _ProfileTab(key: ValueKey(_profileRefreshKey), locale: widget.locale, onLocaleChanged: widget.onLocaleChanged, onOpenAccount: _openAccount, authService: _authService, onSessionChanged: _profileSessionChanged),
+      _ProfileTab(key: ValueKey(_profileRefreshKey), locale: widget.locale, onLocaleChanged: widget.onLocaleChanged, onOpenAccount: _openAccount, authService: _authService, onSessionChanged: _profileSessionChanged, onRequireAuth: _ensureSignedIn),
     ];
 
     return Scaffold(
@@ -3760,12 +3760,13 @@ class _WinnaInboxHubScreen extends StatelessWidget {
 }
 
 class _ProfileTab extends StatefulWidget {
-  const _ProfileTab({super.key, required this.locale, required this.onLocaleChanged, required this.onOpenAccount, required this.authService, required this.onSessionChanged});
+  const _ProfileTab({super.key, required this.locale, required this.onLocaleChanged, required this.onOpenAccount, required this.authService, required this.onSessionChanged, required this.onRequireAuth});
   final Locale locale;
   final ValueChanged<Locale> onLocaleChanged;
   final VoidCallback onOpenAccount;
   final WinnaAuthService authService;
   final VoidCallback onSessionChanged;
+  final Future<bool> Function() onRequireAuth;
 
   @override
   State<_ProfileTab> createState() => _ProfileTabState();
@@ -4196,7 +4197,7 @@ class _ProfileTabState extends State<_ProfileTab> {
         profileService: _profileService,
         userId: userId,
         relation: relation,
-        onRequireAuth: _ensureSignedIn,
+        onRequireAuth: widget.onRequireAuth,
       ),
     ));
   }
