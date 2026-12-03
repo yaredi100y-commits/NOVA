@@ -1261,6 +1261,9 @@ class _DiscoverTabState extends State<_DiscoverTab> {
 
   late final PublicFeedService _service;
   final TextEditingController _search = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
+  bool _searchEnabled = false;
+  bool _searchAuthPending = false;
   String? _type;
   String _selectedCategory = 'All';
   Future<PublicFeedPage>? _future;
@@ -1320,6 +1323,7 @@ class _DiscoverTabState extends State<_DiscoverTab> {
   @override
   void dispose() {
     _search.dispose();
+    _searchFocusNode.dispose();
     _service.close();
     super.dispose();
   }
@@ -1359,6 +1363,18 @@ class _DiscoverTabState extends State<_DiscoverTab> {
           const SizedBox(height: 16),
           TextField(
             controller: _search,
+            focusNode: _searchFocusNode,
+            readOnly: !_searchEnabled,
+            onTap: _searchEnabled ? null : () async {
+              if (_searchAuthPending) return;
+              _searchAuthPending = true;
+              FocusScope.of(context).unfocus();
+              final signedIn = await widget.onRequireAuth();
+              _searchAuthPending = false;
+              if (!mounted || !signedIn) return;
+              setState(() => _searchEnabled = true);
+              _searchFocusNode.requestFocus();
+            },
             decoration: InputDecoration(
               hintText: 'Search posts or creators',
               prefixIcon: const Icon(Icons.search, color: _blue),
