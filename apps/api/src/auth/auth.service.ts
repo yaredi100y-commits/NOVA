@@ -115,12 +115,12 @@ export class AuthService {
               usernameNormalized: username,
               accountType: 'PERSONAL',
             },
+          },
           consents: {
             create: [
               { purpose: 'TERMS_OF_USE', policyVersion: 'v1', granted: true },
               { purpose: 'PRIVACY_POLICY', policyVersion: 'v1', granted: true },
             ],
-          },
           },
         },
         select: { id: true, status: true, createdAt: true },
