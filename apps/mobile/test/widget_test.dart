@@ -66,6 +66,10 @@ void main() {
     await tester.enterText(find.widgetWithText(TextFormField, 'Display name'), 'Test User');
     await tester.enterText(find.widgetWithText(TextFormField, 'Username'), List<String>.filled(31, 'a').join());
     await tester.enterText(find.widgetWithText(TextFormField, 'Email address'), 'test@example.com');
+    tester.testTextInput.hide();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Continue').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Continue').last);
     await tester.pumpAndSettle();
 
