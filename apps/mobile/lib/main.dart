@@ -1181,7 +1181,7 @@ class _PublicPostCard extends StatelessWidget {
               const SizedBox(height: 10),
               Text(item.body!, maxLines: 4, overflow: TextOverflow.ellipsis),
             ],
-            if ((item.mediaUrl?.isNotEmpty == true) || item.type == 'AUDIO') ...[
+            if ((item.mediaUrl?.isNotEmpty == true) || item.type == 'AUDIO' || item.type == 'VIDEO') ...[
               const SizedBox(height: 12),
               _mediaPreview(context),
             ],
