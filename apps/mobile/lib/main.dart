@@ -4436,6 +4436,7 @@ class _ProfileTabState extends State<_ProfileTab> {
               title: Text(playlist['name']?.toString() ?? 'Playlist'),
               subtitle: Text('$count items · ${playlist['visibility'] ?? 'PRIVATE'}'),
               onTap: id.isEmpty ? null : () async {
+                if (!await widget.onRequireAuth() || !mounted) return;
                 await Navigator.of(context).push(MaterialPageRoute<void>(
                   builder: (_) => WinnaPlaylistDetailScreen(
                     playlistId: id,
@@ -4457,6 +4458,7 @@ class _ProfileTabState extends State<_ProfileTab> {
   }
 
   Future<void> _createPlaylist() async {
+    if (!await widget.onRequireAuth() || !mounted) return;
     final name = TextEditingController();
     final description = TextEditingController();
     final result = await showDialog<bool>(
@@ -4493,6 +4495,7 @@ class _ProfileTabState extends State<_ProfileTab> {
   }
 
   Future<void> _deletePlaylist(String id) async {
+    if (!await widget.onRequireAuth() || !mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
