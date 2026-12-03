@@ -86,6 +86,12 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
   bool get _passwordHasNumber => RegExp(r'\d').hasMatch(_password.text);
   bool get _passwordHasSymbol => RegExp(r'[^A-Za-z0-9\s]').hasMatch(_password.text);
 
+  String? _loginPasswordValidator(String? value) {
+    final password = value ?? '';
+    if (password.length < 6 || password.length > 128) return 'Enter a valid password.';
+    return null;
+  }
+
   String? _passwordValidator(String? value) {
     final password = value ?? '';
     if (password.length < 6 || password.length > 24) return 'Password must contain 6–24 characters.';
@@ -333,9 +339,9 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                 TextFormField(
                   controller: _password, obscureText: _hidePassword,
                   onChanged: (_) => setState(() {}),
-                  validator: _passwordValidator,
+                  validator: isLogin ? _loginPasswordValidator : _passwordValidator,
                   decoration: InputDecoration(
-                    labelText: 'Password (6–24 characters)', filled: true, fillColor: _authPanel,
+                    labelText: isLogin ? 'Password' : 'Password (6–24 characters)', filled: true, fillColor: _authPanel,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                     suffixIcon: IconButton(
                       onPressed: () => setState(() => _hidePassword = !_hidePassword),
