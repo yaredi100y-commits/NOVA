@@ -445,7 +445,7 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                 Text(_notice!, style: const TextStyle(color: _authBlue)),
               ],
               const SizedBox(height: 20),
-              FilledButton(
+              if (!isSignupOptions) FilledButton(
                 onPressed: _busy ? null : (isVerify ? _verify
                   : isCompleteProfile ? () => _finishProfile(saveBio: true)
                   : isEnterNova ? () => Navigator.of(context).pop(true)
