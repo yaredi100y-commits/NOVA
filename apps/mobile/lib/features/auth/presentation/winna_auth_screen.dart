@@ -266,11 +266,11 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
         : isEnterNova ? 'You are ready for NOVA'
         : isCompleteProfile ? 'Complete your profile'
         : isVerify ? 'Verify your email'
-        : isRegister ? 'Create your WINNA account'
+        : isRegister ? 'Create your NOVA account'
         : isForgot ? 'Reset your password'
         : isReset ? 'Choose a new password' : 'Welcome back';
     return Scaffold(
-      appBar: AppBar(title: const Text('WINNA Account'), leading: IconButton(
+      appBar: AppBar(title: const Text('NOVA Account'), leading: IconButton(
         tooltip: 'Back', onPressed: () => Navigator.of(context).pop(false),
         icon: const Icon(Icons.arrow_back),
       )),
