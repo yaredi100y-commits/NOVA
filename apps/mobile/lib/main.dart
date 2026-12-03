@@ -3386,12 +3386,11 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
   }
 
   Future<void> _downloadVideo() async {
-    final mediaUrl = widget.item.mediaUrl;
     if (!widget.item.allowDownloads) {
       _showError('Download unavailable', 'The creator has not enabled downloads.');
       return;
     }
-    if (mediaUrl == null || mediaUrl.isEmpty) {
+    if (widget.item.mediaUrl == null || widget.item.mediaUrl!.isEmpty) {
       _showError('Download unavailable', 'The media link is not available.');
       return;
     }
@@ -3400,7 +3399,19 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
     Directory? tempDirectory;
     final client = http.Client();
     try {
-      final uri = Uri.tryParse(mediaUrl);
+      final hasSession = await _viewAuthService.hasSession();
+      if (!hasSession) {
+        throw const PublicFeedException('Sign in is required to download this video.');
+      }
+      final accessToken = await _viewAuthService.accessToken();
+      if (accessToken == null || accessToken.isEmpty) {
+        throw const PublicFeedException('Your sign-in session has expired. Please sign in again.');
+      }
+      final authorizedUrl = await _viewService.createAuthorizedDownloadUrl(
+        contentId: widget.item.id,
+        accessToken: accessToken,
+      );
+      final uri = Uri.tryParse(authorizedUrl);
       if (uri == null || !uri.hasScheme || !{'http', 'https'}.contains(uri.scheme)) {
         throw const FormatException('Invalid video URL.');
       }
