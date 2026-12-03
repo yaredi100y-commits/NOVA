@@ -1,4 +1,6 @@
 const assert = require('node:assert/strict');
+const { PrismaClient } = require('@prisma/client');
+const prisma = new PrismaClient();
 
 const API = process.env.API_BASE_URL || 'http://127.0.0.1:3000/api/v1';
 const MAILPIT = process.env.MAILPIT_API_URL || 'http://127.0.0.1:8025';
@@ -80,6 +82,43 @@ async function main() {
   assert.equal(registration.response.status, 201, JSON.stringify(registration.data));
   assert.equal(registration.data?.user?.status, 'PENDING');
   console.log('PASS: registration persists a pending user through the real API');
+
+  // Verify expiry and the five-attempt ceiling against the persisted OTP rows.
+  // These fixtures use the generated Prisma client from this same API package.
+  const expiryEmail = `winna.otp.expiry.${suffix}@example.test`;
+  const expiryRegistration = await jsonRequest(`${API}/auth/register`, {
+    method: 'POST',
+    body: { email: expiryEmail, password, displayName: 'OTP Expiry Test', username: `expiry_${username.slice(-16)}`, dateOfBirth, termsAccepted: true, privacyAccepted: true },
+  });
+  assert.equal(expiryRegistration.response.status, 201, JSON.stringify(expiryRegistration.data));
+  await prisma.verificationCode.updateMany({
+    where: { userId: expiryRegistration.data.user.id, purpose: 'EMAIL_VERIFICATION', consumedAt: null },
+    data: { expiresAt: new Date(Date.now() - 1000) },
+  });
+  const expiredCodeAttempt = await jsonRequest(`${API}/auth/verify-email`, {
+    method: 'POST',
+    body: { email: expiryEmail, code: '000000' },
+  });
+  assert.equal(expiredCodeAttempt.response.status, 400, 'expired OTP must be rejected');
+  console.log('PASS: expired verification OTP is rejected');
+
+  const attemptsEmail = `winna.otp.attempts.${suffix}@example.test`;
+  const attemptsRegistration = await jsonRequest(`${API}/auth/register`, {
+    method: 'POST',
+    body: { email: attemptsEmail, password, displayName: 'OTP Attempts Test', username: `attempts_${username.slice(-14)}`, dateOfBirth, termsAccepted: true, privacyAccepted: true },
+  });
+  assert.equal(attemptsRegistration.response.status, 201, JSON.stringify(attemptsRegistration.data));
+  await prisma.verificationCode.updateMany({
+    where: { userId: attemptsRegistration.data.user.id, purpose: 'EMAIL_VERIFICATION', consumedAt: null },
+    data: { attempts: 5 },
+  });
+  const exhaustedCodeAttempt = await jsonRequest(`${API}/auth/verify-email`, {
+    method: 'POST',
+    body: { email: attemptsEmail, code: '000000' },
+  });
+  assert.equal(exhaustedCodeAttempt.response.status, 400, 'OTP at the five-attempt ceiling must be rejected');
+  console.log('PASS: OTP at the five-attempt ceiling is rejected');
+
 
   // Exercise the unique-index race: both requests can pass the preflight
   // lookup, but only one may create the same email/username.
@@ -386,9 +425,9 @@ async function main() {
   assert.equal(revokedRefresh.response.status, 401, 'password reset must revoke existing refresh sessions');
   console.log('PASS: password reset email, OTP consumption, new password login, and session revocation');
 
-  // Seven registration requests were made above (four age checks, one normal registration, and two race requests).
-  // Three more unique accounts reach the ten-request IP limit; the eleventh must be throttled.
-  for (let index = 0; index < 3; index += 1) {
+  // Nine registration requests were made above; one more reaches the ten-request IP limit.
+  // The eleventh request must be throttled.
+  for (let index = 0; index < 1; index += 1) {
     const allowed = await jsonRequest(`${API}/auth/register`, {
       method: 'POST',
       body: {
@@ -423,7 +462,9 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error('NOVA REAL API INTEGRATION FAILED');
+  console.error('WINNA REAL API INTEGRATION FAILED');
   console.error(error);
   process.exitCode = 1;
+}).finally(async () => {
+  await prisma.$disconnect();
 });
