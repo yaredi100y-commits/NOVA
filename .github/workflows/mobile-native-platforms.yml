@@ -1,0 +1,102 @@
+name: WINNA Native Platform Setup
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/mobile-native-platforms.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate-and-validate:
+    name: Generate Android and iOS projects
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.1'
+          cache: true
+
+      - name: Generate native platform projects
+        working-directory: apps/mobile
+        run: |
+          flutter create --platforms=android,ios --org com.winnagroup --project-name winna .
+
+      - name: Set WINNA display name
+        working-directory: apps/mobile
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          strings = Path('android/app/src/main/res/values/strings.xml')
+          if strings.exists():
+              tree = ET.parse(strings)
+              root = tree.getroot()
+              app_name = root.find("string[@name='app_name']")
+              if app_name is not None:
+                  app_name.text = 'WINNA'
+              tree.write(strings, encoding='utf-8', xml_declaration=True)
+          plist = Path('ios/Runner/Info.plist')
+          if plist.exists():
+              import plistlib
+              with plist.open('rb') as source:
+                  data = plistlib.load(source)
+              data['CFBundleDisplayName'] = 'WINNA'
+              with plist.open('wb') as target:
+                  plistlib.dump(data, target)
+          PY
+
+      - name: Install dependencies
+        working-directory: apps/mobile
+        run: flutter pub get
+
+      - name: Analyze and test
+        working-directory: apps/mobile
+        run: |
+          flutter analyze
+          flutter test
+
+      - name: Build Android debug APK
+        working-directory: apps/mobile
+        run: flutter build apk --debug
+
+      - name: Validate iOS build without code signing
+        working-directory: apps/mobile
+        run: flutter build ios --no-codesign
+
+      - name: Commit generated native projects
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/mobile/android apps/mobile/ios
+          if git diff --cached --quiet; then
+            echo "Native platform files are already up to date."
+            exit 0
+          fi
+          git commit -m "build(mobile): add WINNA Android and iOS native projects"
+          # Flutter/Xcode may leave workspace changes after validation.
+          # Keep the committed native project snapshot and clear only
+          # remaining uncommitted/untracked workspace changes before rebasing.
+          git reset --hard HEAD
+          git clean -fd
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git rebase origin/main
+            if git push origin HEAD:main; then
+              echo "Native platform projects committed to main."
+              exit 0
+            fi
+            echo "Push attempt ${attempt} failed; retrying after refreshing main."
+          done
+          echo "Unable to push native platform projects after 5 attempts."
+          exit 1

@@ -1,0 +1,36 @@
+name: NOVA Media Worker CI
+
+on:
+  push:
+    paths:
+      - "apps/worker/**"
+      - "apps/api/prisma/schema.prisma"
+      - ".github/workflows/worker-ci.yml"
+  pull_request:
+    paths:
+      - "apps/worker/**"
+      - "apps/api/prisma/schema.prisma"
+      - ".github/workflows/worker-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-worker:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/worker
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build media worker
+        run: npm run build
+      - name: Test ClamAV scanner protocol
+        run: npm test
