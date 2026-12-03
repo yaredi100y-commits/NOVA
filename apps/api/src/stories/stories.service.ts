@@ -203,6 +203,7 @@ export class StoriesService {
           select: {
             status: true,
             purpose: true,
+            mimeType: true,
             processedObjectKey: true,
             hlsPlaylistObjectKey: true,
             hlsObjectPrefix: true,
@@ -235,6 +236,7 @@ export class StoriesService {
     if (
       asset.status !== MediaAssetStatus.READY ||
       asset.purpose !== MediaPurpose.CONTENT ||
+      !asset.mimeType.startsWith('video/') ||
       !asset.processedObjectKey ||
       !asset.hlsPlaylistObjectKey ||
       !asset.hlsObjectPrefix
