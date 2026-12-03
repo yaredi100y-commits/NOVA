@@ -260,7 +260,7 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                   validator: (v) => RegExp(r'^\d{6}$').hasMatch(v?.trim() ?? '')
                     ? null : 'Enter the six-digit code.'),
               ],
-              if (registrationSecurityStep || (!isRegister && !isVerify && !isForgot)) ...[
+              if (registrationSecurityStep || (!isRegister && !isVerify && !isCompleteProfile && !isEnterNova && !isForgot)) ...[
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _password, obscureText: _hidePassword,
