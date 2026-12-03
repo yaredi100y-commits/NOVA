@@ -48,11 +48,24 @@ async function main() {
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const email = `nova.integration.${suffix}@example.test`;
   const password = 'Nova-Test9!Pass';
+  const dateOfBirth = '2000-01-01';
   const username = `nova_${suffix.replace(/[^a-z0-9_]/gi, '').slice(-20)}`;
+
+  const underageAttempt = await jsonRequest(`${API}/auth/register`, {
+    method: 'POST',
+    body: { email: `underage.${suffix}@example.test`, password, displayName: 'Underage Test', username: `under_${username.slice(-18)}`, dateOfBirth: '2015-01-01', termsAccepted: true, privacyAccepted: true },
+  });
+  assert.equal(underageAttempt.response.status, 400, JSON.stringify(underageAttempt.data));
+  const futureBirthDateAttempt = await jsonRequest(`${API}/auth/register`, {
+    method: 'POST',
+    body: { email: `future.${suffix}@example.test`, password, displayName: 'Future Date Test', username: `future_${username.slice(-17)}`, dateOfBirth: '2099-01-01', termsAccepted: true, privacyAccepted: true },
+  });
+  assert.equal(futureBirthDateAttempt.response.status, 400, JSON.stringify(futureBirthDateAttempt.data));
+  console.log('PASS: API rejects under-13 and future birth dates');
 
   const registration = await jsonRequest(`${API}/auth/register`, {
     method: 'POST',
-    body: { email, password, displayName: 'NOVA Integration', username, termsAccepted: true, privacyAccepted: true },
+    body: { email, password, displayName: 'NOVA Integration', username, dateOfBirth, termsAccepted: true, privacyAccepted: true },
   });
   assert.equal(registration.response.status, 201, JSON.stringify(registration.data));
   assert.equal(registration.data?.user?.status, 'PENDING');
@@ -65,6 +78,7 @@ async function main() {
   const raceBody = {
     email: raceEmail,
     password,
+    dateOfBirth,
     termsAccepted: true,
     privacyAccepted: true,
     displayName: 'NOVA Registration Race',
