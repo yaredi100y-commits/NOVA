@@ -3386,6 +3386,7 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
       context: context,
       profileService: _service,
       contentId: widget.item.id,
+      onRequireAuth: widget.ensureSignedIn,
     );
     if (!mounted) return;
     setState(() { _loaded = false; _engagement = {}; });
@@ -3738,10 +3739,11 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
 }
 
 class _WinnaInboxHubScreen extends StatelessWidget {
-  const _WinnaInboxHubScreen({this.initialTab = 0, this.initialConversationId, required this.onOpenFollowRequests});
+  const _WinnaInboxHubScreen({this.initialTab = 0, this.initialConversationId, required this.onOpenFollowRequests, required this.onRequireAuth});
   final int initialTab;
   final String? initialConversationId;
   final VoidCallback onOpenFollowRequests;
+  final Future<bool> Function() onRequireAuth;
   @override
   Widget build(BuildContext context) => DefaultTabController(
     length: 2,
