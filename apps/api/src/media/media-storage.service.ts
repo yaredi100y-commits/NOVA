@@ -381,6 +381,7 @@ export class MediaStorageService {
     ownerId: string,
     processedMediaKey: string | null,
     thumbnailKey: string | null,
+    includeMediaUrl = true,
   ) {
     if (!processedMediaKey) {
       throw new NotFoundException('Processed media not found');
@@ -406,7 +407,9 @@ export class MediaStorageService {
 
     const expiresInSeconds = this.ttl('MEDIA_DOWNLOAD_URL_TTL_SECONDS', 300);
     const expiresAt = new Date(Date.now() + expiresInSeconds * 1000);
-    const mediaUrl = await this.createDeliveryUrl(asset.processedObjectKey, expiresInSeconds);
+    const mediaUrl = includeMediaUrl
+      ? await this.createDeliveryUrl(asset.processedObjectKey, expiresInSeconds)
+      : null;
 
     let thumbnailUrl: string | null = null;
     if (thumbnailKey) {
