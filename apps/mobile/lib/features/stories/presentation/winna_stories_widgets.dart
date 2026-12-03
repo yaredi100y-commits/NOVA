@@ -460,7 +460,6 @@ class _WinnaStoryViewerScreenState extends State<WinnaStoryViewerScreen> {
     _paused = false;
 
     final mime = _story['mimeType']?.toString() ?? '';
-    final imageUrl = _story['mediaUrl']?.toString() ?? '';
     if (mime.startsWith('video/') && storyId != null && storyId.isNotEmpty) {
       if (mounted) setState(() {});
       try {
