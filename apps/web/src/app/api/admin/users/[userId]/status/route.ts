@@ -4,7 +4,7 @@ type RouteContext = { params: Promise<{ userId: string }> };
 
 export async function POST(request: NextRequest, context: RouteContext) {
   const authorization = request.headers.get('authorization');
-  const apiBase = process.env.NOVA_API_URL;
+  const apiBase = process.env.WINNA_API_URL;
   const { userId } = await context.params;
 
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)) {
@@ -14,7 +14,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
     return NextResponse.json({ message: 'Bearer token is required' }, { status: 401 });
   }
   if (!apiBase) {
-    return NextResponse.json({ message: 'NOVA_API_URL is not configured on the web server' }, { status: 503 });
+    return NextResponse.json({ message: 'WINNA_API_URL is not configured on the web server' }, { status: 503 });
   }
 
   const payload = await request.json().catch(() => null);
@@ -32,6 +32,6 @@ export async function POST(request: NextRequest, context: RouteContext) {
     const body = await upstream.json().catch(() => ({ message: 'Invalid API response' }));
     return NextResponse.json(body, { status: upstream.status });
   } catch {
-    return NextResponse.json({ message: 'Unable to reach NOVA API' }, { status: 502 });
+    return NextResponse.json({ message: 'Unable to reach WINNA API' }, { status: 502 });
   }
 }
