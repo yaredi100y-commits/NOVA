@@ -201,12 +201,18 @@ enum ConsentPurpose {
   MARKETING
 }
 
+enum AgeBand {
+  UNDER_18
+  ADULT
+}
+
 model User {
   id             String      @id @default(uuid()) @db.Uuid
   email          String?     @unique @db.VarChar(320)
   emailNormalized String?    @unique @map("email_normalized") @db.VarChar(320)
   phone          String?     @unique @db.VarChar(32)
   passwordHash   String?     @map("password_hash") @db.VarChar(255)
+  ageBand        AgeBand?    @map("age_band")
   status         UserStatus  @default(PENDING)
   emailVerifiedAt DateTime?  @map("email_verified_at") @db.Timestamptz(6)
   phoneVerifiedAt DateTime?  @map("phone_verified_at") @db.Timestamptz(6)
@@ -270,6 +276,7 @@ model Profile {
   coverObjectKey    String?     @map("cover_object_key") @db.VarChar(512)
   preferredLanguage String      @default("en") @map("preferred_language") @db.VarChar(5)
   isPrivate         Boolean     @default(false) @map("is_private")
+  isAgeRestricted   Boolean     @default(false) @map("is_age_restricted")
   createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -626,6 +633,9 @@ model MediaAsset {
   verifiedAt       DateTime?        @map("verified_at") @db.Timestamptz(6)
   processedAt      DateTime?        @map("processed_at") @db.Timestamptz(6)
   thumbnailObjectKey String?        @map("thumbnail_object_key") @db.VarChar(512)
+  hlsPlaylistObjectKey String?      @unique @map("hls_playlist_object_key") @db.VarChar(512)
+  hlsEncryptionKeyObjectKey String? @unique @map("hls_encryption_key_object_key") @db.VarChar(512)
+  hlsObjectPrefix String?          @map("hls_object_prefix") @db.VarChar(512)
   width            Int?
   height           Int?
   durationSeconds  Int?             @map("duration_seconds")

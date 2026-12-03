@@ -108,6 +108,20 @@ class PublicFeedPage {
   }
 }
 
+class WatchPlaybackAuthorization {
+  const WatchPlaybackAuthorization({
+    required this.url,
+    required this.headers,
+    required this.expiresInSeconds,
+    this.expiresAt,
+  });
+
+  final String url;
+  final Map<String, String> headers;
+  final int expiresInSeconds;
+  final DateTime? expiresAt;
+}
+
 class PublicFeedService {
   PublicFeedService({http.Client? client, String? baseUrl})
       : _client = client ?? http.Client(),
@@ -172,6 +186,63 @@ class PublicFeedService {
   }
 
 
+  /// Requests short-lived HLS access for a signed-in viewer or a public guest.
+  Future<WatchPlaybackAuthorization> createAuthorizedPlayback({
+    required String contentId,
+    String? accessToken,
+  }) async {
+    final selectedBase = (_baseUrl ?? WinnaApiConfig.baseUrl).trim();
+    if (selectedBase.isEmpty) {
+      throw const PublicFeedException('WINNA server is not connected yet.');
+    }
+    var normalizedBase = selectedBase;
+    while (normalizedBase.endsWith('/')) {
+      normalizedBase = normalizedBase.substring(0, normalizedBase.length - 1);
+    }
+    final authenticated = accessToken != null && accessToken.isNotEmpty;
+    final suffix = authenticated ? 'playback' : 'playback/guest';
+    final uri = Uri.parse(
+      '$normalizedBase/api/v1/content/${Uri.encodeComponent(contentId)}/$suffix',
+    );
+    try {
+      final response = await _client.get(uri, headers: {
+        'Accept': 'application/json',
+        if (authenticated) 'Authorization': 'Bearer $accessToken',
+      }).timeout(const Duration(seconds: 15));
+      if (response.statusCode == 403) {
+        throw const PublicFeedException('You do not have permission to watch this video.');
+      }
+      if (response.statusCode != 200) {
+        throw PublicFeedException('Could not authorize video playback (HTTP ${response.statusCode}).');
+      }
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic> || decoded['playbackType'] != 'HLS' ||
+          decoded['playlistUrl'] is! String || (decoded['playlistUrl'] as String).isEmpty) {
+        throw const FormatException('Playback response is missing its HLS playlist.');
+      }
+      final playlistUri = Uri.tryParse(decoded['playlistUrl'] as String);
+      if (playlistUri == null || playlistUri.scheme != 'https' || playlistUri.host.isEmpty) {
+        throw const FormatException('HLS playlist URL must use HTTPS.');
+      }
+      final cookieHeader = decoded['cookieHeader']?.toString().trim() ?? '';
+      if (cookieHeader.isEmpty || cookieHeader.contains('\r') || cookieHeader.contains('\n')) {
+        throw const FormatException('Playback response is missing valid signed cookies.');
+      }
+      final expiresAt = DateTime.tryParse(decoded['expiresAt']?.toString() ?? '');
+      final expiresInSeconds = int.tryParse(decoded['expiresInSeconds']?.toString() ?? '') ?? 300;
+      if (expiresInSeconds < 60 || expiresInSeconds > 900) {
+        throw const FormatException('Playback authorization lifetime is invalid.');
+      }
+      return WatchPlaybackAuthorization(url: playlistUri.toString(), headers: {'Cookie': cookieHeader},
+        expiresAt: expiresAt, expiresInSeconds: expiresInSeconds);
+    } on PublicFeedException {
+      rethrow;
+    } on FormatException {
+      throw const PublicFeedException('The server returned invalid playback credentials.');
+    } on Exception catch (error) {
+      throw PublicFeedException('Could not authorize video playback: $error');
+    }
+  }
   Future<String> createAuthorizedDownloadUrl({
     required String contentId,
     required String accessToken,

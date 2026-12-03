@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:video_player/video_player.dart';
+import 'package:nova_mobile/features/auth/data/winna_auth_service.dart';
+import 'package:nova_mobile/features/feed/data/public_feed_service.dart';
 
 import '../data/winna_profile_service.dart';
 
@@ -49,6 +51,8 @@ class WinnaContentDetailScreen extends StatefulWidget {
 class _WinnaContentDetailScreenState extends State<WinnaContentDetailScreen> {
   Map<String, dynamic>? _item;
   VideoPlayerController? _video;
+  final PublicFeedService _playbackService = PublicFeedService();
+  final WinnaAuthService _authService = WinnaAuthService();
   final AudioPlayer _audio = AudioPlayer();
   bool _loading = true;
   bool _audioPlaying = false;
@@ -80,16 +84,20 @@ class _WinnaContentDetailScreenState extends State<WinnaContentDetailScreen> {
       } catch (error) {
         engagementError = error.toString();
       }
-      final media = item['media'] is Map
-          ? Map<String, dynamic>.from(item['media'] as Map)
-          : <String, dynamic>{};
-      final mediaUrl = (media['mediaUrl'] ?? media['url'])?.toString() ?? '';
       final type = item['type']?.toString() ?? '';
       VideoPlayerController? video;
-      if (type == 'VIDEO' && mediaUrl.isNotEmpty) {
-        video = VideoPlayerController.networkUrl(Uri.parse(mediaUrl));
+      if (type == 'VIDEO') {
+        final accessToken = await _authService.accessToken();
+        final playback = await _playbackService.createAuthorizedPlayback(
+          contentId: widget.contentId,
+          accessToken: accessToken,
+        );
+        video = VideoPlayerController.networkUrl(
+          Uri.parse(playback.url),
+          httpHeaders: playback.headers,
+        );
         await video.initialize();
-        video.setLooping(true);
+        await video.setLooping(true);
       }
       if (!mounted) {
         await video?.dispose();
@@ -211,6 +219,7 @@ class _WinnaContentDetailScreenState extends State<WinnaContentDetailScreen> {
   @override
   void dispose() {
     _video?.dispose();
+    _playbackService.close();
     _audio.dispose();
     super.dispose();
   }

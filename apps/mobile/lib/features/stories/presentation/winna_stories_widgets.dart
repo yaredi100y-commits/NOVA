@@ -446,7 +446,7 @@ class _WinnaStoryViewerScreenState extends State<WinnaStoryViewerScreen> {
     _loadCurrentStory();
   }
 
-  void _loadCurrentStory() {
+  Future<void> _loadCurrentStory() async {
     _timer?.cancel();
     final storyId = _story['id']?.toString();
     if (storyId != null && storyId.isNotEmpty) {
@@ -460,14 +460,23 @@ class _WinnaStoryViewerScreenState extends State<WinnaStoryViewerScreen> {
     _paused = false;
 
     final mime = _story['mimeType']?.toString() ?? '';
-    final url = _story['mediaUrl']?.toString() ?? '';
-    if (mime.startsWith('video/') && url.isNotEmpty) {
-      final controller = VideoPlayerController.networkUrl(Uri.parse(url));
-      _video = controller;
-      controller.initialize().then((_) {
-        if (!mounted || controller != _video) return;
-        controller.setLooping(false);
-        controller.play();
+    if (mime.startsWith('video/') && storyId != null && storyId.isNotEmpty) {
+      if (mounted) setState(() {});
+      try {
+        final playback = await _viewService.createAuthorizedPlayback(storyId);
+        if (!mounted || _story['id']?.toString() != storyId) return;
+        final controller = VideoPlayerController.networkUrl(
+          Uri.parse(playback['url'] as String),
+          httpHeaders: Map<String, String>.from(playback['headers'] as Map),
+        );
+        _video = controller;
+        await controller.initialize();
+        if (!mounted || controller != _video) {
+          await controller.dispose();
+          return;
+        }
+        await controller.setLooping(false);
+        await controller.play();
         setState(() {});
         _timer = Timer.periodic(_tickDuration, (_) {
           if (!mounted || controller != _video || !controller.value.isInitialized) return;
@@ -485,11 +494,11 @@ class _WinnaStoryViewerScreenState extends State<WinnaStoryViewerScreen> {
             _advance();
           }
         });
-      }).catchError((_) {
-        if (!mounted || controller != _video) return;
+      } catch (_) {
+        if (!mounted || _story['id']?.toString() != storyId) return;
         setState(() => _videoFailed = true);
         _timer = Timer(const Duration(seconds: 3), _advance);
-      });
+      }
     } else {
       _timer = Timer.periodic(_tickDuration, (_) {
         if (!mounted || _paused) return;

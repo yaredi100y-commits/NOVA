@@ -1,6 +1,16 @@
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { MediaAssetStatus, MediaPurpose } from '@prisma/client';
+import { getSignedCookies } from '@aws-sdk/cloudfront-signer';
 import { MediaStorageService } from './media-storage.service';
+
+jest.mock('@aws-sdk/cloudfront-signer', () => ({
+  getSignedCookies: jest.fn().mockReturnValue({
+    'CloudFront-Policy': 'signed-policy',
+    'CloudFront-Signature': 'signed-signature',
+    'CloudFront-Key-Pair-Id': 'test-key-pair',
+  }),
+  getSignedUrl: jest.fn(),
+}));
 
 describe('MediaStorageService profile media access', () => {
   const prisma = {
@@ -346,5 +356,93 @@ describe('MediaStorageService authorized content downloads', () => {
       service.createContentDownloadUrl('creator-1', 'unverified/video.mp4'),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(storage.createDownloadUrl).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('MediaStorageService HLS playback cookie scope', () => {
+  const privateKey = '-----BEGIN PRIVATE KEY-----\\ntest\\n-----END PRIVATE KEY-----';
+  const configValues: Record<string, string> = {
+    S3_BUCKET: 'nova-private-test',
+    CDN_BASE_URL: 'https://cdn.example/media',
+    CDN_KEY_PAIR_ID: 'test-key-pair',
+    CDN_PRIVATE_KEY: privateKey,
+    HLS_PLAYBACK_COOKIE_TTL_SECONDS: '120',
+  };
+  const config = {
+    get: jest.fn((key: string) => configValues[key]),
+  };
+  const prisma = { mediaAsset: {} };
+  const storage = {};
+  const queue = { add: jest.fn() };
+  let service: MediaStorageService;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (getSignedCookies as jest.Mock).mockReturnValue({
+      'CloudFront-Policy': 'signed-policy',
+      'CloudFront-Signature': 'signed-signature',
+      'CloudFront-Key-Pair-Id': 'test-key-pair',
+    });
+    service = new MediaStorageService(
+      prisma as never,
+      config as never,
+      storage as never,
+      queue as never,
+    );
+  });
+
+  it('scopes the signed cookie policy to exactly one HLS asset prefix', async () => {
+    const before = Math.floor(Date.now() / 1000);
+    const result = await service.createHlsPlaybackCredentials(
+      'processed/creator-1/asset-1/hls/index.m3u8',
+      'processed/creator-1/asset-1/hls/',
+    );
+    const after = Math.floor(Date.now() / 1000);
+
+    expect(getSignedCookies).toHaveBeenCalledTimes(1);
+    const signingInput = (getSignedCookies as jest.Mock).mock.calls[0][0];
+    const policy = JSON.parse(signingInput.policy);
+    expect(policy.Statement).toHaveLength(1);
+    expect(policy.Statement[0].Resource).toBe(
+      'https://cdn.example/media/processed/creator-1/asset-1/hls/*',
+    );
+    expect(policy.Statement[0].Condition.DateLessThan['AWS:EpochTime']).toBeGreaterThanOrEqual(
+      before + 120,
+    );
+    expect(policy.Statement[0].Condition.DateLessThan['AWS:EpochTime']).toBeLessThanOrEqual(
+      after + 120,
+    );
+    expect(result.playlistUrl).toBe(
+      'https://cdn.example/media/processed/creator-1/asset-1/hls/index.m3u8',
+    );
+    expect(result.cookieHeader).toContain('CloudFront-Policy=signed-policy');
+    expect(result.expiresInSeconds).toBe(120);
+  });
+
+  it('rejects a playlist outside its declared asset prefix before signing', async () => {
+    await expect(
+      service.createHlsPlaybackCredentials(
+        'processed/creator-1/asset-2/hls/index.m3u8',
+        'processed/creator-1/asset-1/hls/',
+      ),
+    ).rejects.toBeInstanceOf(InternalServerErrorException);
+    expect(getSignedCookies).not.toHaveBeenCalled();
+  });
+
+  it('rejects unsafe or non-processed prefixes before signing', async () => {
+    await expect(
+      service.createHlsPlaybackCredentials(
+        'users/creator-1/asset-1/index.m3u8',
+        'users/creator-1/asset-1/',
+      ),
+    ).rejects.toBeInstanceOf(InternalServerErrorException);
+    await expect(
+      service.createHlsPlaybackCredentials(
+        'processed/creator-1/../asset-1/index.m3u8',
+        'processed/creator-1/../asset-1/',
+      ),
+    ).rejects.toBeInstanceOf(InternalServerErrorException);
+    expect(getSignedCookies).not.toHaveBeenCalled();
   });
 });

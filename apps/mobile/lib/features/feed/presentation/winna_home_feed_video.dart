@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import '../data/public_feed_service.dart';
+import '../../auth/data/winna_auth_service.dart';
 
 /// Plays the Home-feed video that occupies the largest visible area.
 /// Only one feed video can play at a time.
@@ -41,11 +44,17 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
   }
 
   VideoPlayerController? _controller;
+  final PublicFeedService _playbackService = PublicFeedService();
+  final WinnaAuthService _authService = WinnaAuthService();
   bool _visibleEnough = false;
   bool _loading = false;
   bool _userPaused = false;
   bool _soundOn = true;
   String? _error;
+  Timer? _playbackRenewalTimer;
+  DateTime? _playbackExpiresAt;
+  bool _renewingPlayback = false;
+  int _playbackGeneration = 0;
 
   @override
   void initState() {
@@ -108,8 +117,7 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
 
   Future<void> _activate() async {
     if (!mounted || !widget.isVisible || !_visibleEnough || _userPaused) return;
-    final url = widget.item.mediaUrl;
-    if (url == null || url.isEmpty) return;
+    if (widget.item.type != 'VIDEO') return;
     final previous = _activePlayer;
     if (previous != null && previous != this) previous._pause();
     _activePlayer = this;
@@ -118,7 +126,15 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
       if (_loading) return;
       setState(() { _loading = true; _error = null; });
       try {
-        final controller = VideoPlayerController.networkUrl(Uri.parse(url));
+        final accessToken = await _authService.accessToken();
+        final playback = await _playbackService.createAuthorizedPlayback(
+          contentId: widget.item.id,
+          accessToken: accessToken,
+        );
+        final controller = VideoPlayerController.networkUrl(
+          Uri.parse(playback.url),
+          httpHeaders: playback.headers,
+        );
         await controller.initialize();
         await controller.setLooping(true);
         await controller.setVolume(_soundOn ? 1 : 0);
@@ -128,6 +144,9 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
           return;
         }
         _controller = controller;
+        _playbackExpiresAt = playback.expiresAt ??
+            DateTime.now().add(Duration(seconds: playback.expiresInSeconds));
+        _schedulePlaybackRenewal();
         await controller.play();
         if (mounted) setState(() => _loading = false);
       } catch (_) {
@@ -138,18 +157,27 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
       }
       return;
     }
+    final expiry = _playbackExpiresAt;
+    if (expiry != null && !expiry.isAfter(DateTime.now().add(const Duration(seconds: 45)))) {
+      await _renewPlaybackAuthorization();
+      return;
+    }
     await _controller!.setVolume(_soundOn ? 1 : 0);
     await _controller!.play();
+    _schedulePlaybackRenewal();
     if (mounted) setState(() {});
   }
 
   void _pause({bool release = false}) {
     _visibleEnough = false;
+    _playbackGeneration++;
+    _playbackRenewalTimer?.cancel();
     final controller = _controller;
     if (controller != null) {
       if (controller.value.isPlaying) controller.pause();
       if (release) {
         _controller = null;
+        _playbackExpiresAt = null;
         controller.dispose();
       }
     }
@@ -160,6 +188,76 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
   static void pauseAll() {
     final active = _activePlayer;
     if (active != null) active._pause();
+  }
+
+  void _schedulePlaybackRenewal() {
+    _playbackRenewalTimer?.cancel();
+    final expiry = _playbackExpiresAt;
+    if (expiry == null || !mounted) return;
+    final secondsUntilRefresh = expiry.difference(DateTime.now()).inSeconds - 45;
+    final delay = Duration(seconds: secondsUntilRefresh < 5 ? 5 : secondsUntilRefresh);
+    _playbackRenewalTimer = Timer(delay, () {
+      if (!mounted || !_visibleEnough || _userPaused ||
+          _controller?.value.isPlaying != true) return;
+      _renewPlaybackAuthorization();
+    });
+  }
+
+  Future<void> _renewPlaybackAuthorization() async {
+    if (_renewingPlayback || !mounted || !_visibleEnough || _userPaused) return;
+    final oldController = _controller;
+    if (oldController == null || !oldController.value.isInitialized) return;
+    _renewingPlayback = true;
+    final generation = _playbackGeneration;
+    final wasPlaying = oldController.value.isPlaying;
+    final position = oldController.value.position;
+    VideoPlayerController? replacement;
+    try {
+      final accessToken = await _authService.accessToken();
+      final playback = await _playbackService.createAuthorizedPlayback(
+        contentId: widget.item.id,
+        accessToken: accessToken,
+      );
+      replacement = VideoPlayerController.networkUrl(
+        Uri.parse(playback.url),
+        httpHeaders: playback.headers,
+      );
+      await replacement.initialize();
+      await replacement.setLooping(true);
+      await replacement.setVolume(_soundOn ? 1 : 0);
+      final duration = replacement.value.duration;
+      final resumeAt = position < duration ? position : duration;
+      if (resumeAt > Duration.zero) await replacement.seekTo(resumeAt);
+      if (!mounted || generation != _playbackGeneration || !_visibleEnough || _userPaused) {
+        await replacement.dispose();
+        return;
+      }
+      if (wasPlaying) await replacement.play();
+      _controller = replacement;
+      _playbackExpiresAt = playback.expiresAt ??
+          DateTime.now().add(Duration(seconds: playback.expiresInSeconds));
+      _schedulePlaybackRenewal();
+      await oldController.dispose();
+      if (mounted) setState(() {});
+    } catch (error) {
+      if (replacement != null && !identical(replacement, _controller)) {
+        await replacement.dispose();
+      }
+      if (mounted && generation == _playbackGeneration) {
+        if (error.toString().contains('permission to watch')) {
+          _userPaused = true;
+          _pause(release: true);
+          if (mounted) setState(() => _error = 'You do not have permission to watch this video.');
+        } else {
+          _playbackRenewalTimer?.cancel();
+          _playbackRenewalTimer = Timer(const Duration(seconds: 10), () {
+            if (mounted && _visibleEnough && !_userPaused) _renewPlaybackAuthorization();
+          });
+        }
+      }
+    } finally {
+      _renewingPlayback = false;
+    }
   }
 
   Future<void> _togglePlayback() async {
@@ -191,8 +289,11 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
     widget.scrollController.removeListener(_scheduleVisibilityCheck);
     WidgetsBinding.instance.removeObserver(this);
     _players.remove(this);
+    _playbackRenewalTimer?.cancel();
+    _playbackGeneration++;
     if (identical(_activePlayer, this)) _activePlayer = null;
     _controller?.dispose();
+    _playbackService.close();
     super.dispose();
   }
 

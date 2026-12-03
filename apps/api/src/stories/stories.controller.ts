@@ -1,4 +1,4 @@
-import { Controller, Delete, Get, Param, ParseUUIDPipe, Post, Body, Req, UseGuards } from '@nestjs/common';
+import { Controller, Delete, Get, Header, Param, ParseUUIDPipe, Post, Body, Req, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CreateStoryDto } from './dto/create-story.dto';
 import { StoriesService } from './stories.service';
@@ -23,6 +23,12 @@ export class StoriesController {
   @Get('me')
   mine(@Req() req: AuthenticatedRequest) {
     return this.stories.mine(req.user.sub);
+  }
+
+  @Get(':storyId/playback')
+  @Header('Cache-Control', 'private, no-store')
+  playback(@Req() req: AuthenticatedRequest, @Param('storyId', ParseUUIDPipe) storyId: string) {
+    return this.stories.createPlaybackAuthorization(req.user.sub, storyId);
   }
 
   @Get(':storyId/views')

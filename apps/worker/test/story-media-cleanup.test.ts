@@ -9,6 +9,7 @@ const asset = {
   object_key: 'users/u1/content/original.mp4',
   processed_object_key: 'users/u1/content/processed.mp4',
   thumbnail_object_key: 'users/u1/content/thumbnail.jpg',
+  hls_object_prefix: 'processed/u1/asset-1/hls/',
 };
 
 function database(candidateIds: string[], currentAsset: typeof asset | null, updateCount = 1) {
@@ -36,9 +37,11 @@ function database(candidateIds: string[], currentAsset: typeof asset | null, upd
 test('deletes all original and processed objects for an old unreferenced asset', async () => {
   const { pool, calls } = database(['asset-1'], asset);
   const deleted: string[] = [];
-  const count = await cleanupOrphanedStoryMedia(pool, async key => { deleted.push(key); }, now);
+  const prefixes: string[] = [];
+  const count = await cleanupOrphanedStoryMedia(pool, async key => { deleted.push(key); }, now, async prefix => { prefixes.push(prefix); });
   assert.equal(count, 1);
   assert.deepEqual(deleted, [asset.object_key, asset.processed_object_key, asset.thumbnail_object_key]);
+  assert.deepEqual(prefixes, [asset.hls_object_prefix]);
   assert.deepEqual(calls[0].values, [cutoff, 50]);
   const recheck = calls.find(call => call.sql.includes('SELECT ma.id, ma.object_key'));
   assert.ok(recheck?.sql.includes('message_attachments'));

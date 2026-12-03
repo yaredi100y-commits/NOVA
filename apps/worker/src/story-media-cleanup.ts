@@ -9,10 +9,11 @@ export type StoryMediaAsset = {
   object_key: string;
   processed_object_key: string | null;
   thumbnail_object_key: string | null;
+  hls_object_prefix: string | null;
 };
 
 const UNREFERENCED_ASSET_SQL = `
-  SELECT ma.id, ma.object_key, ma.processed_object_key, ma.thumbnail_object_key
+  SELECT ma.id, ma.object_key, ma.processed_object_key, ma.thumbnail_object_key, ma.hls_object_prefix
     FROM media_assets ma
    WHERE ma.id = $1
      AND ma.status = 'READY'
@@ -43,6 +44,7 @@ export async function cleanupOrphanedStoryMedia(
   database: Pool,
   deleteObject: DeleteStoredObject,
   now = new Date(),
+  deletePrefix?: (prefix: string) => Promise<void>,
 ): Promise<number> {
   const cutoff = new Date(now.getTime() - RETENTION_MS);
   const candidates = await database.query<{ id: string }>(
@@ -94,6 +96,10 @@ export async function cleanupOrphanedStoryMedia(
       ].filter((key): key is string => Boolean(key)))];
 
       for (const key of keys) await deleteObject(key);
+      if (asset.hls_object_prefix) {
+        if (!deletePrefix) throw new Error('HLS prefix cleanup is not configured');
+        await deletePrefix(asset.hls_object_prefix);
+      }
 
       const updated = await client.query(
         `UPDATE media_assets ma

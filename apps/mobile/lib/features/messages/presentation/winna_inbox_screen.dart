@@ -924,16 +924,26 @@ class _WinnaAttachmentView extends StatefulWidget {
 class _WinnaAttachmentViewState extends State<_WinnaAttachmentView> {
   AudioPlayer? _audioPlayer;
   VideoPlayerController? _videoController;
+  final WinnaMessagesService _playbackService = WinnaMessagesService();
   bool _audioPlaying = false;
   Future<void>? _videoInit;
 
   @override
   void initState() {
     super.initState();
-    if (widget.attachment.kind == 'VIDEO' && widget.attachment.downloadUrl.isNotEmpty) {
-      _videoController = VideoPlayerController.networkUrl(Uri.parse(widget.attachment.downloadUrl));
-      _videoInit = _videoController!.initialize();
+    if (widget.attachment.kind == 'VIDEO') {
+      _videoInit = _initializeAuthorizedVideo();
     }
+  }
+
+  Future<void> _initializeAuthorizedVideo() async {
+    final playback = await _playbackService.createAuthorizedAttachmentPlayback(widget.attachment.id);
+    final controller = VideoPlayerController.networkUrl(
+      Uri.parse(playback['url'] as String),
+      httpHeaders: Map<String, String>.from(playback['headers'] as Map),
+    );
+    _videoController = controller;
+    await controller.initialize();
   }
 
   Future<void> _toggleAudio() async {
@@ -956,13 +966,13 @@ class _WinnaAttachmentViewState extends State<_WinnaAttachmentView> {
   void dispose() {
     if (_audioPlayer != null) unawaited(_audioPlayer!.dispose());
     if (_videoController != null) unawaited(_videoController!.dispose());
+    _playbackService.close();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final item = widget.attachment;
-    if (item.downloadUrl.isEmpty) return Text(item.fileName, style: const TextStyle(color: Colors.black54));
     if (item.kind == 'IMAGE') {
       return ClipRRect(
         borderRadius: BorderRadius.circular(12),
@@ -990,6 +1000,7 @@ class _WinnaAttachmentViewState extends State<_WinnaAttachmentView> {
         },
       );
     }
+    if (item.downloadUrl.isEmpty) return Text(item.fileName, style: const TextStyle(color: Colors.black54));
     if (item.kind == 'AUDIO') {
       return Row(mainAxisSize: MainAxisSize.min, children: [
         IconButton(onPressed: _toggleAudio, icon: Icon(_audioPlaying ? Icons.pause_circle : Icons.play_circle, color: _winnaBlue, size: 32)),

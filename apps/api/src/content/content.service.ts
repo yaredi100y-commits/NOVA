@@ -80,6 +80,7 @@ export class ContentService {
 
   private async presentContentItem<T extends {
     authorId: string;
+    type: ContentType;
     mediaObjectKey: string | null;
     thumbnailObjectKey: string | null;
     author?: { id: string; profile?: { avatarObjectKey: string | null } | null; presence?: { lastSeenAt: Date } | null } | null;
@@ -90,6 +91,7 @@ export class ContentService {
           item.authorId,
           mediaObjectKey,
           thumbnailObjectKey,
+          item.type !== ContentType.VIDEO,
         )
       : null;
 
@@ -113,7 +115,10 @@ export class ContentService {
     return {
       ...safeItem,
       ...(author !== undefined ? { author: presentedAuthor } : {}),
-      media,
+      // Video media is served only through the authorized HLS playback endpoint.
+      media: media && item.type === ContentType.VIDEO
+        ? { ...media, mediaUrl: null }
+        : media,
     };
   }
 
@@ -183,6 +188,53 @@ export class ContentService {
       await this.assertCanView(viewerId, item);
     }
     return this.presentContentItem(item);
+  }
+
+  async createPlaybackAuthorization(viewerId: string | null, contentId: string) {
+    const item = await this.prisma.contentItem.findUnique({
+      where: { id: contentId },
+      include: {
+        author: { select: { id: true, status: true, deletedAt: true } },
+      },
+    });
+    if (
+      !item ||
+      item.type !== ContentType.VIDEO ||
+      item.status !== ContentStatus.PUBLISHED ||
+      !item.publishedAt ||
+      item.author.status !== 'ACTIVE' ||
+      item.author.deletedAt
+    ) {
+      throw new NotFoundException('Video not found');
+    }
+
+    if (item.authorId !== viewerId) {
+      await this.assertCanView(viewerId, item);
+    }
+    if (!item.mediaObjectKey) throw new NotFoundException('Video media not found');
+
+    const asset = await this.prisma.mediaAsset.findFirst({
+      where: {
+        ownerId: item.authorId,
+        purpose: MediaPurpose.CONTENT,
+        status: 'READY',
+        processedObjectKey: item.mediaObjectKey,
+        hlsPlaylistObjectKey: { not: null },
+        hlsObjectPrefix: { not: null },
+      },
+      select: {
+        hlsPlaylistObjectKey: true,
+        hlsObjectPrefix: true,
+      },
+    });
+    if (!asset?.hlsPlaylistObjectKey || !asset.hlsObjectPrefix) {
+      throw new NotFoundException('HLS playback is not ready');
+    }
+
+    return this.media.createHlsPlaybackCredentials(
+      asset.hlsPlaylistObjectKey,
+      asset.hlsObjectPrefix,
+    );
   }
 
   async createAuthorizedDownload(viewerId: string, contentId: string) {
@@ -305,7 +357,7 @@ export class ContentService {
         publishedAt: normalizedMode === 'TRENDING'
           ? { not: null, gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) }
           : { not: null },
-        author: { status: 'ACTIVE', deletedAt: null, profile: { isNot: null } },
+        author: { status: 'ACTIVE', deletedAt: null, profile: { is: { isAgeRestricted: false } } },
         ...(type ? { type } : {}),
       },
       orderBy: normalizedMode === 'TRENDING'
@@ -504,10 +556,25 @@ export class ContentService {
     return { recorded: true, ...saved };
   }
 
-  async assertCanView(viewerId: string, item: {
+  async assertCanView(viewerId: string | null, item: {
     authorId: string;
     visibility: ContentVisibility;
   }) {
+    if (item.authorId !== viewerId) {
+      const [authorProfile, viewer] = await Promise.all([
+        this.prisma.profile.findUnique({
+          where: { userId: item.authorId },
+          select: { isAgeRestricted: true },
+        }),
+        viewerId
+          ? this.prisma.user.findUnique({ where: { id: viewerId }, select: { ageBand: true } })
+          : Promise.resolve(null),
+      ]);
+      // Unknown age is treated as under 18. Guests cannot access restricted profiles.
+      if (authorProfile?.isAgeRestricted && viewer?.ageBand !== 'ADULT') {
+        throw new ForbiddenException('This account is restricted to viewers aged 18 and older');
+      }
+    }
     if (item.visibility === ContentVisibility.PRIVATE) {
       throw new ForbiddenException('This content is private');
     }
@@ -515,6 +582,7 @@ export class ContentService {
       throw new ForbiddenException('Access to this profile content is restricted');
     }
     if (item.visibility === ContentVisibility.FOLLOWERS && item.authorId !== viewerId) {
+      if (!viewerId) throw new ForbiddenException('Following this account is required to view this content');
       const accepted = await this.prisma.followRequest.findFirst({
         where: { senderId: viewerId, recipientId: item.authorId, status: 'ACCEPTED' },
         select: { id: true },

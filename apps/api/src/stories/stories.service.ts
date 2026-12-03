@@ -38,7 +38,7 @@ export class StoriesService {
     expiry: StoryExpiry;
     publishedAt: Date;
     expiresAt: Date;
-    mediaAsset: { processedObjectKey: string | null; thumbnailObjectKey: string | null };
+    mediaAsset: { processedObjectKey: string | null; thumbnailObjectKey: string | null; mimeType: string };
     user: { profile: { displayName: string; username: string; avatarObjectKey: string | null } | null };
   }, hasViewed = false, isOwner = false, viewCount = 0, isLive = false) {
     if (!story.mediaAsset.processedObjectKey) throw new NotFoundException('Story media is unavailable');
@@ -46,6 +46,7 @@ export class StoriesService {
       story.userId,
       story.mediaAsset.processedObjectKey,
       story.mediaAsset.thumbnailObjectKey,
+      !story.mediaAsset.mimeType.startsWith('video/'),
     );
     const avatarUrl = story.user.profile?.avatarObjectKey
       ? await this.media.createProfileImageDeliveryUrl(
@@ -65,9 +66,10 @@ export class StoriesService {
       publishedAt: story.publishedAt,
       expiresAt: story.expiresAt,
       remainingMilliseconds: Math.max(0, story.expiresAt.getTime() - Date.now()),
-      mediaUrl: delivery.mediaUrl,
+      // Never expose the legacy MP4 delivery URL for Story videos; video playback must use the authorized HLS route.
+      mediaUrl: story.mediaAsset.mimeType.startsWith('video/') ? null : delivery.mediaUrl,
       thumbnailUrl: delivery.thumbnailUrl,
-      mimeType: delivery.mimeType,
+      mimeType: story.mediaAsset.mimeType,
       profile: story.user.profile
         ? {
             displayName: story.user.profile.displayName,
@@ -109,7 +111,7 @@ export class StoriesService {
         expiresAt,
       },
       include: {
-        mediaAsset: { select: { processedObjectKey: true, thumbnailObjectKey: true } },
+        mediaAsset: { select: { processedObjectKey: true, thumbnailObjectKey: true, mimeType: true } },
         user: { select: { profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } },
       },
     });
@@ -122,7 +124,7 @@ export class StoriesService {
       where: { userId, expiresAt: { gt: now } },
       orderBy: { publishedAt: 'desc' },
       include: {
-        mediaAsset: { select: { processedObjectKey: true, thumbnailObjectKey: true } },
+        mediaAsset: { select: { processedObjectKey: true, thumbnailObjectKey: true, mimeType: true } },
         user: { select: { profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } },
       },
     });
@@ -167,7 +169,7 @@ export class StoriesService {
       orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
       take: 100,
       include: {
-        mediaAsset: { select: { processedObjectKey: true, thumbnailObjectKey: true } },
+        mediaAsset: { select: { processedObjectKey: true, thumbnailObjectKey: true, mimeType: true } },
         user: { select: { profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } },
       },
     });
@@ -186,6 +188,67 @@ export class StoriesService {
     const viewedIds = new Set(viewed.map((item) => item.storyId));
     const liveUserIds = new Set(activeSessions.map((item) => item.userId));
     return Promise.all(stories.map((story) => this.present(story, viewedIds.has(story.id), story.userId === viewerId, countByStory.get(story.id) ?? 0, liveUserIds.has(story.userId))));
+  }
+
+  async createPlaybackAuthorization(viewerId: string, storyId: string) {
+    const story = await this.prisma.story.findFirst({
+      where: {
+        id: storyId,
+        expiresAt: { gt: new Date() },
+        user: { status: 'ACTIVE', deletedAt: null },
+      },
+      select: {
+        id: true,
+        userId: true,
+        mediaAsset: {
+          select: {
+            status: true,
+            purpose: true,
+            mimeType: true,
+            processedObjectKey: true,
+            hlsPlaylistObjectKey: true,
+            hlsObjectPrefix: true,
+          },
+        },
+      },
+    });
+    if (!story) throw new NotFoundException('Story not found or expired');
+
+    if (story.userId !== viewerId) {
+      const [follow, block] = await Promise.all([
+        this.prisma.followRequest.findFirst({
+          where: { senderId: viewerId, recipientId: story.userId, status: FollowRequestStatus.ACCEPTED },
+          select: { id: true },
+        }),
+        this.prisma.block.findFirst({
+          where: {
+            OR: [
+              { blockerId: viewerId, blockedId: story.userId },
+              { blockerId: story.userId, blockedId: viewerId },
+            ],
+          },
+          select: { id: true },
+        }),
+      ]);
+      if (!follow || block) throw new ForbiddenException('You cannot view this Story');
+    }
+
+    const asset = story.mediaAsset;
+    if (
+      asset.status !== MediaAssetStatus.READY ||
+      asset.purpose !== MediaPurpose.CONTENT ||
+      !asset.mimeType.startsWith('video/') ||
+      !asset.processedObjectKey ||
+      !asset.hlsPlaylistObjectKey ||
+      !asset.hlsObjectPrefix
+    ) {
+      throw new NotFoundException('Secure Story video is not ready');
+    }
+
+    return this.media.createHlsPlaybackCredentials(
+      asset.hlsPlaylistObjectKey,
+      asset.hlsObjectPrefix,
+    );
   }
 
   async viewers(ownerId: string, storyId: string) {

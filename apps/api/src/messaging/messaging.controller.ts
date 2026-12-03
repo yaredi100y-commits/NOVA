@@ -1,5 +1,5 @@
 import {
-  Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Req, UseGuards,
+  Body, Controller, Get, Header, Param, ParseUUIDPipe, Patch, Post, Req, UseGuards,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { MessagingService } from './messaging.service';
@@ -126,6 +126,15 @@ export class MessagingController {
     @Body() body: { username: string },
   ) {
     return this.messaging.transferGroupAdmin(req.user.sub, conversationId, body.username ?? '');
+  }
+
+  @Get('attachments/:attachmentId/playback')
+  @Header('Cache-Control', 'private, no-store')
+  attachmentPlayback(
+    @Req() req: AuthenticatedRequest,
+    @Param('attachmentId', ParseUUIDPipe) attachmentId: string,
+  ) {
+    return this.messaging.createAttachmentPlaybackAuthorization(req.user.sub, attachmentId);
   }
 
   @Get('conversations/:conversationId')
