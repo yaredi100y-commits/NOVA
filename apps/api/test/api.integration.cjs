@@ -36,6 +36,23 @@ async function waitFor(check, label, timeoutMs = 60000) {
   throw new Error(`Timed out waiting for ${label}: ${lastError?.message || 'not ready'}`);
 }
 
+async function getVerificationCode(email) {
+  return waitFor(async () => {
+    const listResponse = await fetch(`${MAILPIT}/api/v1/messages?limit=50`);
+    if (!listResponse.ok) return null;
+    const list = await listResponse.json();
+    const message = (list.messages || []).find((item) =>
+      (item.To || []).some((recipient) => recipient.Address?.toLowerCase() === email.toLowerCase()),
+    );
+    if (!message) return null;
+    const detailResponse = await fetch(`${MAILPIT}/api/v1/message/${encodeURIComponent(message.ID)}`);
+    if (!detailResponse.ok) return null;
+    const detail = await detailResponse.json();
+    const match = String(detail.Text || '').match(/security code is (\\d{6})/i);
+    return match?.[1] || null;
+  }, `verification email for ${email}`);
+}
+
 async function main() {
   await waitFor(async () => {
     const { response, data } = await jsonRequest(`${API}/health`);
@@ -91,13 +108,14 @@ async function main() {
     body: { email: expiryEmail, password, displayName: 'OTP Expiry Test', username: `expiry_${username.slice(-16)}`, dateOfBirth, termsAccepted: true, privacyAccepted: true },
   });
   assert.equal(expiryRegistration.response.status, 201, JSON.stringify(expiryRegistration.data));
+  const expiryCode = await getVerificationCode(expiryEmail);
   await prisma.verificationCode.updateMany({
     where: { userId: expiryRegistration.data.user.id, purpose: 'EMAIL_VERIFICATION', consumedAt: null },
     data: { expiresAt: new Date(Date.now() - 1000) },
   });
   const expiredCodeAttempt = await jsonRequest(`${API}/auth/verify-email`, {
     method: 'POST',
-    body: { email: expiryEmail, code: '000000' },
+    body: { email: expiryEmail, code: expiryCode },
   });
   assert.equal(expiredCodeAttempt.response.status, 400, 'expired OTP must be rejected');
   console.log('PASS: expired verification OTP is rejected');
@@ -108,13 +126,14 @@ async function main() {
     body: { email: attemptsEmail, password, displayName: 'OTP Attempts Test', username: `attempts_${username.slice(-14)}`, dateOfBirth, termsAccepted: true, privacyAccepted: true },
   });
   assert.equal(attemptsRegistration.response.status, 201, JSON.stringify(attemptsRegistration.data));
+  const attemptsCode = await getVerificationCode(attemptsEmail);
   await prisma.verificationCode.updateMany({
     where: { userId: attemptsRegistration.data.user.id, purpose: 'EMAIL_VERIFICATION', consumedAt: null },
     data: { attempts: 5 },
   });
   const exhaustedCodeAttempt = await jsonRequest(`${API}/auth/verify-email`, {
     method: 'POST',
-    body: { email: attemptsEmail, code: '000000' },
+    body: { email: attemptsEmail, code: attemptsCode },
   });
   assert.equal(exhaustedCodeAttempt.response.status, 400, 'OTP at the five-attempt ceiling must be rejected');
   console.log('PASS: OTP at the five-attempt ceiling is rejected');
