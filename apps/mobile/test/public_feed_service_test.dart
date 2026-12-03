@@ -122,6 +122,78 @@ void main() {
       );
     });
 
+    test('requests guest HLS playback authorization without a session token', () async {
+      http.Request? requested;
+      final service = PublicFeedService(
+        client: MockClient((request) async {
+          requested = request;
+          return http.Response(jsonEncode({
+            'playbackType': 'HLS',
+            'playlistUrl': 'https://cdn.winna.test/hls/index.m3u8',
+            'cookieHeader': 'CloudFront-Policy=policy; CloudFront-Signature=sig',
+            'expiresAt': '2026-12-03T15:00:00.000Z',
+            'expiresInSeconds': 300,
+          }), 200);
+        }),
+        baseUrl: 'https://api.winna.test',
+      );
+      addTearDown(service.close);
+
+      final playback = await service.createAuthorizedPlayback(contentId: 'video-123');
+
+      expect(requested!.url.path, '/api/v1/content/video-123/playback/guest');
+      expect(requested!.headers['Authorization'], isNull);
+      expect(playback.playlistUrl.toString(), 'https://cdn.winna.test/hls/index.m3u8');
+      expect(playback.cookieHeader, contains('CloudFront-Policy=policy'));
+      expect(playback.expiresInSeconds, 300);
+    });
+
+    test('requests authenticated HLS playback for followed/private feeds', () async {
+      http.Request? requested;
+      final service = PublicFeedService(
+        client: MockClient((request) async {
+          requested = request;
+          return http.Response(jsonEncode({
+            'playbackType': 'HLS',
+            'playlistUrl': 'https://cdn.winna.test/hls/index.m3u8',
+            'cookieHeader': 'CloudFront-Policy=policy',
+            'expiresAt': '2026-12-03T15:00:00.000Z',
+            'expiresInSeconds': 120,
+          }), 200);
+        }),
+        baseUrl: 'https://api.winna.test',
+      );
+      addTearDown(service.close);
+
+      final playback = await service.createAuthorizedPlayback(
+        contentId: 'video-456',
+        accessToken: 'session-token',
+      );
+
+      expect(requested!.url.path, '/api/v1/content/video-456/playback');
+      expect(requested!.headers['Authorization'], 'Bearer session-token');
+      expect(playback.expiresInSeconds, 120);
+    });
+
+    test('rejects an HLS authorization with an unsafe URL or cookie header', () async {
+      final service = PublicFeedService(
+        client: MockClient((_) async => http.Response(jsonEncode({
+          'playbackType': 'HLS',
+          'playlistUrl': 'http://cdn.winna.test/hls/index.m3u8',
+          'cookieHeader': 'bad${String.fromCharCode(13)}${String.fromCharCode(10)}Header',
+          'expiresAt': '2026-12-03T15:00:00.000Z',
+          'expiresInSeconds': 300,
+        }), 200)),
+        baseUrl: 'https://api.winna.test',
+      );
+      addTearDown(service.close);
+
+      await expectLater(
+        service.createAuthorizedPlayback(contentId: 'video-789'),
+        throwsA(isA<PublicFeedException>()),
+      );
+    });
+
     test('reports non-success server responses', () async {
       final service = PublicFeedService(
         client: MockClient((_) async => http.Response('Unavailable', 503)),

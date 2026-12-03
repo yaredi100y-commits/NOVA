@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
@@ -41,7 +43,11 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
   }
 
   VideoPlayerController? _controller;
+  late final PublicFeedService _feedService;
+  Timer? _authorizationRefreshTimer;
+  HlsPlaybackAuthorization? _playbackAuthorization;
   bool _visibleEnough = false;
+  bool _refreshingAuthorization = false;
   bool _loading = false;
   bool _userPaused = false;
   bool _soundOn = true;
@@ -51,6 +57,7 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _feedService = PublicFeedService();
     _players.add(this);
     widget.scrollController.addListener(_scheduleVisibilityCheck);
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkVisibility());
@@ -108,8 +115,7 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
 
   Future<void> _activate() async {
     if (!mounted || !widget.isVisible || !_visibleEnough || _userPaused) return;
-    final url = widget.item.mediaUrl;
-    if (url == null || url.isEmpty) return;
+    if (widget.item.type != 'VIDEO') return;
     final previous = _activePlayer;
     if (previous != null && previous != this) previous._pause();
     _activePlayer = this;
@@ -118,7 +124,13 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
       if (_loading) return;
       setState(() { _loading = true; _error = null; });
       try {
-        final controller = VideoPlayerController.networkUrl(Uri.parse(url));
+        final authorization = await _feedService.createAuthorizedPlayback(
+          contentId: widget.item.id,
+        );
+        final controller = VideoPlayerController.networkUrl(
+          authorization.playlistUrl,
+          httpHeaders: {'Cookie': authorization.cookieHeader},
+        );
         await controller.initialize();
         await controller.setLooping(true);
         await controller.setVolume(_soundOn ? 1 : 0);
@@ -128,6 +140,8 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
           return;
         }
         _controller = controller;
+        _playbackAuthorization = authorization;
+        _scheduleAuthorizationRefresh(authorization);
         await controller.play();
         if (mounted) setState(() => _loading = false);
       } catch (_) {
@@ -139,17 +153,94 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
       return;
     }
     await _controller!.setVolume(_soundOn ? 1 : 0);
+    final authorization = _playbackAuthorization;
+    if (authorization != null) _scheduleAuthorizationRefresh(authorization);
     await _controller!.play();
     if (mounted) setState(() {});
   }
 
+  void _scheduleAuthorizationRefresh(HlsPlaybackAuthorization authorization) {
+    _authorizationRefreshTimer?.cancel();
+    if (!mounted || !_visibleEnough || _userPaused) return;
+    final untilExpiry = authorization.expiresAt.difference(DateTime.now().toUtc());
+    final delay = untilExpiry - const Duration(seconds: 30);
+    _authorizationRefreshTimer = Timer(
+      delay > const Duration(seconds: 5) ? delay : const Duration(seconds: 5),
+      _refreshAuthorization,
+    );
+  }
+
+  Future<void> _refreshAuthorization() async {
+    final previous = _controller;
+    if (!mounted || _refreshingAuthorization || previous == null ||
+        !_visibleEnough || _userPaused || !previous.value.isInitialized ||
+        !previous.value.isPlaying) return;
+    _refreshingAuthorization = true;
+    final position = previous.value.position;
+    try {
+      final authorization = await _feedService.createAuthorizedPlayback(
+        contentId: widget.item.id,
+      );
+      final replacement = VideoPlayerController.networkUrl(
+        authorization.playlistUrl,
+        httpHeaders: {'Cookie': authorization.cookieHeader},
+      );
+      try {
+        await replacement.initialize();
+        await replacement.setLooping(true);
+        await replacement.setVolume(_soundOn ? 1 : 0);
+        final duration = replacement.value.duration;
+        final safePosition = duration > Duration.zero && position >= duration
+            ? Duration.zero : position;
+        if (safePosition > Duration.zero) await replacement.seekTo(safePosition);
+        if (!mounted || !_visibleEnough || _userPaused ||
+            !identical(_controller, previous)) {
+          await replacement.dispose();
+          return;
+        }
+        await previous.pause();
+        _controller = replacement;
+        _playbackAuthorization = authorization;
+        await replacement.play();
+        await previous.dispose();
+        if (mounted) {
+          setState(() {});
+          _scheduleAuthorizationRefresh(authorization);
+        }
+      } catch (_) {
+        if (identical(_controller, replacement)) {
+          _controller = previous;
+          _playbackAuthorization = null;
+          if (mounted && _visibleEnough && !_userPaused &&
+              previous.value.isInitialized) {
+            try { await previous.play(); } catch (_) {}
+          }
+        }
+        await replacement.dispose();
+        rethrow;
+      }
+    } catch (_) {
+      if (mounted && _visibleEnough && !_userPaused &&
+          identical(_controller, previous)) {
+        _authorizationRefreshTimer?.cancel();
+        _authorizationRefreshTimer = Timer(
+          const Duration(seconds: 10), () => _refreshAuthorization(),
+        );
+      }
+    } finally {
+      _refreshingAuthorization = false;
+    }
+  }
+
   void _pause({bool release = false}) {
+    _authorizationRefreshTimer?.cancel();
     _visibleEnough = false;
     final controller = _controller;
     if (controller != null) {
       if (controller.value.isPlaying) controller.pause();
       if (release) {
         _controller = null;
+        _playbackAuthorization = null;
         controller.dispose();
       }
     }
@@ -191,8 +282,10 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
     widget.scrollController.removeListener(_scheduleVisibilityCheck);
     WidgetsBinding.instance.removeObserver(this);
     _players.remove(this);
+    _authorizationRefreshTimer?.cancel();
     if (identical(_activePlayer, this)) _activePlayer = null;
     _controller?.dispose();
+    _feedService.close();
     super.dispose();
   }
 
