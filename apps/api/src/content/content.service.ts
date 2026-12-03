@@ -80,6 +80,7 @@ export class ContentService {
 
   private async presentContentItem<T extends {
     authorId: string;
+    type: ContentType;
     mediaObjectKey: string | null;
     thumbnailObjectKey: string | null;
     author?: { id: string; profile?: { avatarObjectKey: string | null } | null; presence?: { lastSeenAt: Date } | null } | null;
@@ -113,7 +114,10 @@ export class ContentService {
     return {
       ...safeItem,
       ...(author !== undefined ? { author: presentedAuthor } : {}),
-      media,
+      // Video media is served only through the authorized HLS playback endpoint.
+      media: media && item.type === ContentType.VIDEO
+        ? { ...media, mediaUrl: null }
+        : media,
     };
   }
 
