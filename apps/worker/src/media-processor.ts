@@ -38,7 +38,7 @@ export async function validateHlsPackage(hlsDir: string): Promise<void> {
   if (!playlist.startsWith('#EXTM3U') || !playlist.includes('#EXT-X-ENDLIST')) {
     throw new PermanentMediaError('HLS VOD playlist is incomplete');
   }
-  if (!/^#EXT-X-KEY:METHOD=AES-128,URI="encryption\\.key"(?:,|$)/m.test(playlist)) {
+  if (!/^#EXT-X-KEY:METHOD=AES-128,URI="encryption\.key"(?:,|$)/m.test(playlist)) {
     throw new PermanentMediaError('HLS playlist does not reference the expected AES-128 key');
   }
   let key: Buffer;
@@ -51,10 +51,10 @@ export async function validateHlsPackage(hlsDir: string): Promise<void> {
     throw new PermanentMediaError('HLS AES-128 key must contain exactly 16 bytes');
   }
 
-  const segments = playlist.split(/\\r?\\n/)
+  const segments = playlist.split(/\r?\n/)
     .map((line) => line.trim())
     .filter((line) => line.length > 0 && !line.startsWith('#'));
-  if (segments.length === 0 || segments.some((name) => !/^segment_\\d{5}\\.ts$/.test(name))) {
+  if (segments.length === 0 || segments.some((name) => !/^segment_\d{5}\.ts$/.test(name))) {
     throw new PermanentMediaError('HLS playlist contains missing or unsafe segment references');
   }
   for (const name of segments) {
