@@ -199,13 +199,13 @@ export class AuthService {
     await this.notifications.create({
       recipientId: user.id,
       type: 'SYSTEM',
-      title: 'Welcome to NOVA',
+      title: 'Welcome to WINNA',
       body: 'Your email is verified and your account is now active.',
       resourceType: 'ACCOUNT',
       resourceId: 'email-verified',
     });
     const tokens = await this.createSessionTokens(user.id);
-    return { message: 'Email verified. Your NOVA account is ready.', ...tokens };
+    return { message: 'Email verified. Your WINNA account is ready.', ...tokens };
   }
 
   async resendVerification(dto: RequestResetDto) {
