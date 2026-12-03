@@ -134,6 +134,40 @@ class WinnaMessagesService {
     return token;
   }
 
+  Future<Map<String, dynamic>> createAuthorizedAttachmentPlayback(String attachmentId) async {
+    final token = await _token();
+    final uri = _uri('/attachments/${Uri.encodeComponent(attachmentId)}/playback');
+    try {
+      final response = await _client.get(uri, headers: {
+        'Accept': 'application/json',
+        'Authorization': 'Bearer $token',
+      }).timeout(const Duration(seconds: 15));
+      final decoded = response.body.isEmpty ? null : jsonDecode(response.body);
+      if (response.statusCode == 403) {
+        throw const WinnaMessageException('You cannot access this video attachment.');
+      }
+      if (response.statusCode != 200 || decoded is! Map) {
+        throw WinnaMessageException('Could not authorize Inbox video (HTTP ${response.statusCode}).');
+      }
+      final playlist = Uri.tryParse(decoded['playlistUrl']?.toString() ?? '');
+      final cookie = decoded['cookieHeader']?.toString().trim() ?? '';
+      final lifetime = int.tryParse(decoded['expiresInSeconds']?.toString() ?? '') ?? 0;
+      if (decoded['playbackType'] != 'HLS' || playlist == null ||
+          playlist.scheme != 'https' || playlist.host.isEmpty ||
+          cookie.isEmpty || cookie.contains('\\r') || cookie.contains('\\n') ||
+          lifetime < 30 || lifetime > 86400) {
+        throw const WinnaMessageException('The server returned invalid Inbox playback credentials.');
+      }
+      return {'url': playlist.toString(), 'headers': {'Cookie': cookie}};
+    } on WinnaMessageException {
+      rethrow;
+    } on FormatException {
+      throw const WinnaMessageException('The server returned invalid Inbox playback data.');
+    } on Exception catch (error) {
+      throw WinnaMessageException('Could not authorize Inbox video: $error');
+    }
+  }
+
   Future<dynamic> _request(String method, String path, {Map<String, dynamic>? body}) async {
     final token = await _token();
     final headers = <String, String>{
