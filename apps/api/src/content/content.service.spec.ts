@@ -10,6 +10,8 @@ describe('ContentService authorized video downloads', () => {
   const prisma = {
     contentItem: { findUnique: jest.fn() },
     followRequest: { findFirst: jest.fn() },
+    profile: { findUnique: jest.fn() },
+    user: { findUnique: jest.fn() },
   };
   const follows = { canViewPrivateProfile: jest.fn() };
   const media = { createContentDownloadUrl: jest.fn() };
@@ -31,6 +33,8 @@ describe('ContentService authorized video downloads', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     follows.canViewPrivateProfile.mockResolvedValue(true);
+    prisma.profile.findUnique.mockResolvedValue({ isAgeRestricted: false });
+    prisma.user.findUnique.mockResolvedValue({ ageBand: 'ADULT' });
     media.createContentDownloadUrl.mockResolvedValue({
       url: 'https://storage.example/signed-download',
       expiresAt: '2026-12-03T10:05:00.000Z',
