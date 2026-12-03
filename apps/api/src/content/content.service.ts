@@ -195,9 +195,12 @@ export class ContentService {
         mediaObjectKey: true,
         thumbnailObjectKey: true,
         allowDownloads: true,
+        type: true,
       },
     });
-    if (!item?.mediaObjectKey) throw new NotFoundException('Video not found');
+    if (!item?.mediaObjectKey || item.type !== ContentType.VIDEO) {
+      throw new NotFoundException('Video not found');
+    }
     if (item.authorId !== viewerId && !item.allowDownloads) {
       throw new ForbiddenException('The creator has disabled downloads');
     }
