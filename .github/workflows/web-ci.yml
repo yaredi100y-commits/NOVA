@@ -1,4 +1,4 @@
-name: NOVA Web CI
+name: WINNA Web CI
 
 on:
   push:
@@ -35,5 +35,6 @@ jobs:
         run: npx tsc --noEmit
       - name: Production build
         env:
-          NOVA_API_URL: https://api.example.invalid
+          WINNA_API_URL: https://api.example.invalid
+          NEXT_PUBLIC_WINNA_API_URL: https://api.example.invalid
         run: npm run build

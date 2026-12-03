@@ -8,7 +8,7 @@ services:
       POSTGRES_USER: nova
       POSTGRES_PASSWORD: nova_dev_only
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - nova_postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -22,7 +22,7 @@ services:
     container_name: nova-redis
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - nova_redis_data:/data
     healthcheck:
@@ -84,7 +84,7 @@ services:
     restart: unless-stopped
     command: ["node", "dist/main.js"]
     environment:
-      NODE_ENV: production
+      NODE_ENV: ${NODE_ENV:-development}
       PORT: 3000
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3001}
       DATABASE_URL: ${API_DATABASE_URL:-postgresql://nova:nova_dev_only@postgres:5432/nova?schema=public&connection_limit=10&pool_timeout=10&connect_timeout=10}
@@ -92,6 +92,7 @@ services:
       REDIS_URL: redis://redis:6379
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-local-only-change-this-secret-before-deploying-123456}
       OTP_HASH_SECRET: ${OTP_HASH_SECRET:-local-only-change-this-otp-secret-before-deploying-123456}
+      EMAIL_QUEUE_ENCRYPTION_KEY: ${EMAIL_QUEUE_ENCRYPTION_KEY:-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_SECURE: ${SMTP_SECURE:-false}
