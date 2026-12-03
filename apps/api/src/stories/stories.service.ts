@@ -188,6 +188,65 @@ export class StoriesService {
     return Promise.all(stories.map((story) => this.present(story, viewedIds.has(story.id), story.userId === viewerId, countByStory.get(story.id) ?? 0, liveUserIds.has(story.userId))));
   }
 
+  async createPlaybackAuthorization(viewerId: string, storyId: string) {
+    const story = await this.prisma.story.findFirst({
+      where: {
+        id: storyId,
+        expiresAt: { gt: new Date() },
+        user: { status: 'ACTIVE', deletedAt: null },
+      },
+      select: {
+        id: true,
+        userId: true,
+        mediaAsset: {
+          select: {
+            status: true,
+            purpose: true,
+            processedObjectKey: true,
+            hlsPlaylistObjectKey: true,
+            hlsObjectPrefix: true,
+          },
+        },
+      },
+    });
+    if (!story) throw new NotFoundException('Story not found or expired');
+
+    if (story.userId !== viewerId) {
+      const [follow, block] = await Promise.all([
+        this.prisma.followRequest.findFirst({
+          where: { senderId: viewerId, recipientId: story.userId, status: FollowRequestStatus.ACCEPTED },
+          select: { id: true },
+        }),
+        this.prisma.block.findFirst({
+          where: {
+            OR: [
+              { blockerId: viewerId, blockedId: story.userId },
+              { blockerId: story.userId, blockedId: viewerId },
+            ],
+          },
+          select: { id: true },
+        }),
+      ]);
+      if (!follow || block) throw new ForbiddenException('You cannot view this Story');
+    }
+
+    const asset = story.mediaAsset;
+    if (
+      asset.status !== MediaAssetStatus.READY ||
+      asset.purpose !== MediaPurpose.CONTENT ||
+      !asset.processedObjectKey ||
+      !asset.hlsPlaylistObjectKey ||
+      !asset.hlsObjectPrefix
+    ) {
+      throw new NotFoundException('Secure Story video is not ready');
+    }
+
+    return this.media.createHlsPlaybackCredentials(
+      asset.hlsPlaylistObjectKey,
+      asset.hlsObjectPrefix,
+    );
+  }
+
   async viewers(ownerId: string, storyId: string) {
     const story = await this.prisma.story.findFirst({
       where: { id: storyId, userId: ownerId, expiresAt: { gt: new Date() } },
