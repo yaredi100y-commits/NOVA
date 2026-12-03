@@ -35,6 +35,7 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
   int _registrationStep = 0;
   bool _termsAccepted = false;
   bool _privacyAccepted = false;
+  DateTime? _dateOfBirth;
   bool _photoAdded = false;
   String _photoStatus = 'Profile photo is optional.';
   String? _error;
@@ -111,13 +112,33 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
     ],
   );
 
+  String get _dateOfBirthIso => _dateOfBirth == null ? '' : '${_dateOfBirth!.year.toString().padLeft(4, '0')}-${_dateOfBirth!.month.toString().padLeft(2, '0')}-${_dateOfBirth!.day.toString().padLeft(2, '0')}';
+
+  Future<void> _pickDateOfBirth() async {
+    final now = DateTime.now();
+    final initial = DateTime(now.year - 18, now.month, now.day);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(1900),
+      lastDate: DateTime(now.year, now.month, now.day),
+      helpText: 'Select your date of birth',
+    );
+    if (picked != null && mounted) setState(() { _dateOfBirth = picked; _error = null; });
+  }
+
   Future<void> _register() => _run(() async {
+    if (_dateOfBirth == null) {
+      setState(() => _error = 'Select your date of birth to continue.');
+      return;
+    }
     if (!_termsAccepted || !_privacyAccepted) {
       setState(() => _error = 'Please accept the Terms of Service and Privacy Policy to continue.');
       return;
     }
     await _auth.register(email: _email.text, password: _password.text,
       displayName: _name.text, username: _username.text,
+      dateOfBirth: _dateOfBirthIso,
       termsAccepted: _termsAccepted, privacyAccepted: _privacyAccepted);
     if (!mounted) return;
     setState(() {
@@ -355,6 +376,15 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                   return RegExp(r'^[a-zA-Z0-9_]+$').hasMatch(v.trim())
                       ? null : 'Use letters, numbers and underscores only.';
                 }),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : _pickDateOfBirth,
+                  icon: const Icon(Icons.calendar_today_outlined),
+                  label: Text(_dateOfBirth == null ? 'Date of birth (required)' : 'Date of birth: $_dateOfBirthIso'),
+                ),
+                const SizedBox(height: 6),
+                const Text('WINNA is for people aged 13 and older. Your full birth date is used for the age check and is not stored; only your age group is saved.',
+                  style: TextStyle(color: Colors.black54, fontSize: 12)),
                 const SizedBox(height: 12),
               ],
               if (registrationDetailsStep || isLogin || isForgot || isVerify) _field(_email, 'Email address',
