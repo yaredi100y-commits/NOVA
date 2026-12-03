@@ -48,7 +48,7 @@ async function getVerificationCode(email) {
     const detailResponse = await fetch(`${MAILPIT}/api/v1/message/${encodeURIComponent(message.ID)}`);
     if (!detailResponse.ok) return null;
     const detail = await detailResponse.json();
-    const match = String(detail.Text || '').match(/security code is (\\d{6})/i);
+    const match = String(detail.Text || '').match(/security code is (\d{6})/i);
     return match?.[1] || null;
   }, `verification email for ${email}`);
 }
