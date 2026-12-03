@@ -253,9 +253,9 @@ class PublicFeedService {
       }
       final downloadUri = Uri.tryParse(decoded['url'] as String);
       if (downloadUri == null ||
-          !downloadUri.hasScheme ||
-          !{'https', 'http'}.contains(downloadUri.scheme)) {
-        throw const FormatException('Download URL is invalid.');
+          downloadUri.scheme != 'https' ||
+          downloadUri.host.isEmpty) {
+        throw const FormatException('Download URL must be a valid HTTPS URL.');
       }
       return downloadUri.toString();
     } on PublicFeedException {
