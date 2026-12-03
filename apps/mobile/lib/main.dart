@@ -3111,6 +3111,8 @@ class _WatchVideoActions extends StatefulWidget {
 
 class _WatchVideoActionsState extends State<_WatchVideoActions> {
   late final WinnaProfileService _service;
+  late final PublicFeedService _downloadFeedService;
+  late final WinnaAuthService _downloadAuthService;
   Map<String, dynamic> _engagement = {};
   bool _loaded = false;
   bool _busy = false;
@@ -3126,6 +3128,8 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
   void initState() {
     super.initState();
     _service = WinnaProfileService();
+    _downloadFeedService = PublicFeedService();
+    _downloadAuthService = WinnaAuthService();
     unawaited(_loadFollowStatus());
   }
 
@@ -3149,6 +3153,8 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
   @override
   void dispose() {
     _service.close();
+    _downloadFeedService.close();
+    _downloadAuthService.close();
     super.dispose();
   }
 
@@ -3399,15 +3405,15 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
     Directory? tempDirectory;
     final client = http.Client();
     try {
-      final hasSession = await _viewAuthService.hasSession();
+      final hasSession = await _downloadAuthService.hasSession();
       if (!hasSession) {
         throw const PublicFeedException('Sign in is required to download this video.');
       }
-      final accessToken = await _viewAuthService.accessToken();
+      final accessToken = await _downloadAuthService.accessToken();
       if (accessToken == null || accessToken.isEmpty) {
         throw const PublicFeedException('Your sign-in session has expired. Please sign in again.');
       }
-      final authorizedUrl = await _viewService.createAuthorizedDownloadUrl(
+      final authorizedUrl = await _downloadFeedService.createAuthorizedDownloadUrl(
         contentId: widget.item.id,
         accessToken: accessToken,
       );
