@@ -9,6 +9,7 @@ import { ContentService } from './content.service';
 describe('ContentService authorized video downloads', () => {
   const prisma = {
     contentItem: { findUnique: jest.fn() },
+    profile: { findUnique: jest.fn() },
     mediaAsset: { findFirst: jest.fn() },
     followRequest: { findFirst: jest.fn() },
   };
@@ -135,6 +136,7 @@ describe('ContentService HLS playback authorization', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     follows.canViewPrivateProfile.mockResolvedValue(true);
+    prisma.profile.findUnique.mockResolvedValue({ isAgeRestricted: false });
     prisma.mediaAsset.findFirst.mockResolvedValue({
       hlsPlaylistObjectKey: 'processed/creator-1/asset/hls/index.m3u8',
       hlsObjectPrefix: 'processed/creator-1/asset/hls/',
@@ -151,7 +153,7 @@ describe('ContentService HLS playback authorization', () => {
   });
   it('keeps the 18+ profile gate active for guest playback', async () => {
     prisma.contentItem.findUnique.mockResolvedValue(video());
-    follows.canViewPrivateProfile.mockResolvedValue(false);
+    prisma.profile.findUnique.mockResolvedValue({ isAgeRestricted: true });
     await expect(service.createPlaybackAuthorization(null, 'video-hls')).rejects.toBeInstanceOf(ForbiddenException);
     expect(media.createHlsPlaybackCredentials).not.toHaveBeenCalled();
   });

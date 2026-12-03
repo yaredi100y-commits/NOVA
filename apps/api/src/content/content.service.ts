@@ -204,7 +204,18 @@ export class ContentService {
       throw new NotFoundException('Video not found');
     }
 
-    if (item.authorId !== viewerId) await this.assertCanView(viewerId, item);
+    if (viewerId) {
+      if (item.authorId !== viewerId) await this.assertCanView(viewerId, item);
+    } else {
+      // Guest playback is limited to public profiles with no 18+ restriction.
+      const profile = await this.prisma.profile.findUnique({
+        where: { userId: item.authorId },
+        select: { isAgeRestricted: true },
+      });
+      if (item.visibility !== ContentVisibility.PUBLIC || !profile || profile.isAgeRestricted) {
+        throw new ForbiddenException('Guest playback is not allowed for this content');
+      }
+    }
     if (!item.mediaObjectKey) throw new NotFoundException('Video media not found');
 
     const asset = await this.prisma.mediaAsset.findFirst({
