@@ -128,6 +128,14 @@ export class MessagingController {
     return this.messaging.transferGroupAdmin(req.user.sub, conversationId, body.username ?? '');
   }
 
+  @Get('attachments/:attachmentId/playback')
+  attachmentPlayback(
+    @Req() req: AuthenticatedRequest,
+    @Param('attachmentId', ParseUUIDPipe) attachmentId: string,
+  ) {
+    return this.messaging.createAttachmentPlaybackAuthorization(req.user.sub, attachmentId);
+  }
+
   @Get('conversations/:conversationId')
   listMessages(
     @Req() req: AuthenticatedRequest,
