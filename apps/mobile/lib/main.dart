@@ -1613,6 +1613,7 @@ class _ListenTabState extends State<_ListenTab>
 
   @override
   void didPushNext() {
+    _authorizationRefreshTimer?.cancel();
     _routeCovered = true;
     _pauseForNavigation();
   }
@@ -2480,6 +2481,9 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
     with WidgetsBindingObserver, RouteAware {
   PageRoute<dynamic>? _subscribedRoute;
   VideoPlayerController? _controller;
+  Timer? _authorizationRefreshTimer;
+  HlsPlaybackAuthorization? _playbackAuthorization;
+  bool _refreshingAuthorization = false;
   final GlobalKey<_WatchVideoActionsState> _actionsKey = GlobalKey<_WatchVideoActionsState>();
   bool _showLikeBurst = false;
   late final PublicFeedService _viewService;
@@ -2544,12 +2548,15 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
   void didPopNext() {
     _routeCovered = false;
     _resumePlaybackIfAllowed();
+    final authorization = _playbackAuthorization;
+    if (authorization != null) _scheduleWatchAuthorizationRefresh(authorization.expiresAt);
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final controller = _controller;
     if (state != AppLifecycleState.resumed) {
+      _authorizationRefreshTimer?.cancel();
       _watchProgress.resetPosition();
       if (controller != null && controller.value.isInitialized) {
         unawaited(controller.pause());
@@ -2561,6 +2568,8 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
       unawaited(_initialize());
     } else {
       _resumePlaybackIfAllowed();
+      final authorization = _playbackAuthorization;
+      if (authorization != null) _scheduleWatchAuthorizationRefresh(authorization.expiresAt);
     }
   }
 
@@ -2612,6 +2621,8 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
         await controller.initialize();
         await controller.setLooping(true);
         controller.addListener(_handlePlaybackProgress);
+        _playbackAuthorization = authorization;
+        _scheduleWatchAuthorizationRefresh(authorization.expiresAt);
         if (!mounted) {
           await controller.dispose();
           return;
@@ -2647,6 +2658,86 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
       _initializing = false;
     }
   }
+  void _scheduleWatchAuthorizationRefresh(DateTime expiresAt) {
+    _authorizationRefreshTimer?.cancel();
+    if (!mounted || !widget.isActive || _routeCovered ||
+        _userPausedPlayback ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
+    final remaining = expiresAt.difference(DateTime.now().toUtc());
+    final untilRefresh = remaining - const Duration(seconds: 30);
+    final delay = untilRefresh < const Duration(seconds: 5)
+        ? const Duration(seconds: 5)
+        : untilRefresh;
+    _authorizationRefreshTimer = Timer(delay, () {
+      unawaited(_refreshWatchAuthorization());
+    });
+  }
+
+  Future<void> _refreshWatchAuthorization() async {
+    final previous = _controller;
+    if (!mounted || _refreshingAuthorization || !widget.isActive ||
+        _routeCovered || _userPausedPlayback || previous == null ||
+        !previous.value.isInitialized || !previous.value.isPlaying ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
+    _refreshingAuthorization = true;
+    final position = previous.value.position;
+    try {
+      final accessToken = await _viewAuthService.accessToken();
+      final authorization = await _viewService.createAuthorizedPlayback(
+        contentId: widget.item.id,
+        accessToken: accessToken,
+      );
+      final replacement = VideoPlayerController.networkUrl(
+        authorization.playlistUrl,
+        httpHeaders: {'Cookie': authorization.cookieHeader},
+      );
+      try {
+        await replacement.initialize();
+        await replacement.setLooping(true);
+        final duration = replacement.value.duration;
+        final safePosition = duration > Duration.zero && position >= duration
+            ? Duration.zero
+            : position;
+        if (safePosition > Duration.zero) await replacement.seekTo(safePosition);
+        if (!mounted || !widget.isActive || _routeCovered ||
+            _userPausedPlayback || !identical(_controller, previous) ||
+            WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+          await replacement.dispose();
+          return;
+        }
+        replacement.addListener(_handlePlaybackProgress);
+        _controller = replacement;
+        _playbackAuthorization = authorization;
+        await replacement.play();
+        previous.removeListener(_handlePlaybackProgress);
+        await previous.dispose();
+        if (mounted) {
+          setState(() {});
+          _scheduleWatchAuthorizationRefresh(authorization.expiresAt);
+        }
+      } catch (_) {
+        await replacement.dispose();
+        rethrow;
+      }
+    } catch (_) {
+      // Keep the current player alive and retry authorization shortly.
+      if (mounted && widget.isActive && !_routeCovered &&
+          !_userPausedPlayback && identical(_controller, previous)) {
+        _authorizationRefreshTimer?.cancel();
+        _authorizationRefreshTimer = Timer(
+          const Duration(seconds: 10),
+          () => unawaited(_refreshWatchAuthorization()),
+        );
+      }
+    } finally {
+      _refreshingAuthorization = false;
+    }
+  }
+
   void _handlePlaybackProgress() {
     final controller = _controller;
     if (controller == null) return;
@@ -2759,6 +2850,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
   void didUpdateWidget(covariant _WatchVideoPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.isActive == widget.isActive) return;
+    if (!widget.isActive) _authorizationRefreshTimer?.cancel();
 
     final controller = _controller;
     if (!widget.isActive) {
@@ -2782,6 +2874,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
     _appRouteObserver.unsubscribe(this);
     _subscribedRoute = null;
     WidgetsBinding.instance.removeObserver(this);
+    _authorizationRefreshTimer?.cancel();
     final controller = _controller;
     if (controller != null) {
       controller.removeListener(_handlePlaybackProgress);
