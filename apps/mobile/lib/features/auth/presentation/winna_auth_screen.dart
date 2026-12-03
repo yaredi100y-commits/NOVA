@@ -195,6 +195,7 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
           accountType: 'PERSONAL',
           preferredLanguage: 'en',
           isPrivate: false,
+          isAgeRestricted: false,
         );
       }
       if (!mounted) return;
