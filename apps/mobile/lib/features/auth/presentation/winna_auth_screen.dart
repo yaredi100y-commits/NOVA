@@ -309,9 +309,37 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                 TextButton(onPressed: _busy ? null : () => setState(() {
                   _mode = _AuthMode.login; _error = null; _notice = null; _code.clear(); _password.clear();
                 }), child: const Text('Back to log in')),
-              const SizedBox(height: 8),
-              OutlinedButton(onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-                child: const Text('Continue exploring as guest')),
+              if (isLogin) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: null,
+                        icon: const Text('', style: TextStyle(fontSize: 22)),
+                        label: const Text('Apple'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: null,
+                        icon: const Text('G', style: TextStyle(
+                          fontSize: 20, fontWeight: FontWeight.bold,
+                          color: Color(0xFF4285F4),
+                        )),
+                        label: const Text('Google'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Apple and Google sign-in will be enabled after secure provider setup.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.black54, fontSize: 12),
+                ),
+              ],
             ],
           )),
         ),
