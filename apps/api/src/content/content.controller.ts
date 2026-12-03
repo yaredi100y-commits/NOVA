@@ -74,6 +74,15 @@ export class ContentController {
     );
   }
 
+  @Get(':contentId/download')
+  @Header('Cache-Control', 'private, no-store')
+  createDownload(
+    @Req() req: AuthenticatedRequest,
+    @Param('contentId', ParseUUIDPipe) contentId: string,
+  ) {
+    return this.content.createAuthorizedDownload(req.user.sub, contentId);
+  }
+
   @Get(':contentId/media')
   @Header('Cache-Control', 'private, no-store')
   async getMedia(
