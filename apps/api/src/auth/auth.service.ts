@@ -142,6 +142,26 @@ export class AuthService {
     return { user, message: 'Check your email for a verification code.' };
   }
 
+  private async createSessionTokens(userId: string) {
+    const accessToken = await this.jwt.signAsync(
+      { sub: userId },
+      {
+        secret: this.config.getOrThrow<string>('JWT_ACCESS_SECRET'),
+        expiresIn: '15m',
+        issuer: 'nova-api',
+        audience: 'nova-clients',
+      },
+    );
+    const rawRefreshToken = randomBytes(48).toString('base64url');
+    const tokenHash = createHash('sha256').update(rawRefreshToken).digest('hex');
+    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    const session = await this.prisma.session.create({
+      data: { userId, tokenHash, expiresAt },
+      select: { id: true, expiresAt: true },
+    });
+    return { accessToken, refreshToken: rawRefreshToken, tokenType: 'Bearer', expiresIn: 900, session };
+  }
+
   async verifyEmail(dto: VerifyCodeDto) {
     const user = await this.consumeCode(dto.email, 'EMAIL_VERIFICATION', dto.code);
     await this.prisma.user.update({
@@ -151,12 +171,13 @@ export class AuthService {
     await this.notifications.create({
       recipientId: user.id,
       type: 'SYSTEM',
-      title: 'Welcome to WINNA',
+      title: 'Welcome to NOVA',
       body: 'Your email is verified and your account is now active.',
       resourceType: 'ACCOUNT',
       resourceId: 'email-verified',
     });
-    return { message: 'Email verified. You can now sign in.' };
+    const tokens = await this.createSessionTokens(user.id);
+    return { message: 'Email verified. Your NOVA account is ready.', ...tokens };
   }
 
   async resendVerification(dto: RequestResetDto) {
@@ -295,22 +316,6 @@ export class AuthService {
       throw new UnauthorizedException('Account is not active. Complete verification or contact support.');
     }
 
-    const accessToken = await this.jwt.signAsync(
-      { sub: user.id },
-      {
-        secret: this.config.getOrThrow<string>('JWT_ACCESS_SECRET'),
-        expiresIn: '15m',
-        issuer: 'nova-api',
-        audience: 'nova-clients',
-      },
-    );
-    const rawRefreshToken = randomBytes(48).toString('base64url');
-    const tokenHash = createHash('sha256').update(rawRefreshToken).digest('hex');
-    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-    const session = await this.prisma.session.create({
-      data: { userId: user.id, tokenHash, expiresAt },
-      select: { id: true, expiresAt: true },
-    });
-    return { accessToken, refreshToken: rawRefreshToken, tokenType: 'Bearer', expiresIn: 900, session };
+    return this.createSessionTokens(user.id);
   }
 }
