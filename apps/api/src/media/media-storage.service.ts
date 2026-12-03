@@ -313,7 +313,7 @@ export class MediaStorageService {
     const expiresAt = new Date(Date.now() + expiresInSeconds * 1000);
     const privateKey = configuredPrivateKey.replace(/\\n/g, '\n');
     const encodePath = (key: string) => key.split('/').map((part) => encodeURIComponent(part)).join('/');
-    const basePath = base.pathname.replace(/\\/$/, '');
+    const basePath = base.pathname.replace(/\/$/, '');
     const playlistUrl = `${base.origin}${basePath}/${encodePath(playlistKey)}`;
     const resource = `${base.origin}${basePath}/${encodePath(objectPrefix)}*`;
     const policy = JSON.stringify({
