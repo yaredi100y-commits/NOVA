@@ -360,7 +360,7 @@ async function main() {
     if (!detailResponse.ok) return null;
     const detail = await detailResponse.json();
     assert.match(String(detail.Text || ''), /WINNA security code/i);
-    const match = String(detail.Text || '').match(/security code is (\\d{6})/i);
+    const match = String(detail.Text || '').match(/security code is (\d{6})/i);
     return match?.[1] || null;
   }, 'password reset email');
   const newPassword = 'Winna-Reset9!Pass';
