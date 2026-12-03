@@ -16,7 +16,7 @@ export class PublicContentController {
 
   @RateLimit({ limit: 60, windowSeconds: 60 })
   @Get('public/feed')
-  @Header('Cache-Control', 'public, max-age=30, stale-while-revalidate=60')
+  @Header('Cache-Control', 'private, no-store')
   feed(
     @Query('type') type?: ContentType,
     @Query('cursor') cursor?: string,
