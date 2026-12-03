@@ -160,7 +160,7 @@ const cleanupTimer = setInterval(() => {
   });
 }, 60 * 60 * 1000);
 cleanupTimer.unref();
-void cleanupExpiredMedia(database, deleteStoredMediaObject).catch(error => {
+void cleanupExpiredMedia(database, deleteStoredMediaObject, new Date(), deleteStoredMediaPrefix).catch(error => {
   process.stderr.write(JSON.stringify({ event: 'media_cleanup_error', error: error instanceof Error ? error.message.slice(0, 300) : 'Unknown cleanup error' }) + '\\n');
 });
 
