@@ -56,12 +56,22 @@ async function main() {
     body: { email: `underage.${suffix}@example.test`, password, displayName: 'Underage Test', username: `under_${username.slice(-18)}`, dateOfBirth: '2015-01-01', termsAccepted: true, privacyAccepted: true },
   });
   assert.equal(underageAttempt.response.status, 400, JSON.stringify(underageAttempt.data));
+  const under14Attempt = await jsonRequest(`${API}/auth/register`, {
+    method: 'POST',
+    body: { email: `under14.${suffix}@example.test`, password, displayName: 'Under 14 Test', username: `under14_${username.slice(-17)}`, dateOfBirth: '2012-12-04', termsAccepted: true, privacyAccepted: true },
+  });
+  assert.equal(under14Attempt.response.status, 400, JSON.stringify(under14Attempt.data));
+  const age14Attempt = await jsonRequest(`${API}/auth/register`, {
+    method: 'POST',
+    body: { email: `age14.${suffix}@example.test`, password, displayName: 'Age 14 Test', username: `age14_${username.slice(-18)}`, dateOfBirth: '2012-12-03', termsAccepted: true, privacyAccepted: true },
+  });
+  assert.equal(age14Attempt.response.status, 201, JSON.stringify(age14Attempt.data));
   const futureBirthDateAttempt = await jsonRequest(`${API}/auth/register`, {
     method: 'POST',
     body: { email: `future.${suffix}@example.test`, password, displayName: 'Future Date Test', username: `future_${username.slice(-17)}`, dateOfBirth: '2099-01-01', termsAccepted: true, privacyAccepted: true },
   });
   assert.equal(futureBirthDateAttempt.response.status, 400, JSON.stringify(futureBirthDateAttempt.data));
-  console.log('PASS: API rejects under-13 and future birth dates');
+  console.log('PASS: API rejects under-14 and future birth dates, and accepts age 14');
 
   const registration = await jsonRequest(`${API}/auth/register`, {
     method: 'POST',
@@ -309,6 +319,7 @@ async function main() {
       body: {
         email: `nova.rate-limit.${suffix}-${index}@example.test`,
         password,
+        dateOfBirth,
         termsAccepted: true,
         privacyAccepted: true,
         displayName: 'NOVA Rate Limit',
@@ -322,6 +333,7 @@ async function main() {
     body: {
       email: `nova.rate-limit.blocked.${suffix}@example.test`,
       password,
+      dateOfBirth,
       termsAccepted: true,
       privacyAccepted: true,
       displayName: 'NOVA Rate Limit Blocked',
