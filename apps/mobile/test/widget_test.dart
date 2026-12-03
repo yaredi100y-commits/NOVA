@@ -14,7 +14,7 @@ void main() {
     await tester.pump();
     expect(find.text('Explore WINNA'), findsOneWidget);
     expect(find.byKey(const ValueKey('main_bottom_navigation')), findsOneWidget);
-    expect(find.byType(NavigationDestination), findsNWidgets(5));
+    expect(find.byType(NavigationDestination), findsNWidgets(6));
 
     await tester.drag(find.byType(ListView).first, const Offset(0, -900));
     await tester.pump(const Duration(milliseconds: 500));
