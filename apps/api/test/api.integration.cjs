@@ -342,6 +342,50 @@ async function main() {
   assert.equal(replay.response.status, 401);
   console.log('PASS: previously rotated refresh token cannot be reused');
 
+  const resetRequest = await jsonRequest(`${API}/auth/password/forgot`, {
+    method: 'POST',
+    body: { email },
+  });
+  assert.equal(resetRequest.response.status, 201, JSON.stringify(resetRequest.data));
+  const resetCode = await waitFor(async () => {
+    const listResponse = await fetch(`${MAILPIT}/api/v1/messages?limit=50`);
+    if (!listResponse.ok) return null;
+    const list = await listResponse.json();
+    const message = (list.messages || []).find((item) =>
+      (item.To || []).some((recipient) => recipient.Address?.toLowerCase() === email.toLowerCase()) &&
+      /reset your WINNA password/i.test(String(item.Subject || '')),
+    );
+    if (!message) return null;
+    const detailResponse = await fetch(`${MAILPIT}/api/v1/message/${encodeURIComponent(message.ID)}`);
+    if (!detailResponse.ok) return null;
+    const detail = await detailResponse.json();
+    assert.match(String(detail.Text || ''), /WINNA security code/i);
+    const match = String(detail.Text || '').match(/security code is (\\d{6})/i);
+    return match?.[1] || null;
+  }, 'password reset email');
+  const newPassword = 'Winna-Reset9!Pass';
+  const passwordReset = await jsonRequest(`${API}/auth/password/reset`, {
+    method: 'POST',
+    body: { email, code: resetCode, newPassword },
+  });
+  assert.equal(passwordReset.response.status, 201, JSON.stringify(passwordReset.data));
+  const oldPasswordLogin = await jsonRequest(`${API}/auth/login`, {
+    method: 'POST',
+    body: { email, password },
+  });
+  assert.equal(oldPasswordLogin.response.status, 401, 'old password must stop working after reset');
+  const newPasswordLogin = await jsonRequest(`${API}/auth/login`, {
+    method: 'POST',
+    body: { email, password: newPassword },
+  });
+  assert.equal(newPasswordLogin.response.status, 201, JSON.stringify(newPasswordLogin.data));
+  const revokedRefresh = await jsonRequest(`${API}/auth/refresh`, {
+    method: 'POST',
+    body: { refreshToken: rotated.data.refreshToken },
+  });
+  assert.equal(revokedRefresh.response.status, 401, 'password reset must revoke existing refresh sessions');
+  console.log('PASS: password reset email, OTP consumption, new password login, and session revocation');
+
   // Seven registration requests were made above (four age checks, one normal registration, and two race requests).
   // Three more unique accounts reach the ten-request IP limit; the eleventh must be throttled.
   for (let index = 0; index < 3; index += 1) {
