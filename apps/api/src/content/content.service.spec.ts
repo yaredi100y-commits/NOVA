@@ -11,6 +11,8 @@ describe('ContentService authorized video downloads', () => {
     contentItem: { findUnique: jest.fn() },
     mediaAsset: { findFirst: jest.fn() },
     followRequest: { findFirst: jest.fn() },
+    profile: { findUnique: jest.fn() },
+    user: { findUnique: jest.fn() },
   };
   const follows = { canViewPrivateProfile: jest.fn() };
   const media = {
@@ -155,6 +157,8 @@ describe('ContentService HLS playback authorization', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     follows.canViewPrivateProfile.mockResolvedValue(true);
+    prisma.profile.findUnique.mockResolvedValue({ isAgeRestricted: false });
+    prisma.user.findUnique.mockResolvedValue({ ageBand: 'ADULT' });
     prisma.mediaAsset.findFirst.mockResolvedValue({
       hlsPlaylistObjectKey: 'processed/creator-1/asset-1/hls/index.m3u8',
       hlsObjectPrefix: 'processed/creator-1/asset-1/hls/',
