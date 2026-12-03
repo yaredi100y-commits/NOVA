@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../data/winna_auth_service.dart';
@@ -32,6 +35,8 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
   int _registrationStep = 0;
   bool _termsAccepted = false;
   bool _privacyAccepted = false;
+  bool _photoAdded = false;
+  String _photoStatus = 'Profile photo is optional.';
   String? _error;
   String? _notice;
 
@@ -107,6 +112,32 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
       _code.clear();
     });
   });
+
+  Future<void> _pickProfilePhoto() async {
+    final picked = await FilePicker.platform.pickFiles(
+      type: FileType.image,
+      allowMultiple: false,
+    );
+    final path = picked?.files.single.path;
+    if (path == null || path.isEmpty || !mounted) return;
+    setState(() { _busy = true; _error = null; _photoStatus = 'Uploading and checking photo…'; });
+    try {
+      await _profileService.uploadProfileImage(
+        File(path),
+        purpose: 'AVATAR',
+        onProgress: (progress, stage) {
+          if (!mounted) return;
+          final percent = (progress == null) ? '' : ' ' + (progress * 100).round().toString() + '%';
+          setState(() => _photoStatus = stage + percent);
+        },
+      );
+      if (mounted) setState(() { _photoAdded = true; _photoStatus = 'Profile photo added.'; });
+    } catch (error) {
+      if (mounted) setState(() { _error = error.toString(); _photoStatus = 'Photo was not added. You can skip it.'; });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   Future<void> _finishProfile({required bool saveBio}) async {
     setState(() { _busy = true; _error = null; _notice = null; });
@@ -256,8 +287,13 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                 keyboard: TextInputType.emailAddress, validator: _emailValidator),
               if (isCompleteProfile) ...[
                 _field(_bio, 'Bio (optional)'),
-                const SizedBox(height: 8),
-                const Text('A profile photo can be added later from your Profile.', style: TextStyle(color: Colors.black54, fontSize: 12)),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : _pickProfilePhoto,
+                  icon: const Icon(Icons.add_a_photo_outlined),
+                  label: Text(_photoAdded ? 'Change profile photo' : 'Add profile photo (optional)'),
+                ),
+                Text(_photoStatus, style: const TextStyle(color: Colors.black54, fontSize: 12)),
               ],
               if (isVerify || isReset) ...[
                 const SizedBox(height: 12),
