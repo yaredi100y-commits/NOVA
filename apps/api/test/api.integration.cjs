@@ -47,7 +47,7 @@ async function main() {
 
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const email = `nova.integration.${suffix}@example.test`;
-  const password = 'NOVA-Integration-Pass-2026!';
+  const password = 'Nova-Test9!Pass';
   const username = `nova_${suffix.replace(/[^a-z0-9_]/gi, '').slice(-20)}`;
 
   const registration = await jsonRequest(`${API}/auth/register`, {
