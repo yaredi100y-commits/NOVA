@@ -52,6 +52,31 @@ class WinnaStoriesService {
         Map<String, dynamic>.from(item)).toList(growable: false);
   }
 
+  Future<Map<String, dynamic>> createAuthorizedPlayback(String storyId) async {
+    final token = await _token();
+    final response = await _client.get(
+      _api('stories/$storyId/playback'),
+      headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'},
+    ).timeout(const Duration(seconds: 15));
+    final value = response.body.isEmpty ? null : jsonDecode(response.body);
+    if (response.statusCode == 403) {
+      throw const WinnaStoriesException('You do not have permission to watch this Story.');
+    }
+    if (response.statusCode != 200 || value is! Map) {
+      throw WinnaStoriesException('Could not authorize Story playback (HTTP ${response.statusCode}).');
+    }
+    final playlist = Uri.tryParse(value['playlistUrl']?.toString() ?? '');
+    final cookie = value['cookieHeader']?.toString().trim() ?? '';
+    final lifetime = int.tryParse(value['expiresInSeconds']?.toString() ?? '') ?? 0;
+    if (value['playbackType'] != 'HLS' || playlist == null ||
+        playlist.scheme != 'https' || playlist.host.isEmpty ||
+        cookie.isEmpty || cookie.contains('\\r') || cookie.contains('\\n') ||
+        lifetime < 30 || lifetime > 86400) {
+      throw const WinnaStoriesException('The server returned invalid Story playback credentials.');
+    }
+    return {'url': playlist.toString(), 'headers': {'Cookie': cookie}};
+  }
+
   Future<Map<String, dynamic>> fetchViewers(String storyId) async {
     final token = await _token();
     final response = await _client.get(
