@@ -572,15 +572,27 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingO
     ));
   }
 
+  Future<void> _openHomeSearch() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        appBar: AppBar(title: const Text('Search'), centerTitle: false),
+        body: _DiscoverTab(
+          onRequireAuth: _ensureSignedIn,
+          presenceRevision: _presenceRevision,
+          searchOnly: true,
+        ),
+      ),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final pages = <Widget>[
       _HomeTab(onOpenInbox: _openInbox, onAddStory: _handleAddStory, onRequireAuth: _ensureSignedIn, isVisible: _selectedIndex == 0, presenceRevision: _presenceRevision),
       _DiscoverTab(onRequireAuth: _ensureSignedIn, presenceRevision: _presenceRevision),
-      _DiscoverTab(onRequireAuth: _ensureSignedIn, presenceRevision: _presenceRevision, searchOnly: true),
-      _WatchTab(isVisible: _selectedIndex == 3, ensureSignedIn: _ensureSignedIn, presenceRevision: _presenceRevision),
-      _ListenTab(isVisible: _selectedIndex == 4),
+      _WatchTab(isVisible: _selectedIndex == 2, ensureSignedIn: _ensureSignedIn, presenceRevision: _presenceRevision),
+      _ListenTab(isVisible: _selectedIndex == 3),
       _ProfileTab(key: ValueKey(_profileRefreshKey), locale: widget.locale, onLocaleChanged: widget.onLocaleChanged, onOpenAccount: _openAccount, authService: _authService, onSessionChanged: _profileSessionChanged, onRequireAuth: _ensureSignedIn),
     ];
 
@@ -590,6 +602,12 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingO
               automaticallyImplyLeading: false,
               title: const SizedBox.shrink(),
               actions: [
+                IconButton(
+                  key: const ValueKey('open_home_search'),
+                  tooltip: 'Search content',
+                  onPressed: _openHomeSearch,
+                  icon: const Icon(Icons.search_rounded, size: 27, color: _blue),
+                ),
                 IconButton(
                   key: const ValueKey('open_inbox'),
                   tooltip: 'Inbox and notifications',
@@ -647,7 +665,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingO
             )
           : null,
       body: IndexedStack(index: _selectedIndex, children: pages),
-      bottomNavigationBar: _selectedIndex == 3
+      bottomNavigationBar: _selectedIndex == 2
           ? null
           : NavigationBar(
               key: const ValueKey('main_bottom_navigation'),
@@ -658,7 +676,6 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingO
               destinations: [
                 NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: l10n.appName),
                 NavigationDestination(icon: const Icon(Icons.explore_outlined), selectedIcon: const Icon(Icons.explore), label: l10n.discover),
-                const NavigationDestination(icon: Icon(Icons.search_outlined), selectedIcon: Icon(Icons.search), label: 'Search'),
                 NavigationDestination(icon: const Icon(Icons.play_circle_outline), selectedIcon: const Icon(Icons.play_circle), label: l10n.watch),
                 NavigationDestination(icon: const Icon(Icons.headphones_outlined), selectedIcon: const Icon(Icons.headphones), label: l10n.listen),
                 NavigationDestination(icon: const Icon(Icons.person_outline), selectedIcon: const Icon(Icons.person), label: l10n.profile),
