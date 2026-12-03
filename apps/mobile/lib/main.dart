@@ -3503,10 +3503,8 @@ class _WatchVideoActionsState extends State<_WatchVideoActions> {
       _showError('Download unavailable', 'The creator has not enabled downloads.');
       return;
     }
-    if (widget.item.mediaUrl == null || widget.item.mediaUrl!.isEmpty) {
-      _showError('Download unavailable', 'The media link is not available.');
-      return;
-    }
+    // Video URLs are intentionally withheld from content responses.
+    // Downloads must use the authenticated authorization endpoint below.
     if (_busy) return;
     setState(() => _busy = true);
     Directory? tempDirectory;
