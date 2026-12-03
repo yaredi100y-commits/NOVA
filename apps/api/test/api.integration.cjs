@@ -100,17 +100,23 @@ async function main() {
     return match?.[1] || null;
   }, 'registration verification email');
 
-  const verification = await jsonRequest(`${API}/auth/verify-email`, {
-    method: 'POST',
-    body: { email, code: verificationCode },
-  });
-  assert.equal(verification.response.status, 201, JSON.stringify(verification.data));
+  // Two requests racing with the same valid OTP must result in exactly one
+  // successful consumption; the other must be rejected as already consumed.
+  const verificationResults = await Promise.all([
+    jsonRequest(`${API}/auth/verify-email`, { method: 'POST', body: { email, code: verificationCode } }),
+    jsonRequest(`${API}/auth/verify-email`, { method: 'POST', body: { email, code: verificationCode } }),
+  ]);
+  const successfulVerifications = verificationResults.filter((item) => item.response.status === 201);
+  const rejectedVerifications = verificationResults.filter((item) => item.response.status === 400);
+  assert.equal(successfulVerifications.length, 1, JSON.stringify(verificationResults.map((item) => item.response.status)));
+  assert.equal(rejectedVerifications.length, 1, JSON.stringify(verificationResults.map((item) => item.response.status)));
+  const verification = successfulVerifications[0];
   assert.ok(verification.data?.accessToken, 'email verification must create an access token');
   assert.ok(verification.data?.refreshToken, 'email verification must create a persisted refresh session');
   const verifiedMe = await jsonRequest(`${API}/auth/me`, { token: verification.data.accessToken });
   assert.equal(verifiedMe.response.status, 200, JSON.stringify(verifiedMe.data));
   assert.equal(verifiedMe.data?.userId, registration.data.user.id);
-  console.log('PASS: email verification consumes the code and creates an authenticated session');
+  console.log('PASS: concurrent OTP replay attempts allow exactly one verification and create one authenticated session');
 
   const login = await jsonRequest(`${API}/auth/login`, {
     method: 'POST',
@@ -280,6 +286,37 @@ async function main() {
   });
   assert.equal(replay.response.status, 401);
   console.log('PASS: previously rotated refresh token cannot be reused');
+
+  // Three registration requests were made above (one normal + two race requests).
+  // Two more unique accounts should pass; the sixth attempt must be throttled.
+  for (let index = 0; index < 2; index += 1) {
+    const allowed = await jsonRequest(`${API}/auth/register`, {
+      method: 'POST',
+      body: {
+        email: `nova.rate-limit.${suffix}-${index}@example.test`,
+        password,
+        termsAccepted: true,
+        privacyAccepted: true,
+        displayName: 'NOVA Rate Limit',
+        username: `limit_${suffix.replace(/[^a-z0-9]/gi, '').slice(-12)}_${index}`,
+      },
+    });
+    assert.equal(allowed.response.status, 201, JSON.stringify(allowed.data));
+  }
+  const throttled = await jsonRequest(`${API}/auth/register`, {
+    method: 'POST',
+    body: {
+      email: `nova.rate-limit.blocked.${suffix}@example.test`,
+      password,
+      termsAccepted: true,
+      privacyAccepted: true,
+      displayName: 'NOVA Rate Limit Blocked',
+      username: `blocked_${suffix.replace(/[^a-z0-9]/gi, '').slice(-16)}`,
+    },
+  });
+  assert.equal(throttled.response.status, 429, JSON.stringify(throttled.data));
+  assert.equal(throttled.data?.retryAfterSeconds > 0, true);
+  console.log('PASS: sixth registration attempt from the same source IP is rate-limited');
 
   console.log('NOVA REAL API INTEGRATION: ALL CHECKS PASSED');
 }
