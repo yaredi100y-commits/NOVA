@@ -36,4 +36,5 @@ jobs:
       - name: Production build
         env:
           WINNA_API_URL: https://api.example.invalid
+          NEXT_PUBLIC_WINNA_API_URL: https://api.example.invalid
         run: npm run build

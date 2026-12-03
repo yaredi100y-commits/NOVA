@@ -19,7 +19,8 @@
     "db:studio": "prisma studio",
     "db:validate": "prisma validate",
     "test:integration": "node test/api.integration.cjs",
-    "db:bootstrap-platform-owner": "node prisma/bootstrap-platform-owner.cjs"
+    "db:bootstrap-platform-owner": "node prisma/bootstrap-platform-owner.cjs",
+    "test:contracts": "node test/api-contracts.contract.cjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
