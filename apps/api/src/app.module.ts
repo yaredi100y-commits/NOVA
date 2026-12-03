@@ -67,8 +67,14 @@ import { LiveSessionsModule } from './live/live-sessions.module';
           }
 
           const redisUrl = String(config.REDIS_URL ?? '');
-          if (!redisUrl.startsWith('rediss://')) {
-            throw new Error('Production REDIS_URL must use TLS (rediss://)');
+          let redis: URL;
+          try {
+            redis = new URL(redisUrl);
+          } catch {
+            throw new Error('REDIS_URL must be a valid URL in production');
+          }
+          if (redis.protocol !== 'rediss:' || !redis.password) {
+            throw new Error('Production REDIS_URL must use TLS and password authentication');
           }
           const origins = String(config.CORS_ORIGIN ?? '').split(',').map((origin) => origin.trim());
           if (origins.length === 0 || origins.some((origin) => !origin || origin === '*')) {
