@@ -22,7 +22,7 @@ void main() {
     expect(find.text('Public feed is ready to connect'), findsOneWidget);
   });
 
-  testWidgets('Inbox asks guests to sign in and permits continuing as guest', (tester) async {
+  testWidgets('Inbox requires account access for guests', (tester) async {
     await tester.pumpWidget(const NovaApp());
     await tester.pump(const Duration(milliseconds: 2600));
     await tester.pump();
@@ -40,10 +40,7 @@ void main() {
     );
     if (accountScreen.evaluate().isNotEmpty) {
       expect(find.byType(WinnaAuthScreen), findsOneWidget);
-      await tester.tap(find.text('Continue exploring as guest'));
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Explore WINNA'), findsOneWidget);
-      expect(find.byKey(const ValueKey('main_bottom_navigation')), findsOneWidget);
+      expect(find.text('Continue exploring as guest'), findsNothing);
     }
   });
 
@@ -53,6 +50,9 @@ void main() {
     await tester.tap(find.text('New to WINNA? Create an account'));
     await tester.pumpAndSettle();
     expect(find.text('Create your WINNA account'), findsOneWidget);
+    expect(find.text('Continue with Email'), findsOneWidget);
+    await tester.tap(find.text('Continue with Email'));
+    await tester.pumpAndSettle();
     expect(find.text('Display name'), findsOneWidget);
     expect(find.text('Username'), findsOneWidget);
   });
@@ -60,12 +60,13 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: WinnaAuthScreen()));
     await tester.tap(find.text('New to WINNA? Create an account'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue with Email'));
+    await tester.pumpAndSettle();
 
     await tester.enterText(find.widgetWithText(TextFormField, 'Display name'), 'Test User');
     await tester.enterText(find.widgetWithText(TextFormField, 'Username'), List<String>.filled(31, 'a').join());
     await tester.enterText(find.widgetWithText(TextFormField, 'Email address'), 'test@example.com');
-    await tester.enterText(find.widgetWithText(TextFormField, 'Password (12–128 characters)'), 'ValidPassword123');
-    await tester.tap(find.text('Create account'));
+    await tester.tap(find.text('Continue').last);
     await tester.pumpAndSettle();
 
     expect(find.text('Username must be 30 characters or fewer.'), findsOneWidget);
