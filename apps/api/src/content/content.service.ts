@@ -357,7 +357,7 @@ export class ContentService {
         publishedAt: normalizedMode === 'TRENDING'
           ? { not: null, gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) }
           : { not: null },
-        author: { status: 'ACTIVE', deletedAt: null, profile: { isNot: null } },
+        author: { status: 'ACTIVE', deletedAt: null, profile: { is: { isAgeRestricted: false } } },
         ...(type ? { type } : {}),
       },
       orderBy: normalizedMode === 'TRENDING'
@@ -560,6 +560,21 @@ export class ContentService {
     authorId: string;
     visibility: ContentVisibility;
   }) {
+    if (item.authorId !== viewerId) {
+      const [authorProfile, viewer] = await Promise.all([
+        this.prisma.profile.findUnique({
+          where: { userId: item.authorId },
+          select: { isAgeRestricted: true },
+        }),
+        viewerId
+          ? this.prisma.user.findUnique({ where: { id: viewerId }, select: { ageBand: true } })
+          : Promise.resolve(null),
+      ]);
+      // Unknown age is treated as under 18. Guests cannot access restricted profiles.
+      if (authorProfile?.isAgeRestricted && viewer?.ageBand !== 'ADULT') {
+        throw new ForbiddenException('This account is restricted to viewers aged 18 and older');
+      }
+    }
     if (item.visibility === ContentVisibility.PRIVATE) {
       throw new ForbiddenException('This content is private');
     }
