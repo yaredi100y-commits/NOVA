@@ -134,7 +134,7 @@ class _WinnaContentDetailScreenState extends State<WinnaContentDetailScreen> {
         await replacement.dispose();
       }
       if (mounted && generation == _playbackGeneration) {
-        if (error.toString().contains('permission to watch')) {
+        if (error is PublicFeedException && error.message == 'You do not have permission to watch this video.') {
           _playbackRenewalTimer?.cancel();
           await oldController.pause();
           setState(() => _mediaError = 'You do not have permission to watch this video.');
