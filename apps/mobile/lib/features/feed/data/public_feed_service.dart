@@ -225,7 +225,7 @@ class PublicFeedService {
         throw const FormatException('HLS playlist URL must use HTTPS.');
       }
       final cookieHeader = decoded['cookieHeader']?.toString().trim() ?? '';
-      if (cookieHeader.isEmpty || cookieHeader.contains('\\r') || cookieHeader.contains('\\n')) {
+      if (cookieHeader.isEmpty || cookieHeader.contains('\r') || cookieHeader.contains('\n')) {
         throw const FormatException('Playback response is missing valid signed cookies.');
       }
       final expiresAt = DateTime.tryParse(decoded['expiresAt']?.toString() ?? '');
