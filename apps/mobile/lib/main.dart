@@ -3926,7 +3926,7 @@ class _ProfileTabState extends State<_ProfileTab> {
           const SizedBox(height: 8),
           if (_signedIn && _profile != null)
             Card(color: _panel, child: SwitchListTile(
-              secondary: const Icon(Icons.eighteen_up_rating_outlined, color: _blue),
+              secondary: const Icon(Icons.lock_outline, color: _blue),
               title: const Text('18+ audience restriction'),
               subtitle: const Text('When ON, only accounts marked 18+ can view your public content. Guests and accounts without adult age status are blocked.'),
               value: _profile!['isAgeRestricted'] == true,
