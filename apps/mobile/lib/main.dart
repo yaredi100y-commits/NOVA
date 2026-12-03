@@ -1613,7 +1613,6 @@ class _ListenTabState extends State<_ListenTab>
 
   @override
   void didPushNext() {
-    _authorizationRefreshTimer?.cancel();
     _routeCovered = true;
     _pauseForNavigation();
   }
@@ -2536,6 +2535,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
 
   @override
   void didPushNext() {
+    _authorizationRefreshTimer?.cancel();
     _routeCovered = true;
     _watchProgress.resetPosition();
     final controller = _controller;
