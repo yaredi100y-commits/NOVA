@@ -25,6 +25,11 @@ export class StoriesController {
     return this.stories.mine(req.user.sub);
   }
 
+  @Get(':storyId/playback')
+  playback(@Req() req: AuthenticatedRequest, @Param('storyId', ParseUUIDPipe) storyId: string) {
+    return this.stories.createPlaybackAuthorization(req.user.sub, storyId);
+  }
+
   @Get(':storyId/views')
   viewers(@Req() req: AuthenticatedRequest, @Param('storyId', ParseUUIDPipe) storyId: string) {
     return this.stories.viewers(req.user.sub, storyId);
