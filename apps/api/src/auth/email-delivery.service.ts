@@ -89,6 +89,10 @@ export class EmailDeliveryService extends WorkerHost implements OnModuleDestroy 
         host,
         port,
         secure: this.config.get<string>('SMTP_SECURE') === 'true',
+        // Require STARTTLS on submission ports; never silently downgrade in production.
+        requireTLS:
+          this.config.get<string>('NODE_ENV') === 'production' &&
+          this.config.get<string>('SMTP_SECURE') !== 'true',
         auth: this.config.get<string>('SMTP_USER')
           ? {
               user: this.config.get<string>('SMTP_USER'),
