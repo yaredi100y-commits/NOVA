@@ -18,6 +18,7 @@ class _WinnaEditProfileScreenState extends State<WinnaEditProfileScreen> {
   late String _accountType;
   late String _language;
   late bool _isPrivate;
+  late bool _isAgeRestricted;
   bool _saving = false;
   String? _error;
 
@@ -35,6 +36,7 @@ class _WinnaEditProfileScreenState extends State<WinnaEditProfileScreen> {
     final language = widget.profile['preferredLanguage']?.toString() ?? 'en';
     _language = _languages.contains(language) ? language : 'en';
     _isPrivate = widget.profile['isPrivate'] == true;
+    _isAgeRestricted = widget.profile['isAgeRestricted'] == true;
   }
 
   @override
@@ -50,6 +52,7 @@ class _WinnaEditProfileScreenState extends State<WinnaEditProfileScreen> {
       final updated = await widget.profileService.updateMyProfile(
         displayName: _name.text, username: _username.text, bio: _bio.text,
         accountType: _accountType, preferredLanguage: _language, isPrivate: _isPrivate,
+        isAgeRestricted: _isAgeRestricted,
       );
       if (mounted) Navigator.of(context).pop(updated);
     } catch (error) {
@@ -94,6 +97,13 @@ class _WinnaEditProfileScreenState extends State<WinnaEditProfileScreen> {
         title: const Text('Private profile'),
         subtitle: const Text('Only approved followers can view private profile content.'),
         value: _isPrivate, onChanged: (v) => setState(() => _isPrivate = v),
+      ),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero, activeColor: _profileBlue,
+        title: const Text('18+ audience restriction'),
+        subtitle: const Text('When ON, only viewers whose WINNA account is marked 18+ can see your profile content. Guests and accounts without an adult age status are blocked.'),
+        value: _isAgeRestricted,
+        onChanged: (v) => setState(() => _isAgeRestricted = v),
       ),
       if (_error != null) ...[
         const SizedBox(height: 12),

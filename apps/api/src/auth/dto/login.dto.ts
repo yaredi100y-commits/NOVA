@@ -5,6 +5,6 @@ export class LoginDto {
   email!: string;
 
   @IsString()
-  @Length(12, 128)
+  @Length(6, 128)
   password!: string;
 }

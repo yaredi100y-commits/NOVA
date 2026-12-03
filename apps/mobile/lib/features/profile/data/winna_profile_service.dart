@@ -393,6 +393,7 @@ class WinnaProfileService {
     required String accountType,
     required String preferredLanguage,
     required bool isPrivate,
+    required bool isAgeRestricted,
   }) =>
       _request('PATCH', body: {
         'displayName': displayName.trim(),
@@ -401,6 +402,7 @@ class WinnaProfileService {
         'accountType': accountType,
         'preferredLanguage': preferredLanguage,
         'isPrivate': isPrivate,
+        'isAgeRestricted': isAgeRestricted,
       });
 
   Future<Map<String, dynamic>> uploadProfileImage(

@@ -3805,6 +3805,29 @@ class _ProfileTabState extends State<_ProfileTab> {
   }
 
 
+  Future<void> _toggleAgeRestriction(bool enabled) async {
+    final current = _profile;
+    if (current == null) return;
+    try {
+      final updated = await _profileService.updateMyProfile(
+        displayName: current['displayName']?.toString() ?? '',
+        username: current['username']?.toString() ?? '',
+        bio: current['bio']?.toString() ?? '',
+        accountType: current['accountType']?.toString() ?? 'PERSONAL',
+        preferredLanguage: current['preferredLanguage']?.toString() ?? 'en',
+        isPrivate: current['isPrivate'] == true,
+        isAgeRestricted: enabled,
+      );
+      if (mounted) setState(() => _profile = updated);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.toString())),
+        );
+      }
+    }
+  }
+
   Future<void> _loadProfileContent() async {
     if (!mounted) return;
     setState(() { _contentLoading = true; _contentError = null; });
@@ -3916,6 +3939,15 @@ class _ProfileTabState extends State<_ProfileTab> {
           const SizedBox(height: 22),
           Text('Preferences', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
+          if (_signedIn && _profile != null)
+            Card(color: _panel, child: SwitchListTile(
+              secondary: const Icon(Icons.lock_outline, color: _blue),
+              title: const Text('18+ audience restriction'),
+              subtitle: const Text('When ON, only accounts marked 18+ can view your public content. Guests and accounts without adult age status are blocked.'),
+              value: _profile!['isAgeRestricted'] == true,
+              onChanged: _toggleAgeRestriction,
+            )),
+          if (_signedIn && _profile != null) const SizedBox(height: 10),
           Card(color: _panel, child: ListTile(
             leading: const Icon(Icons.notifications_active_outlined, color: _blue),
             title: const Text('Notification settings'),

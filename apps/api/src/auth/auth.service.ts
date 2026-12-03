@@ -82,23 +82,50 @@ export class AuthService {
     const expected = Buffer.from(record.codeHash, 'hex');
     const supplied = Buffer.from(this.hashCode(user.id, purpose, code), 'hex');
     const matches = expected.length === supplied.length && timingSafeEqual(expected, supplied);
-    await this.prisma.verificationCode.update({
-      where: { id: record.id },
-      data: { attempts: { increment: 1 }, ...(matches ? { consumedAt: new Date() } : {}) },
+    // Atomically consume/increment only while the code is still active.
+    // This prevents parallel requests from reusing a valid code or bypassing
+    // the five-attempt limit through a read-then-write race.
+    const updated = await this.prisma.verificationCode.updateMany({
+      where: {
+        id: record.id,
+        consumedAt: null,
+        expiresAt: { gt: new Date() },
+        attempts: { lt: 5 },
+      },
+      data: {
+        attempts: { increment: 1 },
+        ...(matches ? { consumedAt: new Date() } : {}),
+      },
     });
-    if (!matches) throw new BadRequestException('Invalid or expired code');
+    if (updated.count !== 1 || !matches) {
+      throw new BadRequestException('Invalid or expired code');
+    }
     return user;
   }
 
   async register(dto: RegisterDto) {
     const email = dto.email.trim().toLowerCase();
     const username = dto.username.trim().toLowerCase();
+    const birthDate = new Date(`${dto.dateOfBirth}T00:00:00.000Z`);
+    if (birthDate.toISOString().slice(0, 10) !== dto.dateOfBirth) {
+      throw new BadRequestException('Enter a valid date of birth.');
+    }
+    const today = new Date();
+    let age = today.getUTCFullYear() - birthDate.getUTCFullYear();
+    const birthdayHasPassed = today.getUTCMonth() > birthDate.getUTCMonth() ||
+      (today.getUTCMonth() === birthDate.getUTCMonth() && today.getUTCDate() >= birthDate.getUTCDate());
+    if (!birthdayHasPassed) age -= 1;
+    if (age < 14) throw new BadRequestException('You must be at least 14 years old to create a WINNA account.');
+    const ageBand = age < 18 ? 'UNDER_18' : 'ADULT';
     const existing = await this.prisma.user.findFirst({
       where: { OR: [{ emailNormalized: email }, { profile: { is: { usernameNormalized: username } } }] },
       select: { id: true },
     });
     if (existing) throw new ConflictException('Account details are unavailable');
 
+    if (Buffer.byteLength(dto.password, 'utf8') > 72) {
+      throw new BadRequestException('Password must not exceed 72 UTF-8 bytes.');
+    }
     const passwordHash = await bcrypt.hash(dto.password, 12);
     let user: { id: string; status: string; createdAt: Date };
     try {
@@ -107,6 +134,7 @@ export class AuthService {
           email,
           emailNormalized: email,
           passwordHash,
+          ageBand,
           status: 'PENDING',
           profile: {
             create: {
@@ -115,6 +143,12 @@ export class AuthService {
               usernameNormalized: username,
               accountType: 'PERSONAL',
             },
+          },
+          consents: {
+            create: [
+              { purpose: 'TERMS_OF_USE', policyVersion: 'v1', granted: true },
+              { purpose: 'PRIVACY_POLICY', policyVersion: 'v1', granted: true },
+            ],
           },
         },
         select: { id: true, status: true, createdAt: true },
@@ -136,6 +170,26 @@ export class AuthService {
     return { user, message: 'Check your email for a verification code.' };
   }
 
+  private async createSessionTokens(userId: string) {
+    const accessToken = await this.jwt.signAsync(
+      { sub: userId },
+      {
+        secret: this.config.getOrThrow<string>('JWT_ACCESS_SECRET'),
+        expiresIn: '15m',
+        issuer: 'nova-api',
+        audience: 'nova-clients',
+      },
+    );
+    const rawRefreshToken = randomBytes(48).toString('base64url');
+    const tokenHash = createHash('sha256').update(rawRefreshToken).digest('hex');
+    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    const session = await this.prisma.session.create({
+      data: { userId, tokenHash, expiresAt },
+      select: { id: true, expiresAt: true },
+    });
+    return { accessToken, refreshToken: rawRefreshToken, tokenType: 'Bearer', expiresIn: 900, session };
+  }
+
   async verifyEmail(dto: VerifyCodeDto) {
     const user = await this.consumeCode(dto.email, 'EMAIL_VERIFICATION', dto.code);
     await this.prisma.user.update({
@@ -150,7 +204,8 @@ export class AuthService {
       resourceType: 'ACCOUNT',
       resourceId: 'email-verified',
     });
-    return { message: 'Email verified. You can now sign in.' };
+    const tokens = await this.createSessionTokens(user.id);
+    return { message: 'Email verified. Your WINNA account is ready.', ...tokens };
   }
 
   async resendVerification(dto: RequestResetDto) {
@@ -175,6 +230,9 @@ export class AuthService {
 
   async resetPassword(dto: ResetPasswordDto) {
     const user = await this.consumeCode(dto.email, 'PASSWORD_RESET', dto.code);
+    if (Buffer.byteLength(dto.newPassword, 'utf8') > 72) {
+      throw new BadRequestException('Password must not exceed 72 UTF-8 bytes.');
+    }
     const passwordHash = await bcrypt.hash(dto.newPassword, 12);
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: user.id }, data: { passwordHash } });
@@ -289,22 +347,6 @@ export class AuthService {
       throw new UnauthorizedException('Account is not active. Complete verification or contact support.');
     }
 
-    const accessToken = await this.jwt.signAsync(
-      { sub: user.id },
-      {
-        secret: this.config.getOrThrow<string>('JWT_ACCESS_SECRET'),
-        expiresIn: '15m',
-        issuer: 'nova-api',
-        audience: 'nova-clients',
-      },
-    );
-    const rawRefreshToken = randomBytes(48).toString('base64url');
-    const tokenHash = createHash('sha256').update(rawRefreshToken).digest('hex');
-    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-    const session = await this.prisma.session.create({
-      data: { userId: user.id, tokenHash, expiresAt },
-      select: { id: true, expiresAt: true },
-    });
-    return { accessToken, refreshToken: rawRefreshToken, tokenType: 'Bearer', expiresIn: 900, session };
+    return this.createSessionTokens(user.id);
   }
 }

@@ -47,12 +47,35 @@ async function main() {
 
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const email = `nova.integration.${suffix}@example.test`;
-  const password = 'NOVA-Integration-Pass-2026!';
+  const password = 'Nova-Test9!Pass';
+  const dateOfBirth = '2000-01-01';
   const username = `nova_${suffix.replace(/[^a-z0-9_]/gi, '').slice(-20)}`;
+
+  const underageAttempt = await jsonRequest(`${API}/auth/register`, {
+    method: 'POST',
+    body: { email: `underage.${suffix}@example.test`, password, displayName: 'Underage Test', username: `under_${username.slice(-18)}`, dateOfBirth: '2015-01-01', termsAccepted: true, privacyAccepted: true },
+  });
+  assert.equal(underageAttempt.response.status, 400, JSON.stringify(underageAttempt.data));
+  const under14Attempt = await jsonRequest(`${API}/auth/register`, {
+    method: 'POST',
+    body: { email: `under14.${suffix}@example.test`, password, displayName: 'Under 14 Test', username: `under14_${username.slice(-17)}`, dateOfBirth: '2012-12-04', termsAccepted: true, privacyAccepted: true },
+  });
+  assert.equal(under14Attempt.response.status, 400, JSON.stringify(under14Attempt.data));
+  const age14Attempt = await jsonRequest(`${API}/auth/register`, {
+    method: 'POST',
+    body: { email: `age14.${suffix}@example.test`, password, displayName: 'Age 14 Test', username: `age14_${username.slice(-18)}`, dateOfBirth: '2012-12-03', termsAccepted: true, privacyAccepted: true },
+  });
+  assert.equal(age14Attempt.response.status, 201, JSON.stringify(age14Attempt.data));
+  const futureBirthDateAttempt = await jsonRequest(`${API}/auth/register`, {
+    method: 'POST',
+    body: { email: `future.${suffix}@example.test`, password, displayName: 'Future Date Test', username: `future_${username.slice(-17)}`, dateOfBirth: '2099-01-01', termsAccepted: true, privacyAccepted: true },
+  });
+  assert.equal(futureBirthDateAttempt.response.status, 400, JSON.stringify(futureBirthDateAttempt.data));
+  console.log('PASS: API rejects under-14 and future birth dates, and accepts age 14');
 
   const registration = await jsonRequest(`${API}/auth/register`, {
     method: 'POST',
-    body: { email, password, displayName: 'NOVA Integration', username },
+    body: { email, password, displayName: 'NOVA Integration', username, dateOfBirth, termsAccepted: true, privacyAccepted: true },
   });
   assert.equal(registration.response.status, 201, JSON.stringify(registration.data));
   assert.equal(registration.data?.user?.status, 'PENDING');
@@ -65,6 +88,9 @@ async function main() {
   const raceBody = {
     email: raceEmail,
     password,
+    dateOfBirth,
+    termsAccepted: true,
+    privacyAccepted: true,
     displayName: 'NOVA Registration Race',
     username: raceUsername,
   };
@@ -98,12 +124,23 @@ async function main() {
     return match?.[1] || null;
   }, 'registration verification email');
 
-  const verification = await jsonRequest(`${API}/auth/verify-email`, {
-    method: 'POST',
-    body: { email, code: verificationCode },
-  });
-  assert.equal(verification.response.status, 201, JSON.stringify(verification.data));
-  console.log('PASS: email verification consumes the emailed one-time code');
+  // Two requests racing with the same valid OTP must result in exactly one
+  // successful consumption; the other must be rejected as already consumed.
+  const verificationResults = await Promise.all([
+    jsonRequest(`${API}/auth/verify-email`, { method: 'POST', body: { email, code: verificationCode } }),
+    jsonRequest(`${API}/auth/verify-email`, { method: 'POST', body: { email, code: verificationCode } }),
+  ]);
+  const successfulVerifications = verificationResults.filter((item) => item.response.status === 201);
+  const rejectedVerifications = verificationResults.filter((item) => item.response.status === 400);
+  assert.equal(successfulVerifications.length, 1, JSON.stringify(verificationResults.map((item) => item.response.status)));
+  assert.equal(rejectedVerifications.length, 1, JSON.stringify(verificationResults.map((item) => item.response.status)));
+  const verification = successfulVerifications[0];
+  assert.ok(verification.data?.accessToken, 'email verification must create an access token');
+  assert.ok(verification.data?.refreshToken, 'email verification must create a persisted refresh session');
+  const verifiedMe = await jsonRequest(`${API}/auth/me`, { token: verification.data.accessToken });
+  assert.equal(verifiedMe.response.status, 200, JSON.stringify(verifiedMe.data));
+  assert.equal(verifiedMe.data?.userId, registration.data.user.id);
+  console.log('PASS: concurrent OTP replay attempts allow exactly one verification and create one authenticated session');
 
   const login = await jsonRequest(`${API}/auth/login`, {
     method: 'POST',
@@ -126,7 +163,20 @@ async function main() {
   const profile = await jsonRequest(`${API}/users/me/profile`, { token: login.data.accessToken });
   assert.equal(profile.response.status, 200, JSON.stringify(profile.data));
   assert.equal(profile.data?.username, username);
-  console.log('PASS: authenticated profile API returns the registered profile');
+  assert.equal(profile.data?.isAgeRestricted, false, '18+ restriction must default to OFF');
+  const enableAgeRestriction = await jsonRequest(`${API}/users/me/profile`, {
+    method: 'PATCH',
+    token: login.data.accessToken,
+    body: { isAgeRestricted: true },
+  });
+  assert.equal(enableAgeRestriction.response.status, 200, JSON.stringify(enableAgeRestriction.data));
+  assert.equal(enableAgeRestriction.data?.isAgeRestricted, true);
+  const persistedAgeRestriction = await jsonRequest(`${API}/users/me/profile`, {
+    token: login.data.accessToken,
+  });
+  assert.equal(persistedAgeRestriction.response.status, 200);
+  assert.equal(persistedAgeRestriction.data?.isAgeRestricted, true);
+  console.log('PASS: 18+ audience restriction defaults OFF and persists when enabled');
 
   const defaultNotificationPreferences = await jsonRequest(`${API}/notifications/preferences`, {
     token: login.data.accessToken,
@@ -185,10 +235,24 @@ async function main() {
 
   const guestFeed = await jsonRequest(`${API}/content/public/feed?limit=20`);
   assert.equal(guestFeed.response.status, 200, JSON.stringify(guestFeed.data));
-  assert.ok(guestFeed.data?.items?.some((item) => item.id === content.data.id),
-    'guest feed must include published public content without authentication');
-  assert.equal(guestFeed.data?.items?.some((item) => item.id === content.data.id && item.visibility !== 'PUBLIC'), false);
-  console.log('PASS: guests can read published PUBLIC content without a bearer token');
+  assert.equal(guestFeed.data?.items?.some((item) => item.id === content.data.id), false,
+    'guest feed must hide content from an account with 18+ restriction enabled');
+  const ownerCanStillView = await jsonRequest(`${API}/content/${content.data.id}`, {
+    token: login.data.accessToken,
+  });
+  assert.equal(ownerCanStillView.response.status, 200, JSON.stringify(ownerCanStillView.data));
+  const disableAgeRestriction = await jsonRequest(`${API}/users/me/profile`, {
+    method: 'PATCH',
+    token: login.data.accessToken,
+    body: { isAgeRestricted: false },
+  });
+  assert.equal(disableAgeRestriction.response.status, 200, JSON.stringify(disableAgeRestriction.data));
+  const guestFeedAfterDisable = await jsonRequest(`${API}/content/public/feed?limit=20`);
+  assert.equal(guestFeedAfterDisable.response.status, 200, JSON.stringify(guestFeedAfterDisable.data));
+  assert.ok(guestFeedAfterDisable.data?.items?.some((item) => item.id === content.data.id),
+    'public content must return to guest feed after restriction is disabled');
+  assert.equal(guestFeedAfterDisable.data?.items?.some((item) => item.id === content.data.id && item.visibility !== 'PUBLIC'), false);
+  console.log('PASS: guest feed enforces the 18+ restriction and restores public visibility when OFF');
 
   const followersOnly = await jsonRequest(`${API}/content`, {
     method: 'POST',
@@ -273,6 +337,39 @@ async function main() {
   });
   assert.equal(replay.response.status, 401);
   console.log('PASS: previously rotated refresh token cannot be reused');
+
+  // Seven registration requests were made above (four age checks, one normal registration, and two race requests).
+  // Three more unique accounts reach the ten-request IP limit; the eleventh must be throttled.
+  for (let index = 0; index < 3; index += 1) {
+    const allowed = await jsonRequest(`${API}/auth/register`, {
+      method: 'POST',
+      body: {
+        email: `nova.rate-limit.${suffix}-${index}@example.test`,
+        password,
+        dateOfBirth,
+        termsAccepted: true,
+        privacyAccepted: true,
+        displayName: 'NOVA Rate Limit',
+        username: `limit_${suffix.replace(/[^a-z0-9]/gi, '').slice(-12)}_${index}`,
+      },
+    });
+    assert.equal(allowed.response.status, 201, JSON.stringify(allowed.data));
+  }
+  const throttled = await jsonRequest(`${API}/auth/register`, {
+    method: 'POST',
+    body: {
+      email: `nova.rate-limit.blocked.${suffix}@example.test`,
+      password,
+      dateOfBirth,
+      termsAccepted: true,
+      privacyAccepted: true,
+      displayName: 'NOVA Rate Limit Blocked',
+      username: `blocked_${suffix.replace(/[^a-z0-9]/gi, '').slice(-16)}`,
+    },
+  });
+  assert.equal(throttled.response.status, 429, JSON.stringify(throttled.data));
+  assert.equal(throttled.data?.retryAfterSeconds > 0, true);
+  console.log('PASS: eleventh registration attempt from the same source IP is rate-limited');
 
   console.log('NOVA REAL API INTEGRATION: ALL CHECKS PASSED');
 }
