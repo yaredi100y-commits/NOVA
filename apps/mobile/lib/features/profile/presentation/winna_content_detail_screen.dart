@@ -84,10 +84,6 @@ class _WinnaContentDetailScreenState extends State<WinnaContentDetailScreen> {
       } catch (error) {
         engagementError = error.toString();
       }
-      final media = item['media'] is Map
-          ? Map<String, dynamic>.from(item['media'] as Map)
-          : <String, dynamic>{};
-      final mediaUrl = (media['mediaUrl'] ?? media['url'])?.toString() ?? '';
       final type = item['type']?.toString() ?? '';
       VideoPlayerController? video;
       if (type == 'VIDEO') {
