@@ -230,7 +230,7 @@ class PublicFeedService {
       }
       final expiresAt = DateTime.tryParse(decoded['expiresAt']?.toString() ?? '');
       final expiresInSeconds = int.tryParse(decoded['expiresInSeconds']?.toString() ?? '') ?? 300;
-      if (expiresInSeconds < 30 || expiresInSeconds > 86400) {
+      if (expiresInSeconds < 60 || expiresInSeconds > 900) {
         throw const FormatException('Playback authorization lifetime is invalid.');
       }
       return WatchPlaybackAuthorization(url: playlistUri.toString(), headers: {'Cookie': cookieHeader},
