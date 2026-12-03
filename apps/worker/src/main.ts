@@ -45,9 +45,12 @@ async function deleteStoredMediaPrefix(prefix: string) {
     }));
     const keys = (page.Contents ?? []).flatMap(item => item.Key ? [{ Key: item.Key }] : []);
     if (keys.length) {
-      await storageClient.send(new DeleteObjectsCommand({
+      const deleted = await storageClient.send(new DeleteObjectsCommand({
         Bucket: storageBucket, Delete: { Objects: keys, Quiet: true },
       }));
+      if (deleted.Errors?.length) {
+        throw new Error('One or more HLS objects could not be deleted');
+      }
     }
     continuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
   } while (continuationToken);
