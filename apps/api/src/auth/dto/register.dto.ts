@@ -6,7 +6,7 @@ export class RegisterDto {
   email!: string;
 
   @IsString()
-  @Length(12, 128)
+  @Length(12, 72)
   password!: string;
 
   @IsBoolean()
