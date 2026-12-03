@@ -60,12 +60,16 @@ class WinnaAuthService {
     required String password,
     required String displayName,
     required String username,
+    required bool termsAccepted,
+    required bool privacyAccepted,
   }) async {
     await _post('auth/register', {
       'email': email.trim(),
       'password': password,
       'displayName': displayName.trim(),
       'username': username.trim(),
+      'termsAccepted': termsAccepted,
+      'privacyAccepted': privacyAccepted,
     });
   }
 
