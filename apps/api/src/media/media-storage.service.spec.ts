@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { MediaAssetStatus, MediaPurpose } from '@prisma/client';
 import { MediaStorageService } from './media-storage.service';
 
@@ -346,5 +346,36 @@ describe('MediaStorageService authorized content downloads', () => {
       service.createContentDownloadUrl('creator-1', 'unverified/video.mp4'),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(storage.createDownloadUrl).not.toHaveBeenCalled();
+  });
+});
+
+describe('MediaStorageService HLS signed playback cookies', () => {
+  const prisma = { mediaAsset: { findFirst: jest.fn(), findUnique: jest.fn(), updateMany: jest.fn() } };
+  const config = { get: jest.fn((key: string) => ({
+    CDN_BASE_URL: 'https://cdn.example',
+    CDN_KEY_PAIR_ID: 'K123456',
+    CDN_PRIVATE_KEY: 'invalid-test-private-key',
+    HLS_PLAYBACK_COOKIE_TTL_SECONDS: '300',
+    S3_BUCKET: 'private-test',
+  } as Record<string, string>)[key]) };
+  const storage = { createDownloadUrl: jest.fn(), headObject: jest.fn() };
+  const queue = { add: jest.fn() };
+  let service: MediaStorageService;
+  beforeEach(() => {
+    jest.clearAllMocks();
+    service = new MediaStorageService(prisma as never, config as never, storage as never, queue as never);
+  });
+  it('rejects unsafe object prefixes before signing', async () => {
+    await expect(service.createHlsPlaybackCredentials(
+      'processed/user/../private/index.m3u8', 'processed/user/../private/',
+    )).rejects.toBeInstanceOf(InternalServerErrorException);
+  });
+  it('requires HTTPS CDN configuration', async () => {
+    config.get.mockImplementation((key: string) => key === 'CDN_BASE_URL' ? 'http://cdn.example' : ({
+      CDN_KEY_PAIR_ID: 'K123456', CDN_PRIVATE_KEY: 'invalid-test-private-key',
+    } as Record<string,string>)[key]);
+    await expect(service.createHlsPlaybackCredentials(
+      'processed/user/hls/index.m3u8', 'processed/user/hls/',
+    )).rejects.toBeInstanceOf(InternalServerErrorException);
   });
 });
