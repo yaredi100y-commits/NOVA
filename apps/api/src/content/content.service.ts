@@ -80,6 +80,7 @@ export class ContentService {
 
   private async presentContentItem<T extends {
     authorId: string;
+    type: ContentType;
     mediaObjectKey: string | null;
     thumbnailObjectKey: string | null;
     author?: { id: string; profile?: { avatarObjectKey: string | null } | null; presence?: { lastSeenAt: Date } | null } | null;
@@ -90,6 +91,7 @@ export class ContentService {
           item.authorId,
           mediaObjectKey,
           thumbnailObjectKey,
+          item.type !== ContentType.VIDEO,
         )
       : null;
 
@@ -113,7 +115,7 @@ export class ContentService {
     return {
       ...safeItem,
       ...(author !== undefined ? { author: presentedAuthor } : {}),
-      media,
+      media: media && item.type === ContentType.VIDEO ? { ...media, mediaUrl: null } : media,
     };
   }
 
@@ -183,6 +185,57 @@ export class ContentService {
       await this.assertCanView(viewerId, item);
     }
     return this.presentContentItem(item);
+  }
+
+
+  async createPlaybackAuthorization(viewerId: string | null, contentId: string) {
+    const item = await this.prisma.contentItem.findUnique({
+      where: { id: contentId },
+      include: { author: { select: { id: true, status: true, deletedAt: true } } },
+    });
+    if (
+      !item ||
+      item.type !== ContentType.VIDEO ||
+      item.status !== ContentStatus.PUBLISHED ||
+      !item.publishedAt ||
+      item.author.status !== 'ACTIVE' ||
+      item.author.deletedAt
+    ) {
+      throw new NotFoundException('Video not found');
+    }
+
+    if (viewerId) {
+      if (item.authorId !== viewerId) await this.assertCanView(viewerId, item);
+    } else {
+      // Guest playback is limited to public profiles with no 18+ restriction.
+      const profile = await this.prisma.profile.findUnique({
+        where: { userId: item.authorId },
+        select: { isAgeRestricted: true },
+      });
+      if (item.visibility !== ContentVisibility.PUBLIC || !profile || profile.isAgeRestricted) {
+        throw new ForbiddenException('Guest playback is not allowed for this content');
+      }
+    }
+    if (!item.mediaObjectKey) throw new NotFoundException('Video media not found');
+
+    const asset = await this.prisma.mediaAsset.findFirst({
+      where: {
+        ownerId: item.authorId,
+        purpose: MediaPurpose.CONTENT,
+        status: 'READY',
+        processedObjectKey: item.mediaObjectKey,
+        hlsPlaylistObjectKey: { not: null },
+        hlsObjectPrefix: { not: null },
+      },
+      select: { hlsPlaylistObjectKey: true, hlsObjectPrefix: true },
+    });
+    if (!asset?.hlsPlaylistObjectKey || !asset.hlsObjectPrefix) {
+      throw new NotFoundException('HLS playback is not ready');
+    }
+    return this.media.createHlsPlaybackCredentials(
+      asset.hlsPlaylistObjectKey,
+      asset.hlsObjectPrefix,
+    );
   }
 
   async createAuthorizedDownload(viewerId: string, contentId: string) {
