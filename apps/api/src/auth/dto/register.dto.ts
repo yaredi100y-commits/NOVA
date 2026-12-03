@@ -1,4 +1,4 @@
-import { IsBoolean, IsEmail, IsString, Length, Matches, MaxLength, IsIn } from 'class-validator';
+import { IsBoolean, IsDateString, IsEmail, IsString, Length, Matches, MaxLength, IsIn } from 'class-validator';
 
 export class RegisterDto {
   @IsEmail()
