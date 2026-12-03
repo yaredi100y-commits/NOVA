@@ -10,6 +10,7 @@ export class ResetPasswordDto {
   code!: string;
 
   @IsString()
-  @Length(12, 128)
+  @Length(6, 24)
+  @Matches(/^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9\s])\S{6,24}$/)
   newPassword!: string;
 }
