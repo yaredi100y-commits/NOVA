@@ -148,6 +148,26 @@ void main() {
       );
     });
 
+    test('rejects HLS cookie lifetimes outside the server 60-900 second range', () async {
+      for (final seconds in [59, 901]) {
+        final service = PublicFeedService(
+          client: MockClient((_) async => http.Response(jsonEncode({
+            'playbackType': 'HLS',
+            'playlistUrl': 'https://cdn.winna.test/processed/video/hls/index.m3u8',
+            'cookieHeader': 'CloudFront-Policy=policy; CloudFront-Signature=signature; CloudFront-Key-Pair-Id=key',
+            'expiresInSeconds': seconds,
+          }), 200)),
+          baseUrl: 'https://api.winna.test',
+        );
+        addTearDown(service.close);
+
+        await expectLater(
+          service.createAuthorizedPlayback(contentId: 'video-123'),
+          throwsA(isA<PublicFeedException>()),
+        );
+      }
+    });
+
     test('requests an authenticated URL for an allowed Watch download', () async {
       http.Request? requested;
       final service = PublicFeedService(
