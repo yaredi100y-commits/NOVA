@@ -1710,6 +1710,7 @@ class _ListenTabState extends State<_ListenTab>
 
   @override
   void dispose() {
+    _playbackRenewalTimer?.cancel();
     _appRouteObserver.unsubscribe(this);
     _subscribedRoute = null;
     WidgetsBinding.instance.removeObserver(this);
@@ -2495,6 +2496,8 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
   final WatchPlaybackProgressTracker _watchProgress = WatchPlaybackProgressTracker();
   bool _isSeeking = false;
   double? _seekPositionMs;
+  Timer? _playbackRenewalTimer;
+  bool _renewingPlayback = false;
 
   @override
   void initState() {
@@ -2581,11 +2584,19 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
     _initializing = true;
     _watchProgress.reset();
     try {
-    final url = widget.item.mediaUrl;
-    if (url == null || url.isEmpty) {
+    WatchPlaybackAuthorization playback;
+    try {
+      final authenticated = await _viewAuthService.hasSession();
+      final accessToken = authenticated ? await _viewAuthService.accessToken() : null;
+      playback = await _viewService.createAuthorizedPlayback(
+        contentId: widget.item.id,
+        accessToken: accessToken,
+      );
+    } catch (_) {
       if (mounted) setState(() => _failed = true);
       return;
     }
+    final url = playback.url;
 
     // Retry transient network/player failures silently, with a short backoff.
     const maxAttempts = 3;
@@ -2599,7 +2610,10 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
       VideoPlayerController? controller;
       try {
         await _disposePlaybackController();
-        controller = VideoPlayerController.networkUrl(Uri.parse(url));
+        controller = VideoPlayerController.networkUrl(
+          Uri.parse(url),
+          httpHeaders: playback.headers,
+        );
         _controller = controller;
         await controller.initialize();
         await controller.setLooping(true);
@@ -2615,6 +2629,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
           _completionPending = false;
           _lastReportedSecond = 0;
         });
+        _schedulePlaybackRenewal(playback.expiresInSeconds);
         if (!_userPausedPlayback && !_routeCovered && widget.isActive &&
             WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
           await controller.play();
@@ -2639,6 +2654,89 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
       _initializing = false;
     }
   }
+  void _schedulePlaybackRenewal(int expiresInSeconds) {
+    _playbackRenewalTimer?.cancel();
+    final delaySeconds = (expiresInSeconds - 45).clamp(15, expiresInSeconds).toInt();
+    _playbackRenewalTimer = Timer(
+      Duration(seconds: delaySeconds),
+      () => unawaited(_renewPlaybackCredentials()),
+    );
+  }
+
+  Future<void> _renewPlaybackCredentials() async {
+    if (!mounted || _renewingPlayback) return;
+    if (!widget.isActive ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+        _routeCovered) {
+      _playbackRenewalTimer = Timer(
+        const Duration(seconds: 20),
+        () => unawaited(_renewPlaybackCredentials()),
+      );
+      return;
+    }
+
+    final previous = _controller;
+    if (previous == null || !previous.value.isInitialized) {
+      _playbackRenewalTimer = Timer(
+        const Duration(seconds: 20),
+        () => unawaited(_renewPlaybackCredentials()),
+      );
+      return;
+    }
+
+    _renewingPlayback = true;
+    final position = previous.value.position;
+    final wasPlaying = previous.value.isPlaying;
+    try {
+      final authenticated = await _viewAuthService.hasSession();
+      final accessToken = authenticated ? await _viewAuthService.accessToken() : null;
+      final playback = await _viewService.createAuthorizedPlayback(
+        contentId: widget.item.id,
+        accessToken: accessToken,
+      );
+      final replacement = VideoPlayerController.networkUrl(
+        Uri.parse(playback.url),
+        httpHeaders: playback.headers,
+      );
+      try {
+        await replacement.initialize();
+        await replacement.setLooping(true);
+        final duration = replacement.value.duration;
+        final safePosition = duration > Duration.zero && position >= duration
+            ? duration - const Duration(milliseconds: 500)
+            : position;
+        if (safePosition > Duration.zero) await replacement.seekTo(safePosition);
+        if (!mounted || !identical(_controller, previous)) {
+          await replacement.dispose();
+          return;
+        }
+        replacement.addListener(_handlePlaybackProgress);
+        _controller = replacement;
+        previous.removeListener(_handlePlaybackProgress);
+        await previous.dispose();
+        _watchProgress.resetPosition();
+        if (wasPlaying && !_userPausedPlayback && widget.isActive &&
+            !_routeCovered &&
+            WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+          await replacement.play();
+        }
+        _schedulePlaybackRenewal(playback.expiresInSeconds);
+        if (mounted) setState(() {});
+      } catch (_) {
+        await replacement.dispose();
+        rethrow;
+      }
+    } catch (_) {
+      // Keep the current controller alive and retry before its signed cookie expires.
+      _playbackRenewalTimer = Timer(
+        const Duration(seconds: 15),
+        () => unawaited(_renewPlaybackCredentials()),
+      );
+    } finally {
+      _renewingPlayback = false;
+    }
+  }
+
   void _handlePlaybackProgress() {
     final controller = _controller;
     if (controller == null) return;
