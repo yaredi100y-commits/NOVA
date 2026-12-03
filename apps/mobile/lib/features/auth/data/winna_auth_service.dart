@@ -74,7 +74,17 @@ class WinnaAuthService {
   }
 
   Future<void> verifyEmail({required String email, required String code}) async {
-    await _post('auth/verify-email', {'email': email.trim(), 'code': code.trim()});
+    final result = await _post('auth/verify-email', {
+      'email': email.trim(),
+      'code': code.trim(),
+    });
+    final access = result['accessToken']?.toString();
+    final refresh = result['refreshToken']?.toString();
+    if (access == null || refresh == null || access.isEmpty || refresh.isEmpty) {
+      throw const WinnaAuthException('Email was verified, but the server did not create a valid session. Please sign in.');
+    }
+    await _storage.write(key: 'winna_access_token', value: access);
+    await _storage.write(key: 'winna_refresh_token', value: refresh);
   }
 
   Future<void> resendVerification({required String email}) async {
