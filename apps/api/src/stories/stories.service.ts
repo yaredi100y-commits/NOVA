@@ -46,6 +46,7 @@ export class StoriesService {
       story.userId,
       story.mediaAsset.processedObjectKey,
       story.mediaAsset.thumbnailObjectKey,
+      !story.mediaAsset.mimeType.startsWith('video/'),
     );
     const avatarUrl = story.user.profile?.avatarObjectKey
       ? await this.media.createProfileImageDeliveryUrl(
