@@ -376,6 +376,35 @@ export class MediaStorageService {
     };
   }
 
+  async createContentDownloadUrl(ownerId: string, processedMediaKey: string) {
+    const asset = await this.prisma.mediaAsset.findFirst({
+      where: {
+        ownerId,
+        purpose: MediaPurpose.CONTENT,
+        status: MediaAssetStatus.READY,
+        processedObjectKey: processedMediaKey,
+      },
+      select: { processedObjectKey: true, processedMimeType: true },
+    });
+    if (!asset?.processedObjectKey || !asset.processedMimeType?.startsWith('video/')) {
+      throw new NotFoundException('Processed video not found');
+    }
+
+    const expiresInSeconds = this.ttl('MEDIA_DOWNLOAD_URL_TTL_SECONDS', 300);
+    const extension = asset.processedMimeType === 'video/webm' ? 'webm' : 'mp4';
+    const url = await this.storage.createDownloadUrl({
+      bucket: this.bucket(),
+      key: asset.processedObjectKey,
+      expiresIn: expiresInSeconds,
+      responseContentDisposition: `attachment; filename="winna-video.${extension}"`,
+    });
+    return {
+      url,
+      expiresAt: new Date(Date.now() + expiresInSeconds * 1000).toISOString(),
+      mimeType: asset.processedMimeType,
+    };
+  }
+
   async createDownloadUrl(ownerId: string, assetId: string) {
     const asset = await this.prisma.mediaAsset.findUnique({ where: { id: assetId } });
     if (!asset || asset.ownerId !== ownerId) throw new NotFoundException('Media asset not found');
