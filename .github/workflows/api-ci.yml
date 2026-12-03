@@ -27,6 +27,7 @@ jobs:
       REDIS_URL: redis://127.0.0.1:6379
       JWT_ACCESS_SECRET: nova-ci-jwt-secret-at-least-32-bytes-long-2026
       OTP_HASH_SECRET: nova-ci-otp-secret-at-least-32-bytes-long-2026
+      EMAIL_QUEUE_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
       SMTP_HOST: 127.0.0.1
       SMTP_PORT: 1025
       SMTP_SECURE: "false"

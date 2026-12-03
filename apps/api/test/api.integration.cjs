@@ -1,4 +1,6 @@
 const assert = require('node:assert/strict');
+const { PrismaClient } = require('@prisma/client');
+const prisma = new PrismaClient();
 
 const API = process.env.API_BASE_URL || 'http://127.0.0.1:3000/api/v1';
 const MAILPIT = process.env.MAILPIT_API_URL || 'http://127.0.0.1:8025';
@@ -34,11 +36,28 @@ async function waitFor(check, label, timeoutMs = 60000) {
   throw new Error(`Timed out waiting for ${label}: ${lastError?.message || 'not ready'}`);
 }
 
+async function getVerificationCode(email) {
+  return waitFor(async () => {
+    const listResponse = await fetch(`${MAILPIT}/api/v1/messages?limit=50`);
+    if (!listResponse.ok) return null;
+    const list = await listResponse.json();
+    const message = (list.messages || []).find((item) =>
+      (item.To || []).some((recipient) => recipient.Address?.toLowerCase() === email.toLowerCase()),
+    );
+    if (!message) return null;
+    const detailResponse = await fetch(`${MAILPIT}/api/v1/message/${encodeURIComponent(message.ID)}`);
+    if (!detailResponse.ok) return null;
+    const detail = await detailResponse.json();
+    const match = String(detail.Text || '').match(/security code is (\d{6})/i);
+    return match?.[1] || null;
+  }, `verification email for ${email}`);
+}
+
 async function main() {
   await waitFor(async () => {
     const { response, data } = await jsonRequest(`${API}/health`);
     return response.ok && data?.status === 'ok';
-  }, 'NOVA API health');
+  }, 'WINNA API health');
 
   await waitFor(async () => {
     const response = await fetch(`${MAILPIT}/api/v1/messages?limit=1`);
@@ -46,7 +65,7 @@ async function main() {
   }, 'Mailpit email test service');
 
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const email = `nova.integration.${suffix}@example.test`;
+  const email = `winna.integration.${suffix}@example.test`;
   const password = 'Nova-Test9!Pass';
   const dateOfBirth = '2000-01-01';
   const username = `nova_${suffix.replace(/[^a-z0-9_]/gi, '').slice(-20)}`;
@@ -75,15 +94,54 @@ async function main() {
 
   const registration = await jsonRequest(`${API}/auth/register`, {
     method: 'POST',
-    body: { email, password, displayName: 'NOVA Integration', username, dateOfBirth, termsAccepted: true, privacyAccepted: true },
+    body: { email, password, displayName: 'WINNA Integration', username, dateOfBirth, termsAccepted: true, privacyAccepted: true },
   });
   assert.equal(registration.response.status, 201, JSON.stringify(registration.data));
   assert.equal(registration.data?.user?.status, 'PENDING');
   console.log('PASS: registration persists a pending user through the real API');
 
+  // Verify expiry and the five-attempt ceiling against the persisted OTP rows.
+  // These fixtures use the generated Prisma client from this same API package.
+  const expiryEmail = `winna.otp.expiry.${suffix}@example.test`;
+  const expiryRegistration = await jsonRequest(`${API}/auth/register`, {
+    method: 'POST',
+    body: { email: expiryEmail, password, displayName: 'OTP Expiry Test', username: `expiry_${username.slice(-16)}`, dateOfBirth, termsAccepted: true, privacyAccepted: true },
+  });
+  assert.equal(expiryRegistration.response.status, 201, JSON.stringify(expiryRegistration.data));
+  const expiryCode = await getVerificationCode(expiryEmail);
+  await prisma.verificationCode.updateMany({
+    where: { userId: expiryRegistration.data.user.id, purpose: 'EMAIL_VERIFICATION', consumedAt: null },
+    data: { expiresAt: new Date(Date.now() - 1000) },
+  });
+  const expiredCodeAttempt = await jsonRequest(`${API}/auth/verify-email`, {
+    method: 'POST',
+    body: { email: expiryEmail, code: expiryCode },
+  });
+  assert.equal(expiredCodeAttempt.response.status, 400, 'expired OTP must be rejected');
+  console.log('PASS: expired verification OTP is rejected');
+
+  const attemptsEmail = `winna.otp.attempts.${suffix}@example.test`;
+  const attemptsRegistration = await jsonRequest(`${API}/auth/register`, {
+    method: 'POST',
+    body: { email: attemptsEmail, password, displayName: 'OTP Attempts Test', username: `attempts_${username.slice(-14)}`, dateOfBirth, termsAccepted: true, privacyAccepted: true },
+  });
+  assert.equal(attemptsRegistration.response.status, 201, JSON.stringify(attemptsRegistration.data));
+  const attemptsCode = await getVerificationCode(attemptsEmail);
+  await prisma.verificationCode.updateMany({
+    where: { userId: attemptsRegistration.data.user.id, purpose: 'EMAIL_VERIFICATION', consumedAt: null },
+    data: { attempts: 5 },
+  });
+  const exhaustedCodeAttempt = await jsonRequest(`${API}/auth/verify-email`, {
+    method: 'POST',
+    body: { email: attemptsEmail, code: attemptsCode },
+  });
+  assert.equal(exhaustedCodeAttempt.response.status, 400, 'OTP at the five-attempt ceiling must be rejected');
+  console.log('PASS: OTP at the five-attempt ceiling is rejected');
+
+
   // Exercise the unique-index race: both requests can pass the preflight
   // lookup, but only one may create the same email/username.
-  const raceEmail = `nova.registration.race.${suffix}@example.test`;
+  const raceEmail = `winna.registration.race.${suffix}@example.test`;
   const raceUsername = `race_${username.slice(-16)}`;
   const raceBody = {
     email: raceEmail,
@@ -91,7 +149,7 @@ async function main() {
     dateOfBirth,
     termsAccepted: true,
     privacyAccepted: true,
-    displayName: 'NOVA Registration Race',
+    displayName: 'WINNA Registration Race',
     username: raceUsername,
   };
   const raceResults = await Promise.all([
@@ -120,6 +178,10 @@ async function main() {
     const detailResponse = await fetch(`${MAILPIT}/api/v1/message/${encodeURIComponent(message.ID)}`);
     if (!detailResponse.ok) return null;
     const detail = await detailResponse.json();
+    assert.match(String(detail.Subject || ''), /verify your WINNA email/i);
+    assert.doesNotMatch(String(detail.Subject || ''), /NOVA/i);
+    assert.match(String(detail.Text || ''), /WINNA security code/i);
+    assert.doesNotMatch(String(detail.Text || ''), /NOVA/i);
     const match = String(detail.Text || '').match(/security code is (\d{6})/i);
     return match?.[1] || null;
   }, 'registration verification email');
@@ -338,18 +400,62 @@ async function main() {
   assert.equal(replay.response.status, 401);
   console.log('PASS: previously rotated refresh token cannot be reused');
 
-  // Seven registration requests were made above (four age checks, one normal registration, and two race requests).
-  // Three more unique accounts reach the ten-request IP limit; the eleventh must be throttled.
-  for (let index = 0; index < 3; index += 1) {
+  const resetRequest = await jsonRequest(`${API}/auth/password/forgot`, {
+    method: 'POST',
+    body: { email },
+  });
+  assert.equal(resetRequest.response.status, 201, JSON.stringify(resetRequest.data));
+  const resetCode = await waitFor(async () => {
+    const listResponse = await fetch(`${MAILPIT}/api/v1/messages?limit=50`);
+    if (!listResponse.ok) return null;
+    const list = await listResponse.json();
+    const message = (list.messages || []).find((item) =>
+      (item.To || []).some((recipient) => recipient.Address?.toLowerCase() === email.toLowerCase()) &&
+      /reset your WINNA password/i.test(String(item.Subject || '')),
+    );
+    if (!message) return null;
+    const detailResponse = await fetch(`${MAILPIT}/api/v1/message/${encodeURIComponent(message.ID)}`);
+    if (!detailResponse.ok) return null;
+    const detail = await detailResponse.json();
+    assert.match(String(detail.Text || ''), /WINNA security code/i);
+    const match = String(detail.Text || '').match(/security code is (\d{6})/i);
+    return match?.[1] || null;
+  }, 'password reset email');
+  const newPassword = 'Winna-Reset9!Pass';
+  const passwordReset = await jsonRequest(`${API}/auth/password/reset`, {
+    method: 'POST',
+    body: { email, code: resetCode, newPassword },
+  });
+  assert.equal(passwordReset.response.status, 201, JSON.stringify(passwordReset.data));
+  const oldPasswordLogin = await jsonRequest(`${API}/auth/login`, {
+    method: 'POST',
+    body: { email, password },
+  });
+  assert.equal(oldPasswordLogin.response.status, 401, 'old password must stop working after reset');
+  const newPasswordLogin = await jsonRequest(`${API}/auth/login`, {
+    method: 'POST',
+    body: { email, password: newPassword },
+  });
+  assert.equal(newPasswordLogin.response.status, 201, JSON.stringify(newPasswordLogin.data));
+  const revokedRefresh = await jsonRequest(`${API}/auth/refresh`, {
+    method: 'POST',
+    body: { refreshToken: rotated.data.refreshToken },
+  });
+  assert.equal(revokedRefresh.response.status, 401, 'password reset must revoke existing refresh sessions');
+  console.log('PASS: password reset email, OTP consumption, new password login, and session revocation');
+
+  // Nine registration requests were made above; one more reaches the ten-request IP limit.
+  // The eleventh request must be throttled.
+  for (let index = 0; index < 1; index += 1) {
     const allowed = await jsonRequest(`${API}/auth/register`, {
       method: 'POST',
       body: {
-        email: `nova.rate-limit.${suffix}-${index}@example.test`,
+        email: `winna.rate-limit.${suffix}-${index}@example.test`,
         password,
         dateOfBirth,
         termsAccepted: true,
         privacyAccepted: true,
-        displayName: 'NOVA Rate Limit',
+        displayName: 'WINNA Rate Limit',
         username: `limit_${suffix.replace(/[^a-z0-9]/gi, '').slice(-12)}_${index}`,
       },
     });
@@ -358,12 +464,12 @@ async function main() {
   const throttled = await jsonRequest(`${API}/auth/register`, {
     method: 'POST',
     body: {
-      email: `nova.rate-limit.blocked.${suffix}@example.test`,
+      email: `winna.rate-limit.blocked.${suffix}@example.test`,
       password,
       dateOfBirth,
       termsAccepted: true,
       privacyAccepted: true,
-      displayName: 'NOVA Rate Limit Blocked',
+      displayName: 'WINNA Rate Limit Blocked',
       username: `blocked_${suffix.replace(/[^a-z0-9]/gi, '').slice(-16)}`,
     },
   });
@@ -371,11 +477,13 @@ async function main() {
   assert.equal(throttled.data?.retryAfterSeconds > 0, true);
   console.log('PASS: eleventh registration attempt from the same source IP is rate-limited');
 
-  console.log('NOVA REAL API INTEGRATION: ALL CHECKS PASSED');
+  console.log('WINNA REAL API INTEGRATION: ALL CHECKS PASSED');
 }
 
 main().catch((error) => {
-  console.error('NOVA REAL API INTEGRATION FAILED');
+  console.error('WINNA REAL API INTEGRATION FAILED');
   console.error(error);
   process.exitCode = 1;
+}).finally(async () => {
+  await prisma.$disconnect();
 });
