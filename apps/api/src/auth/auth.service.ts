@@ -115,7 +115,7 @@ export class AuthService {
     const birthdayHasPassed = today.getUTCMonth() > birthDate.getUTCMonth() ||
       (today.getUTCMonth() === birthDate.getUTCMonth() && today.getUTCDate() >= birthDate.getUTCDate());
     if (!birthdayHasPassed) age -= 1;
-    if (age < 13) throw new BadRequestException('You must be at least 13 years old to create a WINNA account.');
+    if (age < 14) throw new BadRequestException('You must be at least 14 years old to create a WINNA account.');
     const ageBand = age < 18 ? 'UNDER_18' : 'ADULT';
     const existing = await this.prisma.user.findFirst({
       where: { OR: [{ emailNormalized: email }, { profile: { is: { usernameNormalized: username } } }] },
