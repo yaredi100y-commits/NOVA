@@ -130,6 +130,28 @@ void main() {
       expect(playback.headers['Cookie'], isNotEmpty);
     });
 
+    test('maps forbidden playback authorization to the typed permission error', () async {
+      final service = PublicFeedService(
+        client: MockClient((_) async => http.Response(
+          jsonEncode({'message': 'Age restriction applies'}),
+          403,
+        )),
+        baseUrl: 'https://api.winna.test',
+      );
+      addTearDown(service.close);
+
+      await expectLater(
+        service.createAuthorizedPlayback(contentId: 'video-123'),
+        throwsA(
+          isA<PublicFeedException>().having(
+            (error) => error.message,
+            'message',
+            'You do not have permission to watch this video.',
+          ),
+        ),
+      );
+    });
+
     test('rejects playback responses without HTTPS playlist or signed cookies', () async {
       final service = PublicFeedService(
         client: MockClient((_) async => http.Response(jsonEncode({
