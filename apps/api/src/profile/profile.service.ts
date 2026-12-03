@@ -43,6 +43,7 @@ export class ProfileService {
         coverObjectKey: true,
         preferredLanguage: true,
         isPrivate: true,
+        isAgeRestricted: true,
         createdAt: true,
         updatedAt: true,
       },
@@ -78,7 +79,8 @@ export class ProfileService {
       select: {
         id: true, userId: true, accountType: true, displayName: true, username: true,
         bio: true, avatarObjectKey: true, coverObjectKey: true, preferredLanguage: true,
-        isPrivate: true, createdAt: true,
+        isPrivate: true,
+        isAgeRestricted: true, createdAt: true,
         user: { select: { presence: { select: { lastSeenAt: true } } } },
       },
     });
@@ -146,7 +148,8 @@ export class ProfileService {
       select: {
         id: true, userId: true, accountType: true, displayName: true, username: true,
         bio: true, avatarObjectKey: true, coverObjectKey: true, preferredLanguage: true,
-        isPrivate: true, createdAt: true, updatedAt: true,
+        isPrivate: true,
+        isAgeRestricted: true, createdAt: true, updatedAt: true,
       },
     });
     return this.presentProfile(updated);
@@ -166,7 +169,8 @@ export class ProfileService {
       select: {
         id: true, userId: true, accountType: true, displayName: true, username: true,
         bio: true, avatarObjectKey: true, coverObjectKey: true, preferredLanguage: true,
-        isPrivate: true, createdAt: true, updatedAt: true,
+        isPrivate: true,
+        isAgeRestricted: true, createdAt: true, updatedAt: true,
       },
     });
     return this.presentProfile(updated);
@@ -185,7 +189,8 @@ export class ProfileService {
       select: {
         id: true, userId: true, accountType: true, displayName: true, username: true,
         bio: true, avatarObjectKey: true, coverObjectKey: true, preferredLanguage: true,
-        isPrivate: true, createdAt: true, updatedAt: true,
+        isPrivate: true,
+        isAgeRestricted: true, createdAt: true, updatedAt: true,
       },
     });
     return this.presentProfile(updated);
