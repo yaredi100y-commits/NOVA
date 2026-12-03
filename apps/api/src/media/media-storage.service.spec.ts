@@ -292,3 +292,59 @@ describe('MediaStorageService upload response contract', () => {
     expect(result.uploadUrl).toBe('https://storage.example/upload');
   });
 });
+
+
+describe('MediaStorageService authorized content downloads', () => {
+  const prisma = {
+    mediaAsset: { findFirst: jest.fn() },
+  };
+  const config = {
+    get: jest.fn((key: string) => key === 'S3_BUCKET' ? 'nova-private-test' : undefined),
+  };
+  const storage = {
+    createDownloadUrl: jest.fn().mockResolvedValue('https://storage.example/attachment'),
+  };
+  const queue = { add: jest.fn() };
+  let service: MediaStorageService;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    service = new MediaStorageService(
+      prisma as never,
+      config as never,
+      storage as never,
+      queue as never,
+    );
+  });
+
+  it('creates a short-lived attachment URL only for a ready processed video', async () => {
+    prisma.mediaAsset.findFirst.mockResolvedValue({
+      processedObjectKey: 'processed/creator/video.mp4',
+      processedMimeType: 'video/mp4',
+    });
+
+    const result = await service.createContentDownloadUrl(
+      'creator-1',
+      'processed/creator/video.mp4',
+    );
+
+    expect(result.url).toBe('https://storage.example/attachment');
+    expect(result.mimeType).toBe('video/mp4');
+    expect(new Date(result.expiresAt).getTime()).toBeGreaterThan(Date.now());
+    expect(storage.createDownloadUrl).toHaveBeenCalledWith({
+      bucket: 'nova-private-test',
+      key: 'processed/creator/video.mp4',
+      expiresIn: 300,
+      responseContentDisposition: 'attachment; filename="winna-video.mp4"',
+    });
+  });
+
+  it('rejects media that is not a ready processed video', async () => {
+    prisma.mediaAsset.findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.createContentDownloadUrl('creator-1', 'unverified/video.mp4'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(storage.createDownloadUrl).not.toHaveBeenCalled();
+  });
+});
