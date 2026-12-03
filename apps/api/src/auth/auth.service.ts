@@ -106,6 +106,17 @@ export class AuthService {
   async register(dto: RegisterDto) {
     const email = dto.email.trim().toLowerCase();
     const username = dto.username.trim().toLowerCase();
+    const birthDate = new Date(`${dto.dateOfBirth}T00:00:00.000Z`);
+    if (birthDate.toISOString().slice(0, 10) !== dto.dateOfBirth) {
+      throw new BadRequestException('Enter a valid date of birth.');
+    }
+    const today = new Date();
+    let age = today.getUTCFullYear() - birthDate.getUTCFullYear();
+    const birthdayHasPassed = today.getUTCMonth() > birthDate.getUTCMonth() ||
+      (today.getUTCMonth() === birthDate.getUTCMonth() && today.getUTCDate() >= birthDate.getUTCDate());
+    if (!birthdayHasPassed) age -= 1;
+    if (age < 13) throw new BadRequestException('You must be at least 13 years old to create a WINNA account.');
+    const ageBand = age < 18 ? 'UNDER_18' : 'ADULT';
     const existing = await this.prisma.user.findFirst({
       where: { OR: [{ emailNormalized: email }, { profile: { is: { usernameNormalized: username } } }] },
       select: { id: true },
@@ -123,6 +134,7 @@ export class AuthService {
           email,
           emailNormalized: email,
           passwordHash,
+          ageBand,
           status: 'PENDING',
           profile: {
             create: {
