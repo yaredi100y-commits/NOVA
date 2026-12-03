@@ -28,21 +28,51 @@ import { LiveSessionsModule } from './live/live-sessions.module';
           const jwtSecret = String(config.JWT_ACCESS_SECRET ?? '');
           const otpSecret = String(config.OTP_HASH_SECRET ?? '');
           const emailKey = String(config.EMAIL_QUEUE_ENCRYPTION_KEY ?? '');
-          if (Buffer.byteLength(jwtSecret, 'utf8') < 32) {
-            throw new Error('JWT_ACCESS_SECRET must contain at least 32 bytes in production');
+          const rejectPlaceholder = (value: string) =>
+            value.length < 32 ||
+            value.startsWith('replace-with-') ||
+            value.startsWith('local-only-');
+          if (rejectPlaceholder(jwtSecret)) {
+            throw new Error('JWT_ACCESS_SECRET must be a unique random secret of at least 32 bytes in production');
           }
-          if (Buffer.byteLength(otpSecret, 'utf8') < 32) {
-            throw new Error('OTP_HASH_SECRET must contain at least 32 bytes in production');
+          if (rejectPlaceholder(otpSecret)) {
+            throw new Error('OTP_HASH_SECRET must be a unique random secret of at least 32 bytes in production');
           }
           const decodedEmailKey = Buffer.from(emailKey, 'base64');
           if (
             decodedEmailKey.length !== 32 ||
-            decodedEmailKey.toString('base64').replace(/=+$/, '') !== emailKey.replace(/=+$/, '')
+            decodedEmailKey.toString('base64').replace(/=+$/, '') !== emailKey.replace(/=+$/, '') ||
+            emailKey === 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
           ) {
-            throw new Error('EMAIL_QUEUE_ENCRYPTION_KEY must be a base64-encoded 32-byte key in production');
+            throw new Error('EMAIL_QUEUE_ENCRYPTION_KEY must be a unique base64-encoded 32-byte key in production');
           }
           if (new Set([jwtSecret, otpSecret, emailKey]).size !== 3) {
             throw new Error('JWT, OTP and email queue encryption secrets must be different');
+          }
+
+          const databaseUrl = String(config.DATABASE_URL ?? '');
+          let database: URL;
+          try {
+            database = new URL(databaseUrl);
+          } catch {
+            throw new Error('DATABASE_URL must be a valid PostgreSQL URL in production');
+          }
+          if (
+            !databaseUrl.startsWith('postgresql://') ||
+            !database.password ||
+            database.password === 'nova_dev_only' ||
+            !['require', 'verify-ca', 'verify-full'].includes(database.searchParams.get('sslmode') ?? '')
+          ) {
+            throw new Error('Production DATABASE_URL must use a unique password and require TLS');
+          }
+
+          const redisUrl = String(config.REDIS_URL ?? '');
+          if (!redisUrl.startsWith('rediss://')) {
+            throw new Error('Production REDIS_URL must use TLS (rediss://)');
+          }
+          const origins = String(config.CORS_ORIGIN ?? '').split(',').map((origin) => origin.trim());
+          if (origins.length === 0 || origins.some((origin) => !origin || origin === '*')) {
+            throw new Error('Production CORS_ORIGIN must list explicit trusted origins');
           }
         }
         return config;
