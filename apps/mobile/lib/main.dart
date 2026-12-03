@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:file_picker/file_picker.dart';
 import 'features/push/data/winna_push_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:gal/gal.dart';
 import 'package:file_saver/file_saver.dart';
 import 'package:http/http.dart' as http;
@@ -776,6 +778,12 @@ class _HomeTabState extends State<_HomeTab> {
   bool _isLoadingInitial = false;
   bool _isLoadingMore = false;
   bool _hasLoaded = false;
+  static const _guestViewsKey = 'winna_guest_home_viewed_ids_v1';
+  static const _guestViewLimit = 20;
+  static const FlutterSecureStorage _guestViewStorage = FlutterSecureStorage();
+  final Set<String> _guestViewedIds = <String>{};
+  bool _guestViewsReady = false;
+  bool _guestGatePending = false;
 
   @override
   void didUpdateWidget(covariant _HomeTab oldWidget) {
@@ -806,7 +814,44 @@ class _HomeTabState extends State<_HomeTab> {
     super.initState();
     _feedService = PublicFeedService();
     _scrollController.addListener(_handleFeedScroll);
+    unawaited(_initializeGuestViews());
+  }
+
+  Future<void> _initializeGuestViews() async {
+    try {
+      final stored = await _guestViewStorage.read(key: _guestViewsKey);
+      if (stored != null && stored.isNotEmpty) {
+        final decoded = jsonDecode(stored);
+        if (decoded is List) {
+          _guestViewedIds.addAll(decoded.map((value) => value.toString()).where((id) => id.isNotEmpty));
+        }
+      }
+    } catch (_) {
+      // If secure storage is unavailable, the in-memory limit still applies.
+    }
+    if (!mounted) return;
+    setState(() => _guestViewsReady = true);
     if (WinnaApiConfig.isConfigured) _loadFirstPage();
+  }
+
+  Future<void> _recordGuestHomeView(String contentId) async {
+    if (!_guestViewsReady || contentId.isEmpty || _guestGatePending || _guestViewedIds.contains(contentId)) return;
+    var authenticated = false;
+    try { authenticated = await WinnaAuthService().hasSession(); } catch (_) {}
+    if (!mounted || authenticated) return;
+    if (_guestViewedIds.length >= _guestViewLimit) {
+      _guestGatePending = true;
+      try { await widget.onRequireAuth(); } finally {
+        if (mounted) _guestGatePending = false;
+      }
+      return;
+    }
+    _guestViewedIds.add(contentId);
+    try {
+      await _guestViewStorage.write(key: _guestViewsKey, value: jsonEncode(_guestViewedIds.toList()));
+    } catch (_) {
+      // Keep the current-session count even if persistence is unavailable.
+    }
   }
 
   void _handleFeedScroll() {
@@ -925,7 +970,14 @@ class _HomeTabState extends State<_HomeTab> {
       ));
     }
     return Column(children: [
-      ..._feedItems.map((item) => _PublicPostCard(item: item, scrollController: _scrollController, isVisible: widget.isVisible, onRequireAuth: widget.onRequireAuth)),
+      ..._feedItems.map((item) => _GuestViewTrackedPostCard(
+        key: ValueKey('guest_view_${item.id}'),
+        itemId: item.id,
+        scrollController: _scrollController,
+        enabled: widget.isVisible,
+        onViewed: _recordGuestHomeView,
+        child: _PublicPostCard(item: item, scrollController: _scrollController, isVisible: widget.isVisible, onRequireAuth: widget.onRequireAuth),
+      )),
       if (_isLoadingMore)
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 18),
@@ -1008,6 +1060,80 @@ class _HomeTabState extends State<_HomeTab> {
       ),
     );
   }
+}
+
+class _GuestViewTrackedPostCard extends StatefulWidget {
+  const _GuestViewTrackedPostCard({
+    super.key,
+    required this.itemId,
+    required this.scrollController,
+    required this.enabled,
+    required this.onViewed,
+    required this.child,
+  });
+
+  final String itemId;
+  final ScrollController scrollController;
+  final bool enabled;
+  final Future<void> Function(String contentId) onViewed;
+  final Widget child;
+
+  @override
+  State<_GuestViewTrackedPostCard> createState() => _GuestViewTrackedPostCardState();
+}
+
+class _GuestViewTrackedPostCardState extends State<_GuestViewTrackedPostCard> {
+  bool _reported = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.scrollController.addListener(_scheduleCheck);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkVisibility());
+  }
+
+  @override
+  void didUpdateWidget(covariant _GuestViewTrackedPostCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.scrollController != widget.scrollController) {
+      oldWidget.scrollController.removeListener(_scheduleCheck);
+      widget.scrollController.addListener(_scheduleCheck);
+    }
+    if (oldWidget.itemId != widget.itemId) _reported = false;
+    _scheduleCheck();
+  }
+
+  void _scheduleCheck() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _checkVisibility();
+    });
+  }
+
+  void _checkVisibility() {
+    if (!mounted || _reported || !widget.enabled || !widget.scrollController.hasClients) return;
+    final render = context.findRenderObject();
+    if (render is! RenderBox || !render.hasSize) return;
+    final top = render.localToGlobal(Offset.zero).dy;
+    final bottom = top + render.size.height;
+    final media = MediaQuery.of(context);
+    final visibleTop = media.padding.top;
+    final visibleBottom = media.size.height - media.padding.bottom - 80;
+    final visibleHeight = (bottom.clamp(visibleTop, visibleBottom) -
+        top.clamp(visibleTop, visibleBottom)).clamp(0.0, render.size.height);
+    if (render.size.height > 0 && visibleHeight / render.size.height >= 0.5) {
+      _reported = true;
+      unawaited(widget.onViewed(widget.itemId));
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.scrollController.removeListener(_scheduleCheck);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _PublicPostCard extends StatelessWidget {
