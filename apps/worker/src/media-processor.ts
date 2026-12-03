@@ -231,7 +231,7 @@ export class MediaProcessor {
           const hlsKeyPath = join(hlsDir, 'encryption.key');
           const hlsKeyInfoPath = join(dir, 'hls-key-info.txt');
           await fs.writeFile(hlsKeyPath, randomBytes(16), { mode: 0o600 });
-          await fs.writeFile(hlsKeyInfoPath, `encryption.key\\n${hlsKeyPath}\\n`, { mode: 0o600 });
+          await fs.writeFile(hlsKeyInfoPath, `encryption.key\n${hlsKeyPath}\n`, { mode: 0o600 });
           await run('ffmpeg', [
             '-y', '-i', source,
             '-ss', String(effectiveStart), '-t', String(effectiveDuration),
