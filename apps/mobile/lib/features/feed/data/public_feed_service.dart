@@ -172,6 +172,101 @@ class PublicFeedService {
   }
 
 
+  Future<String> createAuthorizedDownloadUrl({
+    required String contentId,
+    required String accessToken,
+  }) async {
+    if (accessToken.isEmpty) {
+      throw const PublicFeedException('Sign in is required to download this video.');
+    }
+    final selectedBase = (_baseUrl ?? WinnaApiConfig.baseUrl).trim();
+    if (selectedBase.isEmpty) {
+      throw const PublicFeedException('WINNA server is not connected yet.');
+    }
+    final normalizedBase = selectedBase.replaceFirst(RegExp(r'/+
+    required String contentId,
+    required String accessToken,
+    required int watchedSeconds,
+    bool completed = false,
+  }) async {
+    if (accessToken.isEmpty) return;
+    final selectedBase = (_baseUrl ?? WinnaApiConfig.baseUrl).trim();
+    if (selectedBase.isEmpty) {
+      throw const PublicFeedException('WINNA server is not connected yet.');
+    }
+    var normalizedBase = selectedBase;
+    while (normalizedBase.endsWith('/')) {
+      normalizedBase = normalizedBase.substring(0, normalizedBase.length - 1);
+    }
+    final uri = Uri.parse(
+      '$normalizedBase/api/v1/content/${Uri.encodeComponent(contentId)}/view',
+    );
+    try {
+      final response = await _client.post(
+        uri,
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $accessToken',
+        },
+        body: jsonEncode({
+          'watchedSeconds': watchedSeconds.clamp(0, 86400),
+          'completed': completed,
+        }),
+      ).timeout(const Duration(seconds: 10));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw PublicFeedException(
+          'Could not save watch progress (HTTP ${response.statusCode}).',
+        );
+      }
+    } on PublicFeedException {
+      rethrow;
+    } on Exception catch (error) {
+      throw PublicFeedException('Could not save watch progress: $error');
+    }
+  }
+
+  void close() => _client.close();
+}
+), '');
+    final uri = Uri.parse(
+      '$normalizedBase/api/v1/content/${Uri.encodeComponent(contentId)}/download',
+    );
+    try {
+      final response = await _client.get(uri, headers: {
+        'Accept': 'application/json',
+        'Authorization': 'Bearer $accessToken',
+      }).timeout(const Duration(seconds: 15));
+      if (response.statusCode == 403) {
+        throw const PublicFeedException('The creator has disabled downloads.');
+      }
+      if (response.statusCode != 200) {
+        throw PublicFeedException(
+          'Could not authorize video download (HTTP ${response.statusCode}).',
+        );
+      }
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic> ||
+          decoded['url'] is! String ||
+          (decoded['url'] as String).isEmpty) {
+        throw const FormatException('Download response is missing its URL.');
+      }
+      final downloadUri = Uri.tryParse(decoded['url'] as String);
+      if (downloadUri == null ||
+          !downloadUri.hasScheme ||
+          !{'https', 'http'}.contains(downloadUri.scheme)) {
+        throw const FormatException('Download URL is invalid.');
+      }
+      return downloadUri.toString();
+    } on PublicFeedException {
+      rethrow;
+    } on FormatException {
+      throw const PublicFeedException('The server returned an invalid download response.');
+    } on Exception catch (error) {
+      throw PublicFeedException('Could not authorize video download: $error');
+    }
+  }
+
   Future<void> recordWatchProgress({
     required String contentId,
     required String accessToken,
