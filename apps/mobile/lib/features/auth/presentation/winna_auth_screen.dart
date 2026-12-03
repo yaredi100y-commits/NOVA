@@ -81,17 +81,17 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
         ? null : 'Enter a valid email address.';
   }
 
-  bool get _passwordLengthOk => _password.text.length >= 12 && _password.text.length <= 128;
+  bool get _passwordLengthOk => _password.text.length >= 12 && _password.text.length <= 72;
 
   String? _loginPasswordValidator(String? value) {
     final password = value ?? '';
-    if (password.length < 6 || password.length > 128) return 'Enter a valid password.';
+    if (password.length < 6 || password.length > 72) return 'Enter a valid password.';
     return null;
   }
 
   String? _passwordValidator(String? value) {
     final password = value ?? '';
-    if (password.length < 12 || password.length > 128) return 'Password must contain 12–128 characters.';
+    if (password.length < 12 || password.length > 128) return 'Password must contain 12–72 characters.';
     return null;
   }
 
@@ -107,7 +107,7 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
   Widget _passwordRules() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      _passwordRule(_passwordLengthOk, '12–128 characters; long passphrases are allowed'),
+      _passwordRule(_passwordLengthOk, '12–72 characters; long passphrases are allowed'),
     ],
   );
 
