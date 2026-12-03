@@ -176,8 +176,8 @@ export class AuthService {
       {
         secret: this.config.getOrThrow<string>('JWT_ACCESS_SECRET'),
         expiresIn: '15m',
-        issuer: 'nova-api',
-        audience: 'nova-clients',
+        issuer: this.config.get<string>('JWT_ISSUER') ?? 'winna-api',
+        audience: this.config.get<string>('JWT_AUDIENCE') ?? 'winna-clients',
       },
     );
     const rawRefreshToken = randomBytes(48).toString('base64url');
@@ -286,8 +286,8 @@ export class AuthService {
       {
         secret: this.config.getOrThrow<string>('JWT_ACCESS_SECRET'),
         expiresIn: '15m',
-        issuer: 'nova-api',
-        audience: 'nova-clients',
+        issuer: this.config.get<string>('JWT_ISSUER') ?? 'winna-api',
+        audience: this.config.get<string>('JWT_AUDIENCE') ?? 'winna-clients',
       },
     );
     return { accessToken, refreshToken: nextRaw, tokenType: 'Bearer', expiresIn: 900 };
