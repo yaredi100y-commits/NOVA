@@ -2114,7 +2114,7 @@ class _WatchTabState extends State<_WatchTab> with WidgetsBindingObserver {
         final allVideos = [
           ...(snapshot.data?.items ?? const <PublicContentItem>[]),
           ..._extraVideos,
-        ].where((item) => item.mediaUrl?.isNotEmpty == true).toList(growable: false);
+        ].where((item) => item.type == 'VIDEO').toList(growable: false);
         final videos = allVideos.map((item) {
           final presence = _watchPresenceOverrides[item.id];
           return presence == null ? item : item.copyWithPresence(
