@@ -271,7 +271,7 @@ export class ContentService {
         publishedAt: normalizedMode === 'TRENDING'
           ? { not: null, gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) }
           : { not: null },
-        author: { status: 'ACTIVE', deletedAt: null, profile: { isNot: null } },
+        author: { status: 'ACTIVE', deletedAt: null, profile: { is: { isAgeRestricted: false } } },
         ...(type ? { type } : {}),
       },
       orderBy: normalizedMode === 'TRENDING'
@@ -470,14 +470,30 @@ export class ContentService {
     return { recorded: true, ...saved };
   }
 
-  async assertCanView(viewerId: string, item: {
+  async assertCanView(viewerId: string | null, item: {
     authorId: string;
     visibility: ContentVisibility;
   }) {
+    if (item.authorId !== viewerId) {
+      const [author, viewer] = await Promise.all([
+        this.prisma.profile.findUnique({
+          where: { userId: item.authorId },
+          select: { isAgeRestricted: true },
+        }),
+        viewerId
+          ? this.prisma.user.findUnique({ where: { id: viewerId }, select: { ageBand: true } })
+          : Promise.resolve(null),
+      ]);
+      // Unknown or missing age status is treated as under 18. Guests cannot
+      // access 18+ profiles because their age band cannot be established.
+      if (author?.isAgeRestricted && viewer?.ageBand !== 'ADULT') {
+        throw new ForbiddenException('This account is restricted to viewers aged 18 and older');
+      }
+    }
     if (item.visibility === ContentVisibility.PRIVATE) {
       throw new ForbiddenException('This content is private');
     }
-    if (!(await this.follows.canViewPrivateProfile(viewerId, item.authorId))) {
+    if (!viewerId || !(await this.follows.canViewPrivateProfile(viewerId, item.authorId))) {
       throw new ForbiddenException('Access to this profile content is restricted');
     }
     if (item.visibility === ContentVisibility.FOLLOWERS && item.authorId !== viewerId) {
