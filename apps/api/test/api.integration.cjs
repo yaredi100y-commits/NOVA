@@ -338,9 +338,9 @@ async function main() {
   assert.equal(replay.response.status, 401);
   console.log('PASS: previously rotated refresh token cannot be reused');
 
-  // Three registration requests were made above (one normal + two race requests).
-  // Two more unique accounts should pass; the sixth attempt must be throttled.
-  for (let index = 0; index < 2; index += 1) {
+  // Seven registration requests were made above (four age checks, one normal registration, and two race requests).
+  // Three more unique accounts reach the ten-request IP limit; the eleventh must be throttled.
+  for (let index = 0; index < 3; index += 1) {
     const allowed = await jsonRequest(`${API}/auth/register`, {
       method: 'POST',
       body: {
@@ -369,7 +369,7 @@ async function main() {
   });
   assert.equal(throttled.response.status, 429, JSON.stringify(throttled.data));
   assert.equal(throttled.data?.retryAfterSeconds > 0, true);
-  console.log('PASS: sixth registration attempt from the same source IP is rate-limited');
+  console.log('PASS: eleventh registration attempt from the same source IP is rate-limited');
 
   console.log('NOVA REAL API INTEGRATION: ALL CHECKS PASSED');
 }
