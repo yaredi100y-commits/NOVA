@@ -32,6 +32,8 @@ export default function () {
   const payload = JSON.stringify({
     email: `nova-load-${unique}@example.test`,
     password: __ENV.TEST_PASSWORD || 'NOVA-Load-Test-Only-2026!',
+    termsAccepted: true,
+    privacyAccepted: true,
     displayName: `NOVA Load ${__VU}`,
     username: `load_${__VU}_${__ITER}_${usernameSuffix}`.slice(0, 30),
   });
