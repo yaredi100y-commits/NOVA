@@ -4196,6 +4196,7 @@ class _ProfileTabState extends State<_ProfileTab> {
         profileService: _profileService,
         userId: userId,
         relation: relation,
+        onRequireAuth: _ensureSignedIn,
       ),
     ));
   }

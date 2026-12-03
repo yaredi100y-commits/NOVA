@@ -1,6 +1,0 @@
-# Flutter 3.50 marks core localization/material APIs deprecated while
-# replacement packages are still transitioning. Keep analysis strict for
-# other diagnostics and revisit this targeted suppression during migration.
-analyzer:
-  errors:
-    deprecated_member_use: ignore
