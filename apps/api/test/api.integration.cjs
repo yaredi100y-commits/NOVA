@@ -163,7 +163,20 @@ async function main() {
   const profile = await jsonRequest(`${API}/users/me/profile`, { token: login.data.accessToken });
   assert.equal(profile.response.status, 200, JSON.stringify(profile.data));
   assert.equal(profile.data?.username, username);
-  console.log('PASS: authenticated profile API returns the registered profile');
+  assert.equal(profile.data?.isAgeRestricted, false, '18+ restriction must default to OFF');
+  const enableAgeRestriction = await jsonRequest(`${API}/users/me/profile`, {
+    method: 'PATCH',
+    token: login.data.accessToken,
+    body: { isAgeRestricted: true },
+  });
+  assert.equal(enableAgeRestriction.response.status, 200, JSON.stringify(enableAgeRestriction.data));
+  assert.equal(enableAgeRestriction.data?.isAgeRestricted, true);
+  const persistedAgeRestriction = await jsonRequest(`${API}/users/me/profile`, {
+    token: login.data.accessToken,
+  });
+  assert.equal(persistedAgeRestriction.response.status, 200);
+  assert.equal(persistedAgeRestriction.data?.isAgeRestricted, true);
+  console.log('PASS: 18+ audience restriction defaults OFF and persists when enabled');
 
   const defaultNotificationPreferences = await jsonRequest(`${API}/notifications/preferences`, {
     token: login.data.accessToken,
@@ -222,10 +235,24 @@ async function main() {
 
   const guestFeed = await jsonRequest(`${API}/content/public/feed?limit=20`);
   assert.equal(guestFeed.response.status, 200, JSON.stringify(guestFeed.data));
-  assert.ok(guestFeed.data?.items?.some((item) => item.id === content.data.id),
-    'guest feed must include published public content without authentication');
-  assert.equal(guestFeed.data?.items?.some((item) => item.id === content.data.id && item.visibility !== 'PUBLIC'), false);
-  console.log('PASS: guests can read published PUBLIC content without a bearer token');
+  assert.equal(guestFeed.data?.items?.some((item) => item.id === content.data.id), false,
+    'guest feed must hide content from an account with 18+ restriction enabled');
+  const ownerCanStillView = await jsonRequest(`${API}/content/${content.data.id}`, {
+    token: login.data.accessToken,
+  });
+  assert.equal(ownerCanStillView.response.status, 200, JSON.stringify(ownerCanStillView.data));
+  const disableAgeRestriction = await jsonRequest(`${API}/users/me/profile`, {
+    method: 'PATCH',
+    token: login.data.accessToken,
+    body: { isAgeRestricted: false },
+  });
+  assert.equal(disableAgeRestriction.response.status, 200, JSON.stringify(disableAgeRestriction.data));
+  const guestFeedAfterDisable = await jsonRequest(`${API}/content/public/feed?limit=20`);
+  assert.equal(guestFeedAfterDisable.response.status, 200, JSON.stringify(guestFeedAfterDisable.data));
+  assert.ok(guestFeedAfterDisable.data?.items?.some((item) => item.id === content.data.id),
+    'public content must return to guest feed after restriction is disabled');
+  assert.equal(guestFeedAfterDisable.data?.items?.some((item) => item.id === content.data.id && item.visibility !== 'PUBLIC'), false);
+  console.log('PASS: guest feed enforces the 18+ restriction and restores public visibility when OFF');
 
   const followersOnly = await jsonRequest(`${API}/content`, {
     method: 'POST',
