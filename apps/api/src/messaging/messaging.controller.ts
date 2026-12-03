@@ -129,6 +129,7 @@ export class MessagingController {
   }
 
   @Get('attachments/:attachmentId/playback')
+  @Header('Cache-Control', 'private, no-store')
   attachmentPlayback(
     @Req() req: AuthenticatedRequest,
     @Param('attachmentId', ParseUUIDPipe) attachmentId: string,
