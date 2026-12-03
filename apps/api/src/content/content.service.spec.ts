@@ -9,9 +9,9 @@ import { ContentService } from './content.service';
 describe('ContentService authorized video downloads', () => {
   const prisma = {
     contentItem: { findUnique: jest.fn() },
+    followRequest: { findFirst: jest.fn() },
     profile: { findUnique: jest.fn() },
     user: { findUnique: jest.fn() },
-    followRequest: { findFirst: jest.fn() },
   };
   const follows = { canViewPrivateProfile: jest.fn() };
   const media = { createContentDownloadUrl: jest.fn() };
