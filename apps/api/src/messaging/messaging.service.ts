@@ -427,9 +427,54 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
       fileName: item.fileName,
       mimeType: item.mimeType,
       sizeBytes: item.sizeBytes.toString(),
-      downloadUrl: await this.media.createMessageAttachmentDownloadUrl(item.assetId),
+      // Video attachments are delivered only through the participant-authorized HLS endpoint.
+      downloadUrl: item.kind === MessageAttachmentKind.VIDEO
+        ? ''
+        : await this.media.createMessageAttachmentDownloadUrl(item.assetId),
     })));
     return { ...message, attachments };
+  }
+
+  async createAttachmentPlaybackAuthorization(userId: string, attachmentId: string) {
+    const attachment = await this.prisma.messageAttachment.findFirst({
+      where: {
+        id: attachmentId,
+        message: {
+          deletedAt: null,
+          conversation: { participants: { some: { userId } } },
+        },
+      },
+      select: {
+        kind: true,
+        asset: {
+          select: {
+            status: true,
+            purpose: true,
+            processedObjectKey: true,
+            hlsPlaylistObjectKey: true,
+            hlsObjectPrefix: true,
+          },
+        },
+      },
+    });
+    if (!attachment) throw new NotFoundException('Message attachment not found.');
+    if (attachment.kind !== MessageAttachmentKind.VIDEO) {
+      throw new BadRequestException('HLS playback is only available for video attachments.');
+    }
+    const asset = attachment.asset;
+    if (
+      asset.status !== MediaAssetStatus.READY ||
+      asset.purpose !== MediaPurpose.CONTENT ||
+      !asset.processedObjectKey ||
+      !asset.hlsPlaylistObjectKey ||
+      !asset.hlsObjectPrefix
+    ) {
+      throw new NotFoundException('Secure message video is not ready.');
+    }
+    return this.media.createHlsPlaybackCredentials(
+      asset.hlsPlaylistObjectKey,
+      asset.hlsObjectPrefix,
+    );
   }
 
   async listMessages(userId: string, conversationId: string) {
