@@ -1090,7 +1090,7 @@ class _PublicPostCard extends StatelessWidget {
         ]),
       );
     }
-    if (isVideo && mediaUrl?.isNotEmpty == true && scrollController != null) {
+    if (isVideo && scrollController != null) {
       return WinnaHomeFeedVideo(item: item, scrollController: scrollController!, isVisible: isVisible);
     }
     final previewUrl = isVideo ? thumbnailUrl : mediaUrl;
