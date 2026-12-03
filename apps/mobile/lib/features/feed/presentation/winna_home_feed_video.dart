@@ -41,6 +41,7 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
   }
 
   VideoPlayerController? _controller;
+  late final PublicFeedService _feedService;
   bool _visibleEnough = false;
   bool _loading = false;
   bool _userPaused = false;
@@ -51,6 +52,7 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _feedService = PublicFeedService();
     _players.add(this);
     widget.scrollController.addListener(_scheduleVisibilityCheck);
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkVisibility());
@@ -117,7 +119,7 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
       if (_loading) return;
       setState(() { _loading = true; _error = null; });
       try {
-        final authorization = await PublicFeedService().createAuthorizedPlayback(
+        final authorization = await _feedService.createAuthorizedPlayback(
           contentId: widget.item.id,
         );
         final controller = VideoPlayerController.networkUrl(
@@ -198,6 +200,7 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
     _players.remove(this);
     if (identical(_activePlayer, this)) _activePlayer = null;
     _controller?.dispose();
+    _feedService.close();
     super.dispose();
   }
 
