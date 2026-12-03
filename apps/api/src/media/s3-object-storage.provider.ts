@@ -70,8 +70,14 @@ export class S3ObjectStorageProvider implements ObjectStorageProvider {
     };
   }
 
-  createDownloadUrl(input: { bucket: string; key: string; expiresIn: number }): Promise<string> {
-    const command = new GetObjectCommand({ Bucket: input.bucket, Key: input.key });
+  createDownloadUrl(input: { bucket: string; key: string; expiresIn: number; responseContentDisposition?: string }): Promise<string> {
+    const command = new GetObjectCommand({
+      Bucket: input.bucket,
+      Key: input.key,
+      ...(input.responseContentDisposition
+        ? { ResponseContentDisposition: input.responseContentDisposition }
+        : {}),
+    });
     return getSignedUrl(this.s3(), command, { expiresIn: input.expiresIn });
   }
 }

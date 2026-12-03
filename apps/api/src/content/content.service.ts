@@ -185,6 +185,40 @@ export class ContentService {
     return this.presentContentItem(item);
   }
 
+  async createAuthorizedDownload(viewerId: string, contentId: string) {
+    const item = await this.prisma.contentItem.findUnique({
+      where: { id: contentId },
+      include: {
+        author: { select: { id: true, status: true, deletedAt: true } },
+      },
+    });
+    if (
+      !item ||
+      item.status === ContentStatus.ARCHIVED ||
+      item.author.status !== 'ACTIVE' ||
+      item.author.deletedAt
+    ) {
+      throw new NotFoundException('Video not found');
+    }
+    if (item.authorId !== viewerId) {
+      if (item.status !== ContentStatus.PUBLISHED) {
+        throw new NotFoundException('Video not found');
+      }
+      await this.assertCanView(viewerId, item);
+    }
+    if (item.type !== ContentType.VIDEO || !item.mediaObjectKey) {
+      throw new NotFoundException('Video not found');
+    }
+    if (item.authorId !== viewerId && !item.allowDownloads) {
+      throw new ForbiddenException('The creator has disabled downloads');
+    }
+
+    return this.media.createContentDownloadUrl(
+      item.authorId,
+      item.mediaObjectKey,
+    );
+  }
+
   async update(authorId: string, contentId: string, input: UpdateContentDto) {
     const item = await this.prisma.contentItem.findUnique({ where: { id: contentId } });
     if (!item || item.authorId !== authorId || item.status === ContentStatus.ARCHIVED) {
