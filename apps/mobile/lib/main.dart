@@ -356,7 +356,7 @@ class _WinnaHomeScreenState extends State<_WinnaHomeScreen> with WidgetsBindingO
           builder: (_) => profile_detail.WinnaContentDetailScreen(
             profileService: profileService,
             contentId: target['contentId'].toString(),
-            onRequireAuth: widget.ensureSignedIn,
+            onRequireAuth: _ensureSignedIn,
             openCommentsOnLoad: true,
             focusCommentId: target['rootCommentId']?.toString(),
           ),
@@ -3051,7 +3051,7 @@ class _WatchVideoPageState extends State<_WatchVideoPage>
                               builder: (_) => WinnaPublicProfileScreen(
                                 profileService: profileService,
                                 username: username,
-                                onRequireAuth: _ensureSignedIn,
+                                onRequireAuth: widget.ensureSignedIn,
                               ),
                             ));
                           } finally {
