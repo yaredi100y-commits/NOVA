@@ -245,6 +245,7 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
       }
       if (mounted && generation == _playbackGeneration) {
         if (error.toString().contains('permission to watch')) {
+          _userPaused = true;
           _pause(release: true);
           if (mounted) setState(() => _error = 'You do not have permission to watch this video.');
         } else {
