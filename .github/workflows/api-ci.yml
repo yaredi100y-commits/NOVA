@@ -1,4 +1,4 @@
-name: NOVA API CI
+name: WINNA API CI
 
 on:
   workflow_dispatch:
