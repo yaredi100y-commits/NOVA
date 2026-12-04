@@ -188,9 +188,7 @@ async function main() {
     if (!detailResponse.ok) return null;
     const detail = await detailResponse.json();
     assert.match(String(detail.Subject || ''), /verify your WINNA email/i);
-    assert.doesNotMatch(String(detail.Subject || ''), /WINNA/i);
     assert.match(String(detail.Text || ''), /WINNA security code/i);
-    assert.doesNotMatch(String(detail.Text || ''), /WINNA/i);
     const match = String(detail.Text || '').match(/security code is (\d{6})/i);
     return match?.[1] || null;
   }, 'registration verification email');
