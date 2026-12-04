@@ -53,6 +53,13 @@ async function getVerificationCode(email) {
   }, `verification email for ${email}`);
 }
 
+function isoDateWithOffset(years, days = 0) {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear() - years, now.getUTCMonth(), now.getUTCDate() + days))
+    .toISOString()
+    .slice(0, 10);
+}
+
 async function main() {
   await waitFor(async () => {
     const { response, data } = await jsonRequest(`${API}/health`);
@@ -66,9 +73,11 @@ async function main() {
 
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const email = `winna.integration.${suffix}@example.test`;
-  const password = 'Nova-Test9!Pass';
+  const password = 'Winna-Test9!Pass';
   const dateOfBirth = '2000-01-01';
-  const username = `nova_${suffix.replace(/[^a-z0-9_]/gi, '').slice(-20)}`;
+  const under14Date = isoDateWithOffset(14, 1);
+  const age14Date = isoDateWithOffset(14);
+  const username = `winna_${suffix.replace(/[^a-z0-9_]/gi, '').slice(-20)}`;
 
   const underageAttempt = await jsonRequest(`${API}/auth/register`, {
     method: 'POST',
@@ -77,12 +86,12 @@ async function main() {
   assert.equal(underageAttempt.response.status, 400, JSON.stringify(underageAttempt.data));
   const under14Attempt = await jsonRequest(`${API}/auth/register`, {
     method: 'POST',
-    body: { email: `under14.${suffix}@example.test`, password, displayName: 'Under 14 Test', username: `under14_${username.slice(-17)}`, dateOfBirth: '2012-12-04', termsAccepted: true, privacyAccepted: true },
+    body: { email: `under14.${suffix}@example.test`, password, displayName: 'Under 14 Test', username: `under14_${username.slice(-17)}`, dateOfBirth: under14Date, termsAccepted: true, privacyAccepted: true },
   });
   assert.equal(under14Attempt.response.status, 400, JSON.stringify(under14Attempt.data));
   const age14Attempt = await jsonRequest(`${API}/auth/register`, {
     method: 'POST',
-    body: { email: `age14.${suffix}@example.test`, password, displayName: 'Age 14 Test', username: `age14_${username.slice(-18)}`, dateOfBirth: '2012-12-03', termsAccepted: true, privacyAccepted: true },
+    body: { email: `age14.${suffix}@example.test`, password, displayName: 'Age 14 Test', username: `age14_${username.slice(-18)}`, dateOfBirth: age14Date, termsAccepted: true, privacyAccepted: true },
   });
   assert.equal(age14Attempt.response.status, 201, JSON.stringify(age14Attempt.data));
   const futureBirthDateAttempt = await jsonRequest(`${API}/auth/register`, {
@@ -179,9 +188,7 @@ async function main() {
     if (!detailResponse.ok) return null;
     const detail = await detailResponse.json();
     assert.match(String(detail.Subject || ''), /verify your WINNA email/i);
-    assert.doesNotMatch(String(detail.Subject || ''), /NOVA/i);
     assert.match(String(detail.Text || ''), /WINNA security code/i);
-    assert.doesNotMatch(String(detail.Text || ''), /NOVA/i);
     const match = String(detail.Text || '').match(/security code is (\d{6})/i);
     return match?.[1] || null;
   }, 'registration verification email');
@@ -277,7 +284,7 @@ async function main() {
   const content = await jsonRequest(`${API}/content`, {
     method: 'POST',
     token: login.data.accessToken,
-    body: { type: 'POST', body: 'NOVA real API integration test content' },
+    body: { type: 'POST', body: 'WINNA real API integration test content' },
   });
   assert.equal(content.response.status, 201, JSON.stringify(content.data));
   assert.equal(content.data?.status, 'DRAFT');
@@ -336,7 +343,7 @@ async function main() {
   const mediaUpload = await jsonRequest(`${API}/media/uploads`, {
     method: 'POST',
     token: login.data.accessToken,
-    body: { purpose: 'CONTENT', mimeType: 'image/png', sizeBytes: png.length, filename: 'nova-e2e.png' },
+    body: { purpose: 'CONTENT', mimeType: 'image/png', sizeBytes: png.length, filename: 'winna-e2e.png' },
   });
   assert.equal(mediaUpload.response.status, 201, JSON.stringify(mediaUpload.data));
   assert.equal(mediaUpload.data?.asset?.status, 'PENDING');

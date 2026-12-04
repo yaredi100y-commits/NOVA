@@ -1,4 +1,4 @@
-# NOVA registration load test
+# WINNA registration load test
 
 This k6 scenario sends one registration request from each virtual user, with 1,000 virtual users by default. It is designed to test a near-simultaneous signup burst, not sustained traffic or a million concurrent sessions.
 
@@ -37,7 +37,7 @@ The script reports HTTP failure rate, successful registration rate, and registra
 - Less than 1% HTTP request failures.
 - Registration p95 latency below 5 seconds.
 
-These are test targets, not claims about current NOVA capacity. Record API replica count, Prisma pool limit, PostgreSQL CPU/memory, PostgreSQL active connections, Redis latency, load-generator resources, and k6 summary with every run. If a threshold fails, inspect those metrics before increasing replicas or pool sizes.
+These are test targets, not claims about current WINNA capacity. Record API replica count, Prisma pool limit, PostgreSQL CPU/memory, PostgreSQL active connections, Redis latency, load-generator resources, and k6 summary with every run. If a threshold fails, inspect those metrics before increasing replicas or pool sizes.
 
 A successful 1,000-registration burst does not prove support for one million concurrent users. That requires separate staged tests for authenticated reads, writes, feeds, media traffic, and mixed workloads.
 
@@ -83,7 +83,7 @@ k6 run -e PROFILE=one_million \
 
 At 1,000,000 VUs and 10 seconds of think time, this simple health-check workload can still generate roughly 100,000 requests/second. Tune think time and workload mix to observed product behaviour. A VU is an active test execution, not a registered account or proof of a million real users.
 
-The one-million profile is a test plan, not evidence that NOVA currently supports one million concurrent users. Do not start it until generator fleet sizing, database connection budgets, Redis capacity, network egress, observability retention, and rollback/stop procedures are reviewed.
+The one-million profile is a test plan, not evidence that WINNA currently supports one million concurrent users. Do not start it until generator fleet sizing, database connection budgets, Redis capacity, network egress, observability retention, and rollback/stop procedures are reviewed.
 
 For every run record the commit SHA, image digests, test region, generator count/sizes, VU ramp, think time, request rate, p50/p95/p99 latency, error rate, API CPU/memory/replica count, PostgreSQL connections/latency/locks, Redis CPU/memory/latency, BullMQ backlog/throughput, and Nginx upstream errors.
 

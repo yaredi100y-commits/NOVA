@@ -185,7 +185,7 @@ export class MediaProcessor {
       throw new Error('Media processing claim was not acquired');
     }
 
-    const dir = await fs.mkdtemp(join(tmpdir(), 'nova-media-'));
+    const dir = await fs.mkdtemp(join(tmpdir(), 'winna-media-'));
     const source = join(dir, 'source');
     const generatedOutputKeys: string[] = [];
     try {

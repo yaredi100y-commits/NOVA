@@ -6,7 +6,7 @@ const accessToken = process.env.WHATSAPP_ACCESS_TOKEN || '';
 const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID || '';
 const recipient = process.env.WHATSAPP_RECIPIENT || '';
 const graphVersion = process.env.WHATSAPP_GRAPH_VERSION || 'v27.0';
-const templateName = process.env.WHATSAPP_ALERT_TEMPLATE || 'nova_alert_notification';
+const templateName = process.env.WHATSAPP_ALERT_TEMPLATE || 'winna_alert_notification';
 const templateLanguage = process.env.WHATSAPP_TEMPLATE_LANGUAGE || 'en_US';
 const graphApiBaseUrl = process.env.WHATSAPP_GRAPH_API_BASE_URL || 'https://graph.facebook.com';
 const graphApiUrl = new URL(graphApiBaseUrl);
@@ -29,7 +29,7 @@ function summarize(payload) {
     const annotations = alert.annotations || {};
     const state = String(alert.status || payload.status || 'unknown').toUpperCase();
     const severity = String(labels.severity || 'info').toUpperCase();
-    const name = String(labels.alertname || 'NOVA alert');
+    const name = String(labels.alertname || 'WINNA alert');
     const detail = String(annotations.summary || annotations.description || 'No description');
     return `${state} [${severity}] ${name}: ${detail}`.slice(0, 900);
   }).join('\n');
@@ -40,7 +40,7 @@ async function sendWhatsApp(payload) {
     throw new Error('WhatsApp credentials are not fully configured');
   }
 
-  const bodyText = summarize(payload) || 'NOVA monitoring notification';
+  const bodyText = summarize(payload) || 'WINNA monitoring notification';
   const response = await fetch(new URL(`/${graphVersion}/${encodeURIComponent(phoneNumberId)}/messages`, graphApiUrl), {
     method: 'POST',
     headers: {
@@ -111,5 +111,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(port, '0.0.0.0', () => {
-  console.log(`NOVA WhatsApp alert bridge listening on ${port}`);
+  console.log(`WINNA WhatsApp alert bridge listening on ${port}`);
 });

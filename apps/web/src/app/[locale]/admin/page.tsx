@@ -148,10 +148,10 @@ export default function AdminDashboardPage() {
   const activeData = data[active];
 
   return (
-    <main className="nova-admin">
+    <main className="winna-admin">
       <style>{`
         * { box-sizing: border-box; }
-        .nova-admin { min-height: 100vh; padding: 32px; color: #edf2ff; background: #080d19; font-family: Arial, sans-serif; }
+        .winna-admin { min-height: 100vh; padding: 32px; color: #edf2ff; background: #080d19; font-family: Arial, sans-serif; }
         .admin-shell { max-width: 1180px; margin: 0 auto; }
         .admin-top { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:28px; }
         .admin-brand { display:flex; align-items:center; gap:12px; }
@@ -186,7 +186,7 @@ export default function AdminDashboardPage() {
         .user-action { border:1px solid #42516c; border-radius:8px; background:#17243a; color:#dce8fa; padding:8px 10px; cursor:pointer; }
         .user-action:disabled { opacity:.5; cursor:wait; }
         .users-paging { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:14px; color:#9eabc2; font-size:13px; }
-        @media(max-width:760px) { .nova-admin { padding:18px; } .admin-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .admin-title { font-size:23px; } }
+        @media(max-width:760px) { .winna-admin { padding:18px; } .admin-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .admin-title { font-size:23px; } }
         @media(max-width:420px) { .admin-grid { grid-template-columns:1fr 1fr; gap:9px; } .admin-stat { padding:13px; } .admin-stat strong { font-size:23px; } }
       `}</style>
 
@@ -195,7 +195,7 @@ export default function AdminDashboardPage() {
           <div className="admin-brand">
             <div className="admin-mark">N</div>
             <div>
-              <div className="admin-kicker">NOVA • CONTROL CENTER</div>
+              <div className="admin-kicker">WINNA • CONTROL CENTER</div>
               <h1 className="admin-title">Admin Dashboard</h1>
             </div>
           </div>

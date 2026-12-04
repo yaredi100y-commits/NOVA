@@ -46,28 +46,28 @@ export class HttpMetricsService {
 
   render(): string {
     const lines = [
-      '# HELP nova_http_requests_total Total HTTP requests grouped by method, route and status class',
-      '# TYPE nova_http_requests_total counter',
-      '# HELP nova_http_request_duration_seconds HTTP request duration in seconds',
-      '# TYPE nova_http_request_duration_seconds histogram',
+      '# HELP winna_http_requests_total Total HTTP requests grouped by method, route and status class',
+      '# TYPE winna_http_requests_total counter',
+      '# HELP winna_http_request_duration_seconds HTTP request duration in seconds',
+      '# TYPE winna_http_request_duration_seconds histogram',
     ];
 
-    lines.push('# HELP nova_security_events_total Aggregated security events by bounded event and reason labels');
-    lines.push('# TYPE nova_security_events_total counter');
+    lines.push('# HELP winna_security_events_total Aggregated security events by bounded event and reason labels');
+    lines.push('# TYPE winna_security_events_total counter');
     for (const [key, count] of this.securityEvents.entries()) {
       const [eventType, reason] = key.split(':');
-      lines.push(`nova_security_events_total{event_type=\"${eventType}\",reason=\"${reason}\"} ${count}`);
+      lines.push(`winna_security_events_total{event_type=\"${eventType}\",reason=\"${reason}\"} ${count}`);
     }
 
     for (const metric of this.requests.values()) {
       const labels = `method="${this.escapeLabel(metric.method)}",route="${this.escapeLabel(metric.route)}",status_class="${metric.statusCode}"`;
-      lines.push(`nova_http_requests_total{${labels}} ${metric.count}`);
+      lines.push(`winna_http_requests_total{${labels}} ${metric.count}`);
       this.boundaries.forEach((boundary, index) => {
-        lines.push(`nova_http_request_duration_seconds_bucket{${labels},le="${boundary}"} ${metric.buckets[index]}`);
+        lines.push(`winna_http_request_duration_seconds_bucket{${labels},le="${boundary}"} ${metric.buckets[index]}`);
       });
-      lines.push(`nova_http_request_duration_seconds_bucket{${labels},le="+Inf"} ${metric.count}`);
-      lines.push(`nova_http_request_duration_seconds_sum{${labels}} ${metric.durationSum}`);
-      lines.push(`nova_http_request_duration_seconds_count{${labels}} ${metric.count}`);
+      lines.push(`winna_http_request_duration_seconds_bucket{${labels},le="+Inf"} ${metric.count}`);
+      lines.push(`winna_http_request_duration_seconds_sum{${labels}} ${metric.durationSum}`);
+      lines.push(`winna_http_request_duration_seconds_count{${labels}} ${metric.count}`);
     }
 
     return lines.join(String.fromCharCode(10)) + String.fromCharCode(10);

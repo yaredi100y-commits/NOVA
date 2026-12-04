@@ -2,13 +2,13 @@
 
 ## Integration boundaries
 
-NOVA has its own Advertising Engine for campaigns sold to NOVA advertisers. Google monetization is a separate demand/provider integration; it must not bypass NOVA campaign review, accounting, or security controls.
+WINNA has its own Advertising Engine for campaigns sold to WINNA advertisers. Google monetization is a separate demand/provider integration; it must not bypass WINNA campaign review, accounting, or security controls.
 
 | Surface | Google product / SDK | Intended role |
 | --- | --- | --- |
 | Android and iOS apps | Google Mobile Ads Flutter plugin (AdMob or Ad Manager inventory) | Request and render approved mobile ad units |
 | Web | Google Publisher Tag (GPT) with Google Ad Manager | Request and render web inventory |
-| Campaigns bought by NOVA | Google Ads API (separate future integration) | Manage Google Ads campaigns; it is not an ad-serving SDK |
+| Campaigns bought by WINNA | Google Ads API (separate future integration) | Manage Google Ads campaigns; it is not an ad-serving SDK |
 
 Google's Flutter Mobile Ads plugin supports Android and iOS, not Flutter Web. Web inventory must use GPT. Ad Manager is intended for publishers that need direct-sold inventory and multiple demand sources; AdMob is the simpler mobile app monetization starting point.
 
@@ -23,7 +23,7 @@ Google's Flutter Mobile Ads plugin supports Android and iOS, not Flutter Web. We
 ## Required setup by an authorized business administrator
 
 1. Confirm the legal publisher/business owner and the adult account administrator responsible for Google publisher accounts, payments, tax details, and policy acceptance.
-2. Create/verify the publisher account(s), add the NOVA website and Android/iOS apps, and complete Google's app/site review requirements.
+2. Create/verify the publisher account(s), add the WINNA website and Android/iOS apps, and complete Google's app/site review requirements.
 3. Set the Ad Manager network currency and time zone carefully before creating the first order; Google notes these settings can become locked after the first order.
 4. Create inventory units and copy the exact publisher network code, web ad unit path, Android/iOS app IDs, and platform-specific ad unit IDs.
 5. Configure the applicable privacy and consent flow (including UMP where required). Do not request personalized ads before the required consent state is available. Provide a non-personalized/limited-ad path where appropriate.
@@ -44,14 +44,14 @@ The API example file lists only non-secret identifiers and feature flags:
 
 These placeholders are not read by the runtime yet. Adding them does not activate ads. The next implementation step is to add typed configuration validation, the consent-aware mobile SDK adapter, and a client-only GPT component that loads only after the relevant consent/policy gate.
 
-## NOVA ad placement and safety rules
+## WINNA ad placement and safety rules
 
 - Reserve clearly labeled ad placements; never disguise ads as user posts or messages.
 - Do not place ads in authentication, payment, safety, or sensitive account workflows.
 - Avoid intrusive full-screen formats and unexpected navigation.
 - Do not infer or target sensitive traits. Use contextual placement and coarse, permitted settings only.
 - Enforce frequency caps and an emergency kill switch before enabling production traffic.
-- Keep provider reporting separate from NOVA's advertiser billing ledger; reconcile only using documented provider reports.
+- Keep provider reporting separate from WINNA's advertiser billing ledger; reconcile only using documented provider reports.
 - Record provider, placement, request/response status, and aggregate metrics without storing unnecessary personal data.
 
 ## Official documentation

@@ -60,7 +60,7 @@ import { LiveSessionsModule } from './live/live-sessions.module';
           if (
             !databaseUrl.startsWith('postgresql://') ||
             !database.password ||
-            database.password === 'nova_dev_only' ||
+            database.password === 'winna_dev_only' ||
             !['require', 'verify-ca', 'verify-full'].includes(database.searchParams.get('sslmode') ?? '')
           ) {
             throw new Error('Production DATABASE_URL must use a unique password and require TLS');

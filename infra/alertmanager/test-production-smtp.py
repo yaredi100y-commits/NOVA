@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Send one explicitly requested production SMTP verification email.
 
-This script sends a real email. Run it only with an authorized NOVA
+This script sends a real email. Run it only with an authorized WINNA
 operations mailbox and SMTP account configured in the deployment environment.
 It never prints credentials.
 """
@@ -39,13 +39,13 @@ def main() -> None:
         raise SystemExit("SMTP_USER and SMTP_PASSWORD must both be set, or both be empty")
 
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
-    marker = f"NOVA_PRODUCTION_SMTP_TEST_{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
+    marker = f"WINNA_PRODUCTION_SMTP_TEST_{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
     message = EmailMessage()
-    message["Subject"] = f"[NOVA SMTP TEST] Delivery verification {stamp}"
+    message["Subject"] = f"[WINNA SMTP TEST] Delivery verification {stamp}"
     message["From"] = sender
     message["To"] = recipient
     message.set_content(
-        "This is a one-time NOVA production SMTP verification message.\n\n"
+        "This is a one-time WINNA production SMTP verification message.\n\n"
         f"Verification marker: {marker}\n"
         f"Sent at: {stamp}\n\n"
         "If you received this message, the configured SMTP path can deliver "

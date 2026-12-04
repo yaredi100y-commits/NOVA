@@ -1,4 +1,4 @@
-name: NOVA Mobile CI
+name: WINNA Mobile CI
 
 on:
   push:

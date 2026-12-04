@@ -1,4 +1,4 @@
-# NOVA Content & Publishing Foundation
+# WINNA Content & Publishing Foundation
 
 All routes require an authenticated, active account.
 

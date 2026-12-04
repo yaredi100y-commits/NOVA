@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nova_mobile/features/feed/data/watch_playback_progress_tracker.dart';
+import 'package:winna_mobile/features/feed/data/watch_playback_progress_tracker.dart';
 
 void main() {
   group('WatchPlaybackProgressTracker', () {

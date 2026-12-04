@@ -16,7 +16,7 @@ class WinnaAuthScreen extends StatefulWidget {
   State<WinnaAuthScreen> createState() => _WinnaAuthScreenState();
 }
 
-enum _AuthMode { login, signupOptions, register, verify, completeProfile, enterNova, forgot, reset }
+enum _AuthMode { login, signupOptions, register, verify, completeProfile, enterWinna, forgot, reset }
 
 class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
   final _formKey = GlobalKey<FormState>();
@@ -200,7 +200,7 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
       }
       if (!mounted) return;
       setState(() {
-        _mode = _AuthMode.enterNova;
+        _mode = _AuthMode.enterWinna;
         _notice = saveBio ? 'Your profile details have been saved.' : 'You can complete your profile later from Profile.';
       });
     } catch (error) {
@@ -269,14 +269,14 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
     final isSignupOptions = _mode == _AuthMode.signupOptions;
     final isVerify = _mode == _AuthMode.verify;
     final isCompleteProfile = _mode == _AuthMode.completeProfile;
-    final isEnterNova = _mode == _AuthMode.enterNova;
+    final isEnterWinna = _mode == _AuthMode.enterWinna;
     final isForgot = _mode == _AuthMode.forgot;
     final isReset = _mode == _AuthMode.reset;
     final isLogin = _mode == _AuthMode.login;
     final registrationDetailsStep = isRegister && _registrationStep == 0;
     final registrationSecurityStep = isRegister && _registrationStep == 1;
     final title = isSignupOptions ? 'Create your WINNA account'
-        : isEnterNova ? 'You are ready for WINNA'
+        : isEnterWinna ? 'You are ready for WINNA'
         : isCompleteProfile ? 'Complete your profile'
         : isVerify ? 'Verify your email'
         : isRegister ? 'Create your WINNA account'
@@ -301,7 +301,7 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
               const SizedBox(height: 8),
               Text(
                 isSignupOptions ? 'Email is the main signup method. You can also choose another sign-in method when it is available.'
-                : isEnterNova ? 'Your PERSONAL account is ready. You can now enter WINNA.'
+                : isEnterWinna ? 'Your PERSONAL account is ready. You can now enter WINNA.'
                 : isCompleteProfile ? 'Add a short bio if you like. You can skip this and add a profile photo or more details later.'
                 : isVerify ? 'Enter the six-digit code sent to your email address.'
                 : isReset ? 'Enter the code sent to your email and your new password.'
@@ -311,7 +311,7 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                 textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54),
               ),
               const SizedBox(height: 24),
-              if (isRegister || isVerify || isCompleteProfile || isEnterNova) ...[
+              if (isRegister || isVerify || isCompleteProfile || isEnterWinna) ...[
                 Text(isRegister ? 'Step ${_registrationStep + 1} of 5' : isVerify ? 'Step 3 of 5' : isCompleteProfile ? 'Step 4 of 5' : 'Step 5 of 5', textAlign: TextAlign.center,
                   style: const TextStyle(color: _authBlue, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 14),
@@ -406,7 +406,7 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                   validator: (v) => RegExp(r'^\d{6}$').hasMatch(v?.trim() ?? '')
                     ? null : 'Enter the six-digit code.'),
               ],
-              if (registrationSecurityStep || (!isRegister && !isVerify && !isCompleteProfile && !isEnterNova && !isForgot)) ...[
+              if (registrationSecurityStep || (!isRegister && !isVerify && !isCompleteProfile && !isEnterWinna && !isForgot)) ...[
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _password, obscureText: _hidePassword,
@@ -470,7 +470,7 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
               if (!isSignupOptions) FilledButton(
                 onPressed: _busy ? null : (isVerify ? _verify
                   : isCompleteProfile ? () => _finishProfile(saveBio: true)
-                  : isEnterNova ? () => Navigator.of(context).pop(true)
+                  : isEnterWinna ? () => Navigator.of(context).pop(true)
                   : registrationDetailsStep ? () {
                     if (_formKey.currentState!.validate()) {
                       if (_dateOfBirth == null) {
@@ -485,7 +485,7 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 15)),
                 child: _busy
                   ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : Text(isEnterNova ? 'Enter WINNA' : isCompleteProfile ? 'Save and continue' : isVerify ? 'Verify email' : registrationDetailsStep ? 'Continue' : isRegister ? 'Create account'
+                  : Text(isEnterWinna ? 'Enter WINNA' : isCompleteProfile ? 'Save and continue' : isVerify ? 'Verify email' : registrationDetailsStep ? 'Continue' : isRegister ? 'Create account'
                     : isForgot ? 'Send reset code' : isReset ? 'Update password' : 'Log in'),
               ),
               const SizedBox(height: 12),
@@ -496,7 +496,7 @@ class _WinnaAuthScreenState extends State<WinnaAuthScreen> {
               if (registrationSecurityStep)
                 TextButton(onPressed: _busy ? null : () => setState(() { _registrationStep = 0; _error = null; _notice = null; }),
                   child: const Text('Back to details')),
-              if (!isVerify && !isCompleteProfile && !isEnterNova && !isForgot && !isReset)
+              if (!isVerify && !isCompleteProfile && !isEnterWinna && !isForgot && !isReset)
                 TextButton(onPressed: _busy ? null : () => setState(() {
                   _mode = isLogin ? _AuthMode.signupOptions : _AuthMode.login;
                   _registrationStep = 0; _error = null; _notice = null;

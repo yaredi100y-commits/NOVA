@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 ALERTMANAGER = "http://127.0.0.1:9093"
 MAILPIT = "http://127.0.0.1:8025"
 RECIPIENT = "ops@example.invalid"
-MARKER = "NOVA_EMAIL_E2E_SMTP_DELIVERY"
+MARKER = "WINNA_EMAIL_E2E_SMTP_DELIVERY"
 
 
 def request(url, method="GET", payload=None):
@@ -48,7 +48,7 @@ def main():
     now = datetime.now(timezone.utc)
     alert = {
         "labels": {
-            "alertname": "NOVAEmailDeliveryE2E",
+            "alertname": "WINNAEmailDeliveryE2E",
             "severity": "warning",
             "instance": "github-actions",
         },
@@ -58,7 +58,7 @@ def main():
         },
         "startsAt": now.isoformat(),
         "endsAt": (now + timedelta(minutes=5)).isoformat(),
-        "generatorURL": "https://github.com/yaredi100y-commits/NOVA/actions",
+        "generatorURL": "https://github.com/yaredi100y-commits/WINNA/actions",
     }
     status, _ = request(f"{ALERTMANAGER}/api/v2/alerts", "POST", [alert])
     if status not in (200, 202):
@@ -70,7 +70,7 @@ def main():
             _, result = request(f"{MAILPIT}/api/v1/messages?limit=50")
             for summary in (result or {}).get("messages", []):
                 subject = summary.get("Subject", "")
-                if "NOVAEmailDeliveryE2E" not in subject:
+                if "WINNAEmailDeliveryE2E" not in subject:
                     continue
                 _, message = request(
                     f"{MAILPIT}/api/v1/message/{summary['ID']}"

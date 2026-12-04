@@ -37,7 +37,7 @@ export class HealthController implements OnModuleDestroy {
   getHealth() {
     return {
       status: 'ok',
-      service: 'nova-api',
+      service: 'winna-api',
       timestamp: new Date().toISOString(),
     };
   }
@@ -47,7 +47,7 @@ export class HealthController implements OnModuleDestroy {
   getLiveness() {
     return {
       status: 'ok',
-      service: 'nova-api',
+      service: 'winna-api',
       uptime_seconds: Math.floor(process.uptime()),
     };
   }
@@ -77,12 +77,12 @@ export class HealthController implements OnModuleDestroy {
     const ready = Object.values(checks).every((status) => status === 'ok');
     if (!ready) {
       throw new HttpException(
-        { status: 'not_ready', service: 'nova-api', checks },
+        { status: 'not_ready', service: 'winna-api', checks },
         HttpStatus.SERVICE_UNAVAILABLE,
       );
     }
 
-    return { status: 'ready', service: 'nova-api', checks };
+    return { status: 'ready', service: 'winna-api', checks };
   }
 
   @SkipRateLimit()
@@ -91,21 +91,21 @@ export class HealthController implements OnModuleDestroy {
   async getMetrics(): Promise<string> {
     const memory = process.memoryUsage();
     const processMetrics = [
-      '# HELP nova_process_uptime_seconds Process uptime in seconds',
-      '# TYPE nova_process_uptime_seconds gauge',
-      `nova_process_uptime_seconds{service="nova-api"} ${process.uptime()}`,
-      '# HELP nova_process_resident_memory_bytes Resident memory in bytes',
-      '# TYPE nova_process_resident_memory_bytes gauge',
-      `nova_process_resident_memory_bytes{service="nova-api"} ${memory.rss}`,
-      '# HELP nova_process_heap_used_bytes Node.js heap used in bytes',
-      '# TYPE nova_process_heap_used_bytes gauge',
-      `nova_process_heap_used_bytes{service="nova-api"} ${memory.heapUsed}`,
+      '# HELP winna_process_uptime_seconds Process uptime in seconds',
+      '# TYPE winna_process_uptime_seconds gauge',
+      `winna_process_uptime_seconds{service="winna-api"} ${process.uptime()}`,
+      '# HELP winna_process_resident_memory_bytes Resident memory in bytes',
+      '# TYPE winna_process_resident_memory_bytes gauge',
+      `winna_process_resident_memory_bytes{service="winna-api"} ${memory.rss}`,
+      '# HELP winna_process_heap_used_bytes Node.js heap used in bytes',
+      '# TYPE winna_process_heap_used_bytes gauge',
+      `winna_process_heap_used_bytes{service="winna-api"} ${memory.heapUsed}`,
     ];
     const queueMetrics = [
-      '# HELP nova_bullmq_queue_available Whether a BullMQ queue can be queried',
-      '# TYPE nova_bullmq_queue_available gauge',
-      '# HELP nova_bullmq_jobs Number of jobs by queue and state',
-      '# TYPE nova_bullmq_jobs gauge',
+      '# HELP winna_bullmq_queue_available Whether a BullMQ queue can be queried',
+      '# TYPE winna_bullmq_queue_available gauge',
+      '# HELP winna_bullmq_jobs Number of jobs by queue and state',
+      '# TYPE winna_bullmq_jobs gauge',
     ];
     for (const [name, queue] of [
       ['transactional-email', this.emailQueue],
@@ -113,12 +113,12 @@ export class HealthController implements OnModuleDestroy {
     ] as const) {
       try {
         const counts = await queue.getJobCounts('waiting', 'active', 'completed', 'failed', 'delayed', 'paused');
-        queueMetrics.push(`nova_bullmq_queue_available{queue="${name}"} 1`);
+        queueMetrics.push(`winna_bullmq_queue_available{queue="${name}"} 1`);
         for (const [state, count] of Object.entries(counts)) {
-          queueMetrics.push(`nova_bullmq_jobs{queue="${name}",state="${state}"} ${count}`);
+          queueMetrics.push(`winna_bullmq_jobs{queue="${name}",state="${state}"} ${count}`);
         }
       } catch {
-        queueMetrics.push(`nova_bullmq_queue_available{queue="${name}"} 0`);
+        queueMetrics.push(`winna_bullmq_queue_available{queue="${name}"} 0`);
       }
     }
     return processMetrics.concat(queueMetrics, this.metrics.render().trimEnd().split(String.fromCharCode(10))).join(String.fromCharCode(10)) + String.fromCharCode(10);

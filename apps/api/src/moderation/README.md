@@ -1,4 +1,4 @@
-# NOVA Moderation Foundation
+# WINNA Moderation Foundation
 
 ## User endpoints
 All endpoints require an active authenticated account.

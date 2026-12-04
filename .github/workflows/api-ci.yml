@@ -1,4 +1,4 @@
-name: NOVA API CI
+name: WINNA API CI
 
 on:
   workflow_dispatch:
@@ -23,20 +23,20 @@ jobs:
     env:
       NODE_ENV: test
       PORT: 3000
-      DATABASE_URL: postgresql://nova:ci_only_password@localhost:5432/nova?schema=public&connection_limit=10&pool_timeout=10&connect_timeout=10
+      DATABASE_URL: postgresql://winna:ci_only_password@localhost:5432/winna?schema=public&connection_limit=10&pool_timeout=10&connect_timeout=10
       REDIS_URL: redis://127.0.0.1:6379
-      JWT_ACCESS_SECRET: nova-ci-jwt-secret-at-least-32-bytes-long-2026
-      OTP_HASH_SECRET: nova-ci-otp-secret-at-least-32-bytes-long-2026
+      JWT_ACCESS_SECRET: winna-ci-jwt-secret-at-least-32-bytes-long-2026
+      OTP_HASH_SECRET: winna-ci-otp-secret-at-least-32-bytes-long-2026
       EMAIL_QUEUE_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
       SMTP_HOST: 127.0.0.1
       SMTP_PORT: 1025
       SMTP_SECURE: "false"
-      SMTP_FROM: "NOVA CI <noreply@nova.test>"
-      S3_BUCKET: nova-media
+      SMTP_FROM: "WINNA CI <noreply@winna.test>"
+      S3_BUCKET: winna-media
       S3_REGION: garage
       S3_ENDPOINT: http://127.0.0.1:3900
       S3_ACCESS_KEY_ID: GK00000000000000000000000000000000
-      S3_SECRET_ACCESS_KEY: nova-ci-garage-secret-key-0123456789abcdef0123456789abcdef
+      S3_SECRET_ACCESS_KEY: winna-ci-garage-secret-key-0123456789abcdef0123456789abcdef
       S3_FORCE_PATH_STYLE: "true"
       MEDIA_UPLOAD_URL_TTL_SECONDS: 60
       MEDIA_DOWNLOAD_URL_TTL_SECONDS: 300
@@ -48,13 +48,13 @@ jobs:
       postgres:
         image: postgres:17-alpine
         env:
-          POSTGRES_DB: nova
-          POSTGRES_USER: nova
+          POSTGRES_DB: winna
+          POSTGRES_USER: winna
           POSTGRES_PASSWORD: ci_only_password
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U nova -d nova"
+          --health-cmd "pg_isready -U winna -d winna"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 10
@@ -87,14 +87,14 @@ jobs:
       - name: Start Garage and ClamAV for media E2E
         run: |
           export GARAGE_DEFAULT_ACCESS_KEY=GK00000000000000000000000000000000
-          export GARAGE_DEFAULT_SECRET_KEY=nova-ci-garage-secret-key-0123456789abcdef0123456789abcdef
-          export GARAGE_DEFAULT_BUCKET=nova-media
-          export S3_BUCKET=nova-media
+          export GARAGE_DEFAULT_SECRET_KEY=winna-ci-garage-secret-key-0123456789abcdef0123456789abcdef
+          export GARAGE_DEFAULT_BUCKET=winna-media
+          export S3_BUCKET=winna-media
           docker compose up -d garage clamav
 
           for attempt in $(seq 1 60); do
             if docker compose exec -T garage /garage status >/dev/null 2>&1; then
-              docker compose exec -T garage /garage bucket info nova-media
+              docker compose exec -T garage /garage bucket info winna-media
               break
             fi
             if [ "$attempt" -eq 60 ]; then
@@ -150,16 +150,16 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npm run build
-          node dist/main.js > /tmp/nova-media-worker.log 2>&1 &
-          echo $! > /tmp/nova-media-worker.pid
+          node dist/main.js > /tmp/winna-media-worker.log 2>&1 &
+          echo $! > /tmp/winna-media-worker.pid
           for attempt in $(seq 1 30); do
-            if grep -q 'media_worker_started' /tmp/nova-media-worker.log; then
-              echo "NOVA media worker is ready"
+            if grep -q 'media_worker_started' /tmp/winna-media-worker.log; then
+              echo "WINNA media worker is ready"
               exit 0
             fi
             sleep 1
           done
-          cat /tmp/nova-media-worker.log
+          cat /tmp/winna-media-worker.log
           exit 1
 
       - name: Apply database migrations
@@ -167,19 +167,19 @@ jobs:
 
       - name: Start real API server
         run: |
-          npm run start:prod > /tmp/nova-api.log 2>&1 &
-          echo $! > /tmp/nova-api.pid
+          npm run start:prod > /tmp/winna-api.log 2>&1 &
+          echo $! > /tmp/winna-api.pid
 
       - name: Wait for API readiness
         run: |
           for attempt in $(seq 1 60); do
             if curl --fail --silent http://127.0.0.1:3000/api/v1/health >/dev/null; then
-              echo "NOVA API is ready"
+              echo "WINNA API is ready"
               exit 0
             fi
             sleep 2
           done
-          cat /tmp/nova-api.log
+          cat /tmp/winna-api.log
           exit 1
 
       - name: Run real HTTP integration tests
@@ -187,11 +187,11 @@ jobs:
 
       - name: Show API logs on failure
         if: failure()
-        run: cat /tmp/nova-api.log || true
+        run: cat /tmp/winna-api.log || true
 
       - name: Show media worker logs on failure
         if: failure()
-        run: cat /tmp/nova-media-worker.log || true
+        run: cat /tmp/winna-media-worker.log || true
 
       - name: Show media infrastructure logs on failure
         if: failure()

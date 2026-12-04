@@ -5,14 +5,14 @@ const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 
 async function main() {
-  const userId = process.env.NOVA_BOOTSTRAP_OWNER_USER_ID;
-  const confirmation = process.env.NOVA_BOOTSTRAP_CONFIRM;
+  const userId = process.env.WINNA_BOOTSTRAP_OWNER_USER_ID;
+  const confirmation = process.env.WINNA_BOOTSTRAP_CONFIRM;
 
   if (!userId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)) {
-    throw new Error('Set NOVA_BOOTSTRAP_OWNER_USER_ID to the verified account UUID.');
+    throw new Error('Set WINNA_BOOTSTRAP_OWNER_USER_ID to the verified account UUID.');
   }
   if (confirmation !== 'GRANT_PLATFORM_OWNER') {
-    throw new Error('Explicit confirmation missing. Set NOVA_BOOTSTRAP_CONFIRM=GRANT_PLATFORM_OWNER.');
+    throw new Error('Explicit confirmation missing. Set WINNA_BOOTSTRAP_CONFIRM=GRANT_PLATFORM_OWNER.');
   }
 
   await prisma.$transaction(async (tx) => {

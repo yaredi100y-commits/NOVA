@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:audioplayers/audioplayers.dart';
-import 'package:nova_mobile/features/feed/data/public_feed_service.dart';
+import 'package:winna_mobile/features/feed/data/public_feed_service.dart';
 import '../data/winna_content_detail_service.dart';
 
 const _detailBlue = Color(0xFF20BFFF);

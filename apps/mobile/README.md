@@ -10,7 +10,7 @@ The mobile app includes the official `google_mobile_ads` Flutter plugin and a co
 - It displays any required consent form and checks Google's `canRequestAds()` result.
 - It initializes Mobile Ads only when the feature flag is enabled and UMP permits ad requests.
 - The service exposes whether a privacy-options entry point is required, and a method to open that form.
-- `lib/widgets/nova_google_test_banner.dart` provides a reusable, consent-gated test banner using Google's official Android/iOS sample banner unit IDs only.
+- `lib/widgets/winna_google_test_banner.dart` provides a reusable, consent-gated test banner using Google's official Android/iOS sample banner unit IDs only.
 - The test banner is not yet mounted on a production screen. Ads remain disabled by default, so the default app makes no ad requests or displays ad inventory.
 
 ### Feature flag
@@ -18,7 +18,7 @@ The mobile app includes the official `google_mobile_ads` Flutter plugin and a co
 The default build leaves Google Ads disabled. Only enable it after an authorized business administrator has created the publisher apps, configured privacy messages, and added the platform-specific AdMob App IDs to the native project:
 
 ```sh
-flutter run --dart-define=NOVA_GOOGLE_ADS_ENABLED=true
+flutter run --dart-define=WINNA_GOOGLE_ADS_ENABLED=true
 ```
 
 The Android `com.google.android.gms.ads.APPLICATION_ID` manifest entry and iOS `GADApplicationIdentifier` Info.plist entry are required before SDK initialization. The publishing identifiers selected for both platforms are `com.winnagroup.winna` (Android applicationId and iOS bundle identifier). The native project workflow generates both platform folders and applies the `WINNA` display name. Verify the generated Gradle and Xcode settings in CI before using this identifier in store submissions. Do not enable the flag in a release build until those platform files and the CMP configuration are complete.
