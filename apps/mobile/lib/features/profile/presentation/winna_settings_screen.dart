@@ -70,7 +70,7 @@ class WinnaSettingsScreen extends StatelessWidget {
             _infoItem(Icons.account_balance_wallet_outlined, 'Wallet & Coins',
               'Coin balance, gifts and transaction history.'),
             _item(context, Icons.shield_outlined, 'Account Security',
-              'Manage signed-in devices and password.', _openAccountSecurity),
+              'Manage signed-in devices and password.', () => _openAccountSecurity(context)),
             _infoItem(Icons.help_outline, 'Help & Support',
               'Get help with your WINNA account.'),
           ]),
@@ -153,7 +153,7 @@ class WinnaSettingsScreen extends StatelessWidget {
     subtitle: Text(subtitle),
   );
 
-  Future<void> _openAccountSecurity() async {
+  Future<void> _openAccountSecurity(BuildContext context) async {
     final signedOut = await onAccountSecurity();
     if (signedOut == true && context.mounted) Navigator.of(context).pop(true);
   }
