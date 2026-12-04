@@ -5,10 +5,14 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/mobile-native-platforms.yml'
+  pull_request:
+    paths:
+      - '.github/workflows/mobile-native-platforms.yml'
+      - 'apps/mobile/**'
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   generate-and-validate:
@@ -18,7 +22,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          persist-credentials: true
+          persist-credentials: false
+
+      - name: Select Xcode with Swift 6.2 support
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26.2'
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -72,31 +81,30 @@ jobs:
 
       - name: Validate iOS build without code signing
         working-directory: apps/mobile
-        run: flutter build ios --no-codesign
-
-      - name: Commit generated native projects
+        shell: bash
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add apps/mobile/android apps/mobile/ios
-          if git diff --cached --quiet; then
-            echo "Native platform files are already up to date."
-            exit 0
-          fi
-          git commit -m "build(mobile): add WINNA Android and iOS native projects"
-          # Flutter/Xcode may leave workspace changes after validation.
-          # Keep the committed native project snapshot and clear only
-          # remaining uncommitted/untracked workspace changes before rebasing.
-          git reset --hard HEAD
-          git clean -fd
-          for attempt in 1 2 3 4 5; do
-            git fetch origin main
-            git rebase origin/main
-            if git push origin HEAD:main; then
-              echo "Native platform projects committed to main."
+          # Retry transient Xcode/SwiftPM project-model failures.
+          for attempt in 1 2 3; do
+            echo "iOS validation attempt ${attempt}/3"
+            if flutter build ios --no-codesign; then
               exit 0
             fi
-            echo "Push attempt ${attempt} failed; retrying after refreshing main."
+            if [ "$attempt" -lt 3 ]; then
+              rm -rf "$HOME/Library/Developer/Xcode/DerivedData"/*
+              sleep 20
+            fi
           done
-          echo "Unable to push native platform projects after 5 attempts."
+          echo "iOS validation failed after three attempts."
           exit 1
+
+      - name: Upload generated native platform projects for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: WINNA-Native-Platform-Projects
+          path: |
+            apps/mobile/android/
+            apps/mobile/ios/
+            apps/mobile/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
