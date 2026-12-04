@@ -36,6 +36,7 @@ import 'package:winna_mobile/features/profile/data/winna_profile_service.dart';
 import 'package:winna_mobile/features/stories/presentation/winna_stories_widgets.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_edit_profile_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_settings_screen.dart';
+import 'package:winna_mobile/features/profile/presentation/winna_blocked_accounts_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_privacy_settings_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_personal_details_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_account_permissions_screen.dart';
@@ -4212,6 +4213,11 @@ class _ProfileTabState extends State<_ProfileTab> {
         onWalletCoins: () {
           Navigator.of(context).push(MaterialPageRoute<void>(
             builder: (_) => WinnaWalletScreen(authService: widget.authService),
+          ));
+        },
+        onBlockedAccounts: () {
+          Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => WinnaBlockedAccountsScreen(profileService: _profileService),
           ));
         },
         onAccountPermissions: () {
