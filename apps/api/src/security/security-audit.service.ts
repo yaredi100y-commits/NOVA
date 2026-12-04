@@ -10,7 +10,9 @@ export type SecurityAuditInput = {
     | 'account.session.revoked'
     | 'account.password.reset'
     | 'account.password.changed'
-    | 'account.sessions.revoked';
+    | 'account.sessions.revoked'
+    | 'account.deletion.requested'
+    | 'account.deletion.canceled';
   outcome: 'SUCCESS' | 'DENIED' | 'FAILURE';
   reason?: string;
   subjectId?: string;
