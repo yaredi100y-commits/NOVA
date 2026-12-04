@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import '../data/public_feed_service.dart';
+import '../data/winna_playback_preferences.dart';
 
 /// Plays the Home-feed video that occupies the largest visible area.
 /// Only one feed video can play at a time.
@@ -51,6 +52,8 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
   bool _loading = false;
   bool _userPaused = false;
   bool _soundOn = true;
+  bool _autoplayEnabled = true;
+  bool _preferencesLoaded = false;
   String? _error;
 
   @override
@@ -59,8 +62,25 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
     WidgetsBinding.instance.addObserver(this);
     _feedService = PublicFeedService();
     _players.add(this);
+    _loadPlaybackPreferences();
     widget.scrollController.addListener(_scheduleVisibilityCheck);
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkVisibility());
+  }
+
+  Future<void> _loadPlaybackPreferences() async {
+    try {
+      final preferences = WinnaPlaybackPreferences();
+      final autoplay = await preferences.autoplay;
+      final startMuted = await preferences.startMuted;
+      if (!mounted) return;
+      _autoplayEnabled = autoplay;
+      _soundOn = !startMuted;
+      _preferencesLoaded = true;
+      _scheduleVisibilityCheck();
+    } catch (_) {
+      _preferencesLoaded = true;
+      _scheduleVisibilityCheck();
+    }
   }
 
   @override
@@ -89,7 +109,7 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
   }
 
   void _checkVisibility() {
-    if (!mounted) return;
+    if (!mounted || !_preferencesLoaded) return;
     final renderObject = context.findRenderObject();
     if (renderObject is! RenderBox || !renderObject.hasSize) return;
     final top = renderObject.localToGlobal(Offset.zero).dy;
@@ -104,10 +124,11 @@ class _WinnaHomeFeedVideoState extends State<WinnaHomeFeedVideo>
         ? 0.0
         : visible / renderObject.size.height;
     final shouldPlay = widget.isVisible && fraction >= 0.60;
-    if (shouldPlay == _visibleEnough) return;
+    if (shouldPlay == _visibleEnough &&
+        (!shouldPlay || !_autoplayEnabled || _controller != null)) return;
     _visibleEnough = shouldPlay;
     if (shouldPlay) {
-      _activate();
+      if (_autoplayEnabled) _activate();
     } else {
       _pause(release: true);
     }

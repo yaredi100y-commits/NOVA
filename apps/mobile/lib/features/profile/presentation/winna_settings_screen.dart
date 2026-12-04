@@ -13,6 +13,7 @@ class WinnaSettingsScreen extends StatelessWidget {
     required this.onLocaleChanged,
     required this.onPersonalDetails,
     required this.onNotifications,
+    required this.onContentPlayback,
     required this.onPrivacy,
     required this.onLogout,
     required this.onAccountSecurity,
@@ -25,6 +26,7 @@ class WinnaSettingsScreen extends StatelessWidget {
   final ValueChanged<Locale> onLocaleChanged;
   final VoidCallback onPersonalDetails;
   final VoidCallback onNotifications;
+  final VoidCallback onContentPlayback;
   final VoidCallback onPrivacy;
   final VoidCallback onLogout;
   final Future<bool?> Function() onAccountSecurity;
@@ -59,8 +61,8 @@ class WinnaSettingsScreen extends StatelessWidget {
             _item(context, Icons.language, 'Language',
               _languageNames[locale.languageCode] ?? 'English',
               () => _chooseLanguage(context)),
-            _infoItem(Icons.play_circle_outline, 'Content & playback',
-              'Playback and data controls will be configured here.'),
+            _item(context, Icons.play_circle_outline, 'Content & playback',
+              'Video autoplay and sound preferences', onContentPlayback),
           ]),
           _section('ACCOUNT TOOLS', [
             _accountTools(accountType),
