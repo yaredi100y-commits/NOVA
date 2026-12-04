@@ -18,10 +18,8 @@ describe('AdvertisingService', () => {
     service = new AdvertisingService(prisma);
   });
 
-  it('rejects accounts that are not active advertisers', async () => {
-    (prisma.user.findFirst as jest.Mock).mockResolvedValue({
-      profile: { accountType: 'PERSONAL' },
-    });
+  it('rejects users without an active WINNA profile', async () => {
+    (prisma.user.findFirst as jest.Mock).mockResolvedValue(null);
 
     await expect(service.createCampaign('user-1', {
       name: 'Campaign', totalBudgetMinor: 10000,
@@ -30,7 +28,7 @@ describe('AdvertisingService', () => {
 
   it('rejects a daily budget greater than the total budget', async () => {
     (prisma.user.findFirst as jest.Mock).mockResolvedValue({
-      profile: { accountType: 'ADVERTISER' },
+      profile: { accountType: 'PERSONAL' },
     });
 
     await expect(service.createCampaign('user-1', {
@@ -40,7 +38,7 @@ describe('AdvertisingService', () => {
 
   it('rejects an end date that is not later than the start date', async () => {
     (prisma.user.findFirst as jest.Mock).mockResolvedValue({
-      profile: { accountType: 'ADVERTISER' },
+      profile: { accountType: 'ARTIST' },
     });
 
     await expect(service.createCampaign('user-1', {

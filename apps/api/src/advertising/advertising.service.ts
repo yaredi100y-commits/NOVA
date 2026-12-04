@@ -8,18 +8,18 @@ import { CreateCreativeDto } from './dto/create-creative.dto';
 export class AdvertisingService {
   constructor(private readonly prisma: PrismaService) {}
 
-  private async assertAdvertiser(userId: string): Promise<void> {
+  private async assertPromoteAccess(userId: string): Promise<void> {
     const user = await this.prisma.user.findFirst({
       where: { id: userId, status: 'ACTIVE', deletedAt: null },
       select: { profile: { select: { accountType: true } } },
     });
-    if (!user || user.profile?.accountType !== 'ADVERTISER') {
-      throw new ForbiddenException('An active ADVERTISER account is required');
+    if (!user || !['PERSONAL', 'ARTIST', 'CREATOR', 'BUSINESS'].includes(user.profile?.accountType ?? '')) {
+      throw new ForbiddenException('An active WINNA account is required to promote content');
     }
   }
 
   async createCampaign(userId: string, dto: CreateCampaignDto) {
-    await this.assertAdvertiser(userId);
+    await this.assertPromoteAccess(userId);
     if (dto.dailyBudgetMinor !== undefined && dto.dailyBudgetMinor > dto.totalBudgetMinor) {
       throw new BadRequestException('Daily budget cannot exceed total budget');
     }
@@ -66,7 +66,7 @@ export class AdvertisingService {
   }
 
   async listCampaigns(userId: string) {
-    await this.assertAdvertiser(userId);
+    await this.assertPromoteAccess(userId);
     const campaigns = await this.prisma.adCampaign.findMany({
       where: { advertiserId: userId },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -85,7 +85,7 @@ export class AdvertisingService {
   }
 
   async createCreative(userId: string, campaignId: string, dto: CreateCreativeDto) {
-    await this.assertAdvertiser(userId);
+    await this.assertPromoteAccess(userId);
     const campaign = await this.prisma.adCampaign.findFirst({
       where: { id: campaignId, advertiserId: userId, status: 'DRAFT' },
       select: { id: true },
@@ -118,7 +118,7 @@ export class AdvertisingService {
   }
 
   async submitCampaign(userId: string, campaignId: string) {
-    await this.assertAdvertiser(userId);
+    await this.assertPromoteAccess(userId);
     return this.prisma.$transaction(async (tx) => {
       const campaign = await tx.adCampaign.findFirst({
         where: { id: campaignId, advertiserId: userId, status: 'DRAFT' },
@@ -176,7 +176,7 @@ export class AdvertisingService {
   }
 
   async getCampaignReport(userId: string, campaignId: string) {
-    await this.assertAdvertiser(userId);
+    await this.assertPromoteAccess(userId);
     const campaign = await this.prisma.adCampaign.findFirst({
       where: { id: campaignId, advertiserId: userId },
       select: { id: true, name: true, currency: true, totalBudgetMinor: true },
@@ -203,7 +203,7 @@ export class AdvertisingService {
   }
 
   async listBudgetTransactions(userId: string, campaignId: string) {
-    await this.assertAdvertiser(userId);
+    await this.assertPromoteAccess(userId);
     const campaign = await this.prisma.adCampaign.findFirst({
       where: { id: campaignId, advertiserId: userId },
       select: { id: true },
