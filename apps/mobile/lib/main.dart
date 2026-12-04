@@ -35,6 +35,7 @@ import 'package:winna_mobile/features/profile/data/winna_profile_service.dart';
 import 'package:winna_mobile/features/stories/presentation/winna_stories_widgets.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_edit_profile_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_settings_screen.dart';
+import 'package:winna_mobile/features/profile/presentation/winna_account_permissions_screen.dart';
 import 'package:winna_mobile/features/security/presentation/winna_account_security_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_playlist_detail_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_follow_list_screen.dart';
@@ -4208,6 +4209,11 @@ class _ProfileTabState extends State<_ProfileTab> {
         onNotifications: () => showWinnaNotificationPreferences(context),
         onAgeRestrictionChanged: _toggleAgeRestriction,
         onLogout: _logout,
+        onAccountPermissions: () {
+          Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => WinnaAccountPermissionsScreen(profileService: _profileService),
+          ));
+        },
         onAccountSecurity: () async {
           final result = await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(
             builder: (_) => WinnaAccountSecurityScreen(authService: widget.authService),

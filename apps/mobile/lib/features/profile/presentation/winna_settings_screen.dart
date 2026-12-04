@@ -14,6 +14,7 @@ class WinnaSettingsScreen extends StatelessWidget {
     required this.onAgeRestrictionChanged,
     required this.onLogout,
     required this.onAccountSecurity,
+    required this.onAccountPermissions,
   });
 
   final Map<String, dynamic> profile;
@@ -24,6 +25,7 @@ class WinnaSettingsScreen extends StatelessWidget {
   final ValueChanged<bool> onAgeRestrictionChanged;
   final VoidCallback onLogout;
   final Future<bool?> Function() onAccountSecurity;
+  final VoidCallback onAccountPermissions;
 
   static const _languageNames = <String, String>{
     'en': 'English', 'sw': 'Kiswahili', 'fr': 'Français',
@@ -44,6 +46,8 @@ class WinnaSettingsScreen extends StatelessWidget {
               'Name, username, bio and account type', onEditProfile),
             _item(context, Icons.lock_outline, 'Privacy',
               'Private profile and audience controls', onEditProfile),
+            _item(context, Icons.admin_panel_settings_outlined, 'Account permissions',
+              'Features available to your account type', onAccountPermissions),
           ]),
           _section('PREFERENCES', [
             SwitchListTile(

@@ -631,5 +631,8 @@ class WinnaProfileService {
     await _playlistRequest('DELETE', path: '/' + playlistId);
   }
 
+  Future<Map<String, dynamic>> fetchMyPermissions() =>
+      _request('GET', path: '/permissions');
+
   void close() => _client.close();
 }
