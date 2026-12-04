@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'winna_about_screen.dart';
+import 'winna_help_support_screen.dart';
 
 const _settingsBlue = Color(0xFF20BFFF);
 const _settingsPanel = Color(0xFFF3F6FA);
@@ -70,12 +72,20 @@ class WinnaSettingsScreen extends StatelessWidget {
               'View your Coins balance and transaction history.', onWalletCoins),
             _item(context, Icons.shield_outlined, 'Account Security',
               'Manage signed-in devices and password.', () => _openAccountSecurity(context)),
-            _infoItem(Icons.help_outline, 'Help & Support',
-              'Get help with your WINNA account.'),
+            _item(context, Icons.help_outline, 'Help & Support',
+              'Browse help articles and share feedback', () {
+                Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const WinnaHelpSupportScreen(),
+                ));
+              }),
           ]),
           _section('ABOUT', [
-            _infoItem(Icons.info_outline, 'About WINNA',
-              'Your space for content, creators and community.'),
+            _item(context, Icons.info_outline, 'About WINNA',
+              'App information and platform details', () {
+                Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const WinnaAboutScreen(),
+                ));
+              }),
           ]),
           const SizedBox(height: 18),
           OutlinedButton.icon(
