@@ -107,7 +107,7 @@ class _WinnaPromoteScreenState extends State<WinnaPromoteScreen> {
         child: TextField(controller: controller, maxLines: maxLines,
           keyboardType: keyboardType,
           decoration: InputDecoration(labelText: label, hintText: hint,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))))));
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))));
 
   Widget _createForm() => Container(
     padding: const EdgeInsets.all(16),
