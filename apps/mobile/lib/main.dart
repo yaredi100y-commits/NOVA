@@ -37,7 +37,6 @@ import 'package:winna_mobile/features/profile/presentation/winna_edit_profile_sc
 import 'package:winna_mobile/features/profile/presentation/winna_settings_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_account_permissions_screen.dart';
 import 'package:winna_mobile/features/security/presentation/winna_account_security_screen.dart';
-import 'package:winna_mobile/features/wallet/data/winna_wallet_service.dart';
 import 'package:winna_mobile/features/wallet/presentation/winna_wallet_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_playlist_detail_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_follow_list_screen.dart';
