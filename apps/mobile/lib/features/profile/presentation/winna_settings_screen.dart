@@ -16,6 +16,7 @@ class WinnaSettingsScreen extends StatelessWidget {
     required this.onAccountSecurity,
     required this.onAccountPermissions,
     required this.onWalletCoins,
+    required this.onAbout,
   });
 
   final Map<String, dynamic> profile;
@@ -28,6 +29,7 @@ class WinnaSettingsScreen extends StatelessWidget {
   final Future<bool?> Function() onAccountSecurity;
   final VoidCallback onAccountPermissions;
   final VoidCallback onWalletCoins;
+  final VoidCallback onAbout;
 
   static const _languageNames = <String, String>{
     'en': 'English', 'sw': 'Kiswahili', 'fr': 'Français',
@@ -74,8 +76,8 @@ class WinnaSettingsScreen extends StatelessWidget {
               'Get help with your WINNA account.'),
           ]),
           _section('ABOUT', [
-            _infoItem(Icons.info_outline, 'About WINNA',
-              'Your space for content, creators and community.'),
+            _item(context, Icons.info_outline, 'About WINNA',
+              'App information and version details', onAbout),
           ]),
           const SizedBox(height: 18),
           OutlinedButton.icon(
