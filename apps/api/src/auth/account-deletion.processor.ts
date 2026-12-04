@@ -20,11 +20,11 @@ export class AccountDeletionProcessor extends WorkerHost {
     const now = new Date();
 
     await this.prisma.$transaction(async (tx) => {
-      const request = await tx.accountDeletionRequest.findFirst({
+      const completed = await tx.accountDeletionRequest.updateMany({
         where: { userId, status: 'PENDING', scheduledFor: { lte: now } },
-        select: { id: true },
+        data: { status: 'COMPLETED', completedAt: now },
       });
-      if (!request) return;
+      if (completed.count !== 1) return;
 
       const user = await tx.user.updateMany({
         where: { id: userId, deletedAt: null },
@@ -33,10 +33,6 @@ export class AccountDeletionProcessor extends WorkerHost {
       await tx.session.updateMany({
         where: { userId, revokedAt: null },
         data: { revokedAt: now },
-      });
-      await tx.accountDeletionRequest.updateMany({
-        where: { id: request.id, status: 'PENDING', scheduledFor: { lte: now } },
-        data: { status: 'COMPLETED', completedAt: now },
       });
       if (user.count === 1) {
         await tx.securityAuditEvent.create({
