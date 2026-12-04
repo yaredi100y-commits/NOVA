@@ -7,6 +7,8 @@ import {
   forwardRef,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
 import { ConfigService } from '@nestjs/config';
 import { randomBytes, randomInt, createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import * as bcrypt from 'bcrypt';
@@ -34,6 +36,7 @@ export class AuthService {
     private readonly securityAudit: SecurityAuditService,
     @Inject(forwardRef(() => NotificationsService))
     private readonly notifications: NotificationsService,
+    @InjectQueue('account-deletion') private readonly accountDeletionQueue: Queue,
   ) {}
 
   private hashCode(userId: string, purpose: string, code: string): string {
@@ -462,7 +465,19 @@ export class AuthService {
       });
       return request;
     });
-    return { ...deletion, message: 'Your account deletion is scheduled in 30 days. You can cancel it before that date.' };
+    await this.accountDeletionQueue.add(
+      'finalize-account-deletion',
+      { userId },
+      {
+        jobId: `account-deletion-${userId}`,
+        delay: Math.max(0, scheduledFor.getTime() - Date.now()),
+        attempts: 5,
+        backoff: { type: 'exponential', delay: 60_000 },
+        removeOnComplete: 1000,
+        removeOnFail: false,
+      },
+    );
+    return { ...deletion, message: 'Your account is scheduled for deactivation in 30 days. You can cancel before that date.' };
   }
 
   async cancelAccountDeletion(userId: string, dto: AccountDeletionPasswordDto) {
@@ -492,6 +507,8 @@ export class AuthService {
       return changed.count === 1;
     });
     if (!result) throw new BadRequestException('No active account deletion request can be canceled.');
+    const scheduledJob = await this.accountDeletionQueue.getJob(`account-deletion-${userId}`);
+    if (scheduledJob) await scheduledJob.remove();
     return { canceled: true, message: 'Your account deletion request has been canceled.' };
   }
 
