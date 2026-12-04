@@ -34,6 +34,19 @@ export class ProfileController {
     return this.profiles.getMyProfile(request.user.sub);
   }
 
+  @Get('personal-details')
+  getMyPersonalDetails(@Req() request: AuthenticatedRequest) {
+    return this.profiles.getMyPersonalDetails(request.user.sub);
+  }
+
+  @Patch('personal-details')
+  updateMyPersonalDetails(
+    @Req() request: AuthenticatedRequest,
+    @Body() dto: UpdatePersonalDetailsDto,
+  ) {
+    return this.profiles.updateMyPersonalDetails(request.user.sub, dto);
+  }
+
   @Get('permissions')
   getMyPermissions(@Req() request: AuthenticatedRequest) {
     return this.permissions.getMyPermissions(request.user.sub);
