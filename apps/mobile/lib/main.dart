@@ -43,6 +43,7 @@ import 'package:winna_mobile/features/profile/presentation/winna_personal_detail
 import 'package:winna_mobile/features/profile/presentation/winna_account_permissions_screen.dart';
 import 'package:winna_mobile/features/security/presentation/winna_account_security_screen.dart';
 import 'package:winna_mobile/features/wallet/presentation/winna_wallet_screen.dart';
+import 'package:winna_mobile/features/advertising/presentation/winna_promote_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_playlist_detail_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_follow_list_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_follow_requests_screen.dart';
@@ -4221,6 +4222,11 @@ class _ProfileTabState extends State<_ProfileTab> {
         onWalletCoins: () {
           Navigator.of(context).push(MaterialPageRoute<void>(
             builder: (_) => WinnaWalletScreen(authService: widget.authService),
+          ));
+        },
+        onPromote: () {
+          Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const WinnaPromoteScreen(),
           ));
         },
         onAccountPermissions: () {
