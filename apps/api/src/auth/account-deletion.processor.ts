@@ -1,17 +1,43 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { Processor, WorkerHost } from '@nestjs/bullmq';
-import { Job } from 'bullmq';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
+import { Job, Queue } from 'bullmq';
 import { PrismaService } from '../prisma/prisma.service';
 
 type AccountDeletionJob = { userId: string };
 
 @Injectable()
 @Processor('account-deletion')
-export class AccountDeletionProcessor extends WorkerHost {
+export class AccountDeletionProcessor extends WorkerHost implements OnModuleInit {
   private readonly logger = new Logger(AccountDeletionProcessor.name);
 
-  constructor(private readonly prisma: PrismaService) {
+  constructor(
+    private readonly prisma: PrismaService,
+    @InjectQueue('account-deletion') private readonly queue: Queue,
+  ) {
     super();
+  }
+
+  async onModuleInit(): Promise<void> {
+    const pending = await this.prisma.accountDeletionRequest.findMany({
+      where: { status: 'PENDING' },
+      select: { userId: true, scheduledFor: true },
+      take: 5000,
+    });
+    for (const request of pending) {
+      await this.queue.add(
+        'finalize-account-deletion',
+        { userId: request.userId },
+        {
+          jobId: `account-deletion-${request.userId}`,
+          delay: Math.max(0, request.scheduledFor.getTime() - Date.now()),
+          attempts: 5,
+          backoff: { type: 'exponential', delay: 60_000 },
+          removeOnComplete: 1000,
+          removeOnFail: false,
+        },
+      );
+    }
+    this.logger.log(`Reconciled ${pending.length} pending account deletion requests`);
   }
 
   async process(job: Job<AccountDeletionJob>): Promise<void> {
