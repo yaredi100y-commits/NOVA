@@ -24,6 +24,7 @@ import { EmailDeliveryService } from './email-delivery.service';
 import { HttpMetricsService } from '../health/http-metrics.service';
 import { SecurityAuditService } from '../security/security-audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class AuthService {
@@ -465,18 +466,25 @@ export class AuthService {
       });
       return request;
     });
-    await this.accountDeletionQueue.add(
-      'finalize-account-deletion',
-      { userId },
-      {
-        jobId: `account-deletion-${userId}`,
-        delay: Math.max(0, scheduledFor.getTime() - Date.now()),
-        attempts: 5,
-        backoff: { type: 'exponential', delay: 60_000 },
-        removeOnComplete: 1000,
-        removeOnFail: false,
-      },
-    );
+    const deletionJobs = [
+      { name: 'account-deletion-reminder-7d', at: new Date(scheduledFor.getTime() - 7 * 24 * 60 * 60 * 1000) },
+      { name: 'account-deletion-reminder-1d', at: new Date(scheduledFor.getTime() - 24 * 60 * 60 * 1000) },
+      { name: 'finalize-account-deletion', at: scheduledFor },
+    ];
+    for (const item of deletionJobs) {
+      await this.accountDeletionQueue.add(
+        item.name,
+        { userId },
+        {
+          jobId: `${item.name}-${userId}`,
+          delay: Math.max(0, item.at.getTime() - Date.now()),
+          attempts: 5,
+          backoff: { type: 'exponential', delay: 60_000 },
+          removeOnComplete: 1000,
+          removeOnFail: false,
+        },
+      );
+    }
     return { ...deletion, message: 'Your account is scheduled for deactivation in 30 days. You can cancel before that date.' };
   }
 
@@ -507,8 +515,20 @@ export class AuthService {
       return changed.count === 1;
     });
     if (!result) throw new BadRequestException('No active account deletion request can be canceled.');
-    const scheduledJob = await this.accountDeletionQueue.getJob(`account-deletion-${userId}`);
-    if (scheduledJob) await scheduledJob.remove();
+    for (const jobName of [
+      'account-deletion-reminder-7d',
+      'account-deletion-reminder-1d',
+      'finalize-account-deletion',
+    ]) {
+      const scheduledJob = await this.accountDeletionQueue.getJob(`${jobName}-${userId}`);
+      if (scheduledJob) {
+        try {
+          await scheduledJob.remove();
+        } catch {
+          // The processor checks the persisted request status before sending reminders or finalizing.
+        }
+      }
+    }
     return { canceled: true, message: 'Your account deletion request has been canceled.' };
   }
 
