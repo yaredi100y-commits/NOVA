@@ -386,6 +386,19 @@ class WinnaProfileService {
 
   Future<Map<String, dynamic>> fetchMyProfile() => _request('GET');
 
+  Future<Map<String, dynamic>> fetchPersonalDetails() =>
+      _request('GET', path: '/personal-details');
+
+  Future<Map<String, dynamic>> updatePersonalDetails({
+    required String legalName,
+    String? dateOfBirth,
+    required String countryRegion,
+  }) => _request('PATCH', path: '/personal-details', body: {
+    'legalName': legalName,
+    if (dateOfBirth != null) 'dateOfBirth': dateOfBirth,
+    'countryRegion': countryRegion,
+  });
+
   Future<Map<String, dynamic>> updatePrivacySettings({
     required bool isPrivate,
     required bool isAgeRestricted,

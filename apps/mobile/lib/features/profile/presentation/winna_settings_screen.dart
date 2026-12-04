@@ -9,7 +9,7 @@ class WinnaSettingsScreen extends StatelessWidget {
     required this.profile,
     required this.locale,
     required this.onLocaleChanged,
-    required this.onEditProfile,
+    required this.onPersonalDetails,
     required this.onNotifications,
     required this.onPrivacy,
     required this.onLogout,
@@ -21,7 +21,7 @@ class WinnaSettingsScreen extends StatelessWidget {
   final Map<String, dynamic> profile;
   final Locale locale;
   final ValueChanged<Locale> onLocaleChanged;
-  final VoidCallback onEditProfile;
+  final VoidCallback onPersonalDetails;
   final VoidCallback onNotifications;
   final VoidCallback onPrivacy;
   final VoidCallback onLogout;
@@ -45,7 +45,7 @@ class WinnaSettingsScreen extends StatelessWidget {
         children: [
           _section('ACCOUNT', [
             _item(context, Icons.person_outline, 'Personal details',
-              'Name, username, bio and account type', onEditProfile),
+              'Legal name, date of birth, contact and account details', onPersonalDetails),
             _item(context, Icons.lock_outline, 'Privacy',
               'Private profile and audience controls', onPrivacy),
             _item(context, Icons.admin_panel_settings_outlined, 'Account permissions',

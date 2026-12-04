@@ -13,6 +13,7 @@ import { MediaPurpose } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { SetProfileImageDto } from './dto/set-profile-image.dto';
+import { UpdatePersonalDetailsDto } from './dto/update-personal-details.dto';
 import { ProfileService } from './profile.service';
 import { AccountPermissionsService } from './account-permissions.service';
 import { FollowRequestsService } from '../social/follow-requests.service';
@@ -31,6 +32,19 @@ export class ProfileController {
   @Get()
   getMyProfile(@Req() request: AuthenticatedRequest) {
     return this.profiles.getMyProfile(request.user.sub);
+  }
+
+  @Get('personal-details')
+  getMyPersonalDetails(@Req() request: AuthenticatedRequest) {
+    return this.profiles.getMyPersonalDetails(request.user.sub);
+  }
+
+  @Patch('personal-details')
+  updateMyPersonalDetails(
+    @Req() request: AuthenticatedRequest,
+    @Body() dto: UpdatePersonalDetailsDto,
+  ) {
+    return this.profiles.updateMyPersonalDetails(request.user.sub, dto);
   }
 
   @Get('permissions')

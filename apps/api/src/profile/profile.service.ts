@@ -52,6 +52,52 @@ export class ProfileService {
     return this.presentProfile(profile);
   }
 
+  async getMyPersonalDetails(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        email: true,
+        phone: true,
+        legalName: true,
+        dateOfBirth: true,
+        countryRegion: true,
+        emailVerifiedAt: true,
+        phoneVerifiedAt: true,
+        profile: { select: { accountType: true } },
+      },
+    });
+    if (!user) throw new NotFoundException('Account not found');
+    return {
+      email: user.email,
+      phone: user.phone,
+      legalName: user.legalName,
+      dateOfBirth: user.dateOfBirth,
+      countryRegion: user.countryRegion,
+      emailVerifiedAt: user.emailVerifiedAt,
+      phoneVerifiedAt: user.phoneVerifiedAt,
+      accountType: user.profile?.accountType ?? null,
+    };
+  }
+
+  async updateMyPersonalDetails(userId: string, dto: {
+    legalName?: string;
+    dateOfBirth?: string;
+    countryRegion?: string;
+  }) {
+    const data: Record<string, unknown> = {};
+    if (dto.legalName !== undefined) data.legalName = dto.legalName.trim();
+    if (dto.dateOfBirth !== undefined) {
+      const parsed = new Date(dto.dateOfBirth + 'T00:00:00.000Z');
+      if (Number.isNaN(parsed.getTime()) || parsed.getTime() > Date.now()) {
+        throw new ForbiddenException('Date of birth must be a valid date in the past');
+      }
+      data.dateOfBirth = parsed;
+    }
+    if (dto.countryRegion !== undefined) data.countryRegion = dto.countryRegion.trim();
+    await this.prisma.user.update({ where: { id: userId }, data });
+    return this.getMyPersonalDetails(userId);
+  }
+
   async getMyStats(userId: string) {
     const [posts, clips, followers, following, likes] = await Promise.all([
       this.prisma.contentItem.count({
