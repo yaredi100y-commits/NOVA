@@ -430,7 +430,7 @@ export class AuthService {
   async requestAccountDeletion(userId: string, dto: AccountDeletionPasswordDto) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { passwordHash: true, status: true },
+      select: { passwordHash: true, status: true, deletedAt: true },
     });
     if (!user?.passwordHash || !(await bcrypt.compare(dto.currentPassword, user.passwordHash))) {
       throw new UnauthorizedException('Current password is incorrect.');
@@ -529,7 +529,7 @@ export class AuthService {
       await this.securityAudit.record({ eventType: 'auth.login.failure', outcome: 'DENIED', reason: 'invalid_password', subjectId: user.id });
       throw new UnauthorizedException('Invalid email or password');
     }
-    if (user.status !== 'ACTIVE') {
+    if (user.status !== 'ACTIVE' || user.deletedAt) {
       this.securityMetrics.recordSecurityEvent('auth_login_failure', 'inactive_account');
       await this.securityAudit.record({ eventType: 'auth.login.failure', outcome: 'DENIED', reason: 'inactive_account', subjectId: user.id });
       throw new UnauthorizedException('Account is not active. Complete verification or contact support.');
