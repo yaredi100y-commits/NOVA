@@ -24,7 +24,6 @@ import { EmailDeliveryService } from './email-delivery.service';
 import { HttpMetricsService } from '../health/http-metrics.service';
 import { SecurityAuditService } from '../security/security-audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class AuthService {
