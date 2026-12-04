@@ -17,6 +17,7 @@ import { VerifyCodeDto } from './dto/verify-code.dto';
 import { RequestResetDto } from './dto/request-reset.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { AccountDeletionPasswordDto } from './dto/account-deletion-password.dto';
 import { EmailDeliveryService } from './email-delivery.service';
 import { HttpMetricsService } from '../health/http-metrics.service';
 import { SecurityAuditService } from '../security/security-audit.service';
@@ -421,6 +422,77 @@ export class AuthService {
       resourceId: 'password-change',
     });
     return { message: 'Password changed. Sign in again with your new password.' };
+  }
+
+  async requestAccountDeletion(userId: string, dto: AccountDeletionPasswordDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { passwordHash: true, status: true },
+    });
+    if (!user?.passwordHash || !(await bcrypt.compare(dto.currentPassword, user.passwordHash))) {
+      throw new UnauthorizedException('Current password is incorrect.');
+    }
+    if (user.status !== 'ACTIVE') {
+      throw new BadRequestException('Only active accounts can request deletion.');
+    }
+    const existing = await this.prisma.accountDeletionRequest.findUnique({
+      where: { userId },
+      select: { status: true },
+    });
+    if (existing?.status === 'PENDING') {
+      throw new BadRequestException('An account deletion request is already pending.');
+    }
+    const requestedAt = new Date();
+    const scheduledFor = new Date(requestedAt.getTime() + 30 * 24 * 60 * 60 * 1000);
+    const deletion = await this.prisma.$transaction(async (tx) => {
+      const request = await tx.accountDeletionRequest.upsert({
+        where: { userId },
+        create: { userId, status: 'PENDING', requestedAt, scheduledFor },
+        update: { status: 'PENDING', requestedAt, scheduledFor, canceledAt: null, completedAt: null },
+        select: { status: true, requestedAt: true, scheduledFor: true },
+      });
+      await tx.securityAuditEvent.create({
+        data: {
+          actorId: userId,
+          eventType: 'account.deletion.requested',
+          outcome: 'SUCCESS',
+          subjectId: userId,
+          metadata: { gracePeriodDays: 30 },
+        },
+      });
+      return request;
+    });
+    return { ...deletion, message: 'Your account deletion is scheduled in 30 days. You can cancel it before that date.' };
+  }
+
+  async cancelAccountDeletion(userId: string, dto: AccountDeletionPasswordDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { passwordHash: true },
+    });
+    if (!user?.passwordHash || !(await bcrypt.compare(dto.currentPassword, user.passwordHash))) {
+      throw new UnauthorizedException('Current password is incorrect.');
+    }
+    const result = await this.prisma.$transaction(async (tx) => {
+      const changed = await tx.accountDeletionRequest.updateMany({
+        where: { userId, status: 'PENDING', scheduledFor: { gt: new Date() } },
+        data: { status: 'CANCELED', canceledAt: new Date() },
+      });
+      if (changed.count === 1) {
+        await tx.securityAuditEvent.create({
+          data: {
+            actorId: userId,
+            eventType: 'account.deletion.canceled',
+            outcome: 'SUCCESS',
+            subjectId: userId,
+            metadata: {},
+          },
+        });
+      }
+      return changed.count === 1;
+    });
+    if (!result) throw new BadRequestException('No active account deletion request can be canceled.');
+    return { canceled: true, message: 'Your account deletion request has been canceled.' };
   }
 
   async login(dto: LoginDto, userAgent?: string) {
