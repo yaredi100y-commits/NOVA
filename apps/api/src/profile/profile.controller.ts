@@ -13,6 +13,7 @@ import { MediaPurpose } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { SetProfileImageDto } from './dto/set-profile-image.dto';
+import { UpdatePersonalDetailsDto } from './dto/update-personal-details.dto';
 import { ProfileService } from './profile.service';
 import { AccountPermissionsService } from './account-permissions.service';
 import { FollowRequestsService } from '../social/follow-requests.service';
