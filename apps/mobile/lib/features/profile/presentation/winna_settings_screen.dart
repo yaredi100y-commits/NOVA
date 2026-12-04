@@ -15,6 +15,7 @@ class WinnaSettingsScreen extends StatelessWidget {
     required this.onLogout,
     required this.onAccountSecurity,
     required this.onAccountPermissions,
+    required this.onWalletCoins,
   });
 
   final Map<String, dynamic> profile;
@@ -26,6 +27,7 @@ class WinnaSettingsScreen extends StatelessWidget {
   final VoidCallback onLogout;
   final Future<bool?> Function() onAccountSecurity;
   final VoidCallback onAccountPermissions;
+  final VoidCallback onWalletCoins;
 
   static const _languageNames = <String, String>{
     'en': 'English', 'sw': 'Kiswahili', 'fr': 'Français',
@@ -71,8 +73,8 @@ class WinnaSettingsScreen extends StatelessWidget {
               'Create and manage promotions for your content.'),
           ]),
           _section('WALLET & SECURITY', [
-            _infoItem(Icons.account_balance_wallet_outlined, 'Wallet & Coins',
-              'Coin balance, gifts and transaction history.'),
+            _item(context, Icons.account_balance_wallet_outlined, 'Wallet & Coins',
+              'View your Coins balance and transaction history.', onWalletCoins),
             _item(context, Icons.shield_outlined, 'Account Security',
               'Manage signed-in devices and password.', () => _openAccountSecurity(context)),
             _infoItem(Icons.help_outline, 'Help & Support',
