@@ -11,6 +11,7 @@ class WinnaSettingsScreen extends StatelessWidget {
     required this.onLocaleChanged,
     required this.onEditProfile,
     required this.onNotifications,
+    required this.onAgeRestrictionChanged,
     required this.onLogout,
   });
 
@@ -19,6 +20,7 @@ class WinnaSettingsScreen extends StatelessWidget {
   final ValueChanged<Locale> onLocaleChanged;
   final VoidCallback onEditProfile;
   final VoidCallback onNotifications;
+  final ValueChanged<bool> onAgeRestrictionChanged;
   final VoidCallback onLogout;
 
   static const _languageNames = <String, String>{
@@ -42,6 +44,13 @@ class WinnaSettingsScreen extends StatelessWidget {
               'Private profile and audience controls', onEditProfile),
           ]),
           _section('PREFERENCES', [
+            SwitchListTile(
+              secondary: const Icon(Icons.lock_outline, color: _settingsBlue),
+              title: const Text('18+ audience restriction'),
+              subtitle: const Text('Limit public content to eligible adult accounts.'),
+              value: profile['isAgeRestricted'] == true,
+              onChanged: onAgeRestrictionChanged,
+            ),
             _item(context, Icons.notifications_none, 'Notifications',
               'Likes, follows, messages and system alerts', onNotifications),
             _item(context, Icons.language, 'Language',

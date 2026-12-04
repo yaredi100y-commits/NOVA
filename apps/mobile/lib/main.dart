@@ -4066,10 +4066,6 @@ class _ProfileTabState extends State<_ProfileTab> {
   List<Map<String, dynamic>> _playlists = [];
   int _profileContentTab = 0;
 
-  static const names = <String, String>{
-    'en': 'English', 'sw': 'Kiswahili', 'fr': 'Français', 'ar': 'العربية', 'es': 'Español',
-  };
-
   @override
   void initState() {
     super.initState();
@@ -4209,6 +4205,7 @@ class _ProfileTabState extends State<_ProfileTab> {
         onLocaleChanged: widget.onLocaleChanged,
         onEditProfile: _editProfile,
         onNotifications: () => showWinnaNotificationPreferences(context),
+        onAgeRestrictionChanged: _toggleAgeRestriction,
         onLogout: _logout,
       ),
     ));
