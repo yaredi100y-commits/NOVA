@@ -53,6 +53,13 @@ async function getVerificationCode(email) {
   }, `verification email for ${email}`);
 }
 
+function isoDateWithOffset(years, days = 0) {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear() - years, now.getUTCMonth(), now.getUTCDate() + days))
+    .toISOString()
+    .slice(0, 10);
+}
+
 async function main() {
   await waitFor(async () => {
     const { response, data } = await jsonRequest(`${API}/health`);
@@ -68,6 +75,8 @@ async function main() {
   const email = `winna.integration.${suffix}@example.test`;
   const password = 'Winna-Test9!Pass';
   const dateOfBirth = '2000-01-01';
+  const under14Date = isoDateWithOffset(14, 1);
+  const age14Date = isoDateWithOffset(14);
   const username = `winna_${suffix.replace(/[^a-z0-9_]/gi, '').slice(-20)}`;
 
   const underageAttempt = await jsonRequest(`${API}/auth/register`, {
@@ -77,12 +86,12 @@ async function main() {
   assert.equal(underageAttempt.response.status, 400, JSON.stringify(underageAttempt.data));
   const under14Attempt = await jsonRequest(`${API}/auth/register`, {
     method: 'POST',
-    body: { email: `under14.${suffix}@example.test`, password, displayName: 'Under 14 Test', username: `under14_${username.slice(-17)}`, dateOfBirth: '2012-12-04', termsAccepted: true, privacyAccepted: true },
+    body: { email: `under14.${suffix}@example.test`, password, displayName: 'Under 14 Test', username: `under14_${username.slice(-17)}`, dateOfBirth: under14Date, termsAccepted: true, privacyAccepted: true },
   });
   assert.equal(under14Attempt.response.status, 400, JSON.stringify(under14Attempt.data));
   const age14Attempt = await jsonRequest(`${API}/auth/register`, {
     method: 'POST',
-    body: { email: `age14.${suffix}@example.test`, password, displayName: 'Age 14 Test', username: `age14_${username.slice(-18)}`, dateOfBirth: '2012-12-03', termsAccepted: true, privacyAccepted: true },
+    body: { email: `age14.${suffix}@example.test`, password, displayName: 'Age 14 Test', username: `age14_${username.slice(-18)}`, dateOfBirth: age14Date, termsAccepted: true, privacyAccepted: true },
   });
   assert.equal(age14Attempt.response.status, 201, JSON.stringify(age14Attempt.data));
   const futureBirthDateAttempt = await jsonRequest(`${API}/auth/register`, {
