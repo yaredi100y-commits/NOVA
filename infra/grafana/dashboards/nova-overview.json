@@ -11,7 +11,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "nova-prometheus"
+        "uid": "winna-prometheus"
       },
       "fieldConfig": {
         "defaults": {
@@ -37,7 +37,7 @@
       },
       "targets": [
         {
-          "expr": "nova_process_uptime_seconds",
+          "expr": "winna_process_uptime_seconds",
           "legendFormat": "{{instance}}",
           "refId": "A"
         }
@@ -48,7 +48,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "nova-prometheus"
+        "uid": "winna-prometheus"
       },
       "fieldConfig": {
         "defaults": {
@@ -74,12 +74,12 @@
       },
       "targets": [
         {
-          "expr": "nova_process_resident_memory_bytes",
+          "expr": "winna_process_resident_memory_bytes",
           "legendFormat": "RSS {{instance}}",
           "refId": "A"
         },
         {
-          "expr": "nova_process_heap_used_bytes",
+          "expr": "winna_process_heap_used_bytes",
           "legendFormat": "Heap {{instance}}",
           "refId": "B"
         }
@@ -90,7 +90,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "nova-prometheus"
+        "uid": "winna-prometheus"
       },
       "fieldConfig": {
         "defaults": {
@@ -116,7 +116,7 @@
       },
       "targets": [
         {
-          "expr": "sum by (instance) (rate(nova_http_requests_total[5m]))",
+          "expr": "sum by (instance) (rate(winna_http_requests_total[5m]))",
           "legendFormat": "{{instance}}",
           "refId": "A"
         }
@@ -127,7 +127,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "nova-prometheus"
+        "uid": "winna-prometheus"
       },
       "fieldConfig": {
         "defaults": {
@@ -153,7 +153,7 @@
       },
       "targets": [
         {
-          "expr": "sum(rate(nova_http_requests_total{status_class=\"500\"}[5m])) / clamp_min(sum(rate(nova_http_requests_total[5m])), 0.001)",
+          "expr": "sum(rate(winna_http_requests_total{status_class=\"500\"}[5m])) / clamp_min(sum(rate(winna_http_requests_total[5m])), 0.001)",
           "legendFormat": "5xx ratio",
           "refId": "A"
         }
@@ -164,7 +164,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "nova-prometheus"
+        "uid": "winna-prometheus"
       },
       "fieldConfig": {
         "defaults": {
@@ -190,7 +190,7 @@
       },
       "targets": [
         {
-          "expr": "histogram_quantile(0.95, sum by (le, instance) (rate(nova_http_request_duration_seconds_bucket[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le, instance) (rate(winna_http_request_duration_seconds_bucket[5m])))",
           "legendFormat": "{{instance}}",
           "refId": "A"
         }
@@ -201,7 +201,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "nova-prometheus"
+        "uid": "winna-prometheus"
       },
       "fieldConfig": {
         "defaults": {
@@ -238,7 +238,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "nova-prometheus"
+        "uid": "winna-prometheus"
       },
       "fieldConfig": {
         "defaults": {
@@ -275,7 +275,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "nova-prometheus"
+        "uid": "winna-prometheus"
       },
       "fieldConfig": {
         "defaults": {
@@ -312,7 +312,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "nova-prometheus"
+        "uid": "winna-prometheus"
       },
       "fieldConfig": {
         "defaults": {
@@ -338,7 +338,7 @@
       },
       "targets": [
         {
-          "expr": "nova_media_worker_up",
+          "expr": "winna_media_worker_up",
           "legendFormat": "worker",
           "refId": "A"
         }
@@ -349,7 +349,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "nova-prometheus"
+        "uid": "winna-prometheus"
       },
       "fieldConfig": {
         "defaults": {
@@ -375,12 +375,12 @@
       },
       "targets": [
         {
-          "expr": "sum(rate(nova_media_jobs_completed_total[5m]))",
+          "expr": "sum(rate(winna_media_jobs_completed_total[5m]))",
           "legendFormat": "completed/sec",
           "refId": "A"
         },
         {
-          "expr": "sum(rate(nova_media_jobs_failed_total[5m]))",
+          "expr": "sum(rate(winna_media_jobs_failed_total[5m]))",
           "legendFormat": "failed/sec",
           "refId": "B"
         }
@@ -391,7 +391,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "nova-prometheus"
+        "uid": "winna-prometheus"
       },
       "fieldConfig": {
         "defaults": {
@@ -417,7 +417,7 @@
       },
       "targets": [
         {
-          "expr": "nova_bullmq_jobs{queue=\"media-processing\",state=~\"waiting|active|failed\"}",
+          "expr": "winna_bullmq_jobs{queue=\"media-processing\",state=~\"waiting|active|failed\"}",
           "legendFormat": "{{state}}",
           "refId": "A"
         }
@@ -428,7 +428,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "nova-prometheus"
+        "uid": "winna-prometheus"
       },
       "fieldConfig": {
         "defaults": {
@@ -454,7 +454,7 @@
       },
       "targets": [
         {
-          "expr": "nova_bullmq_jobs{queue=\"transactional-email\",state=~\"waiting|active|failed\"}",
+          "expr": "winna_bullmq_jobs{queue=\"transactional-email\",state=~\"waiting|active|failed\"}",
           "legendFormat": "{{state}}",
           "refId": "A"
         }
@@ -466,7 +466,7 @@
   "refresh": "15s",
   "schemaVersion": 39,
   "tags": [
-    "nova",
+    "winna",
     "api",
     "observability"
   ],
@@ -479,7 +479,7 @@
   },
   "timepicker": {},
   "timezone": "browser",
-  "title": "NOVA API Overview",
-  "uid": "nova-api-overview",
+  "title": "WINNA API Overview",
+  "uid": "winna-api-overview",
   "version": 3
 }

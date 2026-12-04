@@ -12,7 +12,7 @@ const originalHost = process.env.CLAMAV_HOST;
 const originalPort = process.env.CLAMAV_PORT;
 const originalTimeout = process.env.CLAMAV_TIMEOUT_MS;
 
-async function runFakeClamAv(reply: string, payload = 'NOVA test media') {
+async function runFakeClamAv(reply: string, payload = 'WINNA test media') {
   const server = createServer((socket) => {
     let received = Buffer.alloc(0);
     socket.on('data', (chunk) => {
@@ -30,7 +30,7 @@ async function runFakeClamAv(reply: string, payload = 'NOVA test media') {
   const address = server.address();
   assert.ok(address && typeof address !== 'string');
 
-  const directory = await mkdtemp(join(tmpdir(), 'nova-clamav-test-'));
+  const directory = await mkdtemp(join(tmpdir(), 'winna-clamav-test-'));
   directories.push(directory);
   const file = join(directory, 'sample.bin');
   await writeFile(file, payload);

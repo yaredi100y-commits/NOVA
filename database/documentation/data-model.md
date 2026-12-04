@@ -1,4 +1,4 @@
-# NOVA Initial Data Model
+# WINNA Initial Data Model
 
 The first Prisma schema is intentionally limited to identity foundations.
 
@@ -22,7 +22,7 @@ The first Prisma schema is intentionally limited to identity foundations.
 - User deactivation/deletion workflows must be designed with applicable legal retention and erasure requirements before production.
 
 ## Not yet implemented
-This schema is not the complete NOVA database. Content, social/community, creator, advertising, finance, moderation, analytics, and audit schemas will be added in their own reviewed milestones.
+This schema is not the complete WINNA database. Content, social/community, creator, advertising, finance, moderation, analytics, and audit schemas will be added in their own reviewed milestones.
 
 ## Migration status
 The Prisma schema is committed as the source model. A generated SQL migration and a successful migration against a running PostgreSQL instance are still required before this database foundation can be marked operationally complete.

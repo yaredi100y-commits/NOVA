@@ -11,7 +11,7 @@ async function withPackage(
   segment = Buffer.from('test-segment'),
   run: (dir: string) => Promise<void>,
 ) {
-  const dir = await mkdtemp(join(tmpdir(), 'nova-hls-test-'));
+  const dir = await mkdtemp(join(tmpdir(), 'winna-hls-test-'));
   try {
     await writeFile(join(dir, 'index.m3u8'), playlist);
     if (key) await writeFile(join(dir, 'encryption.key'), key);

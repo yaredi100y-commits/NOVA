@@ -82,7 +82,7 @@ The renderer reads exported environment variables first and then fills missing v
 The Compose file includes Mailpit under the `email-test` profile. It captures test messages locally and does not deliver them to real mailboxes.
 
 1. Copy `.env.example` to `.env`.
-2. Keep the local test settings: `SMTP_HOST=mailpit`, `SMTP_PORT=1025`, `SMTP_REQUIRE_TLS=false`, and `SMTP_FROM=alerts@nova.local`.
+2. Keep the local test settings: `SMTP_HOST=mailpit`, `SMTP_PORT=1025`, `SMTP_REQUIRE_TLS=false`, and `SMTP_FROM=alerts@winna.local`.
 3. Run `python infra/alertmanager/render-config.py`.
 4. Start the local mail catcher and Alertmanager: `docker compose --profile email-test up -d mailpit alertmanager`.
 5. Open `http://127.0.0.1:8025` to inspect captured messages.
@@ -107,7 +107,7 @@ WINNA notifications use email only. WhatsApp alert delivery is not part of the d
 
 ## Security telemetry (initial phase)
 
-The API exports bounded-cardinality `nova_security_events_total` counters for authentication login failures (unknown account, invalid password, inactive account) and rate-limit blocks (IP bucket, account bucket). The counters contain no raw email addresses, IP addresses, passwords, OTPs, access tokens, or refresh tokens. Prometheus alerts when aggregate login failures or rate-limit blocks remain elevated.
+The API exports bounded-cardinality `winna_security_events_total` counters for authentication login failures (unknown account, invalid password, inactive account) and rate-limit blocks (IP bucket, account bucket). The counters contain no raw email addresses, IP addresses, passwords, OTPs, access tokens, or refresh tokens. Prometheus alerts when aggregate login failures or rate-limit blocks remain elevated.
 
 These are operational aggregate counters held in each API process; they are not a durable, per-user security audit trail and reset when a process restarts. They also do not yet cover privileged account changes, role/permission changes, session revocations, or suspicious account lifecycle events. Those require a restricted, durable audit-event store and explicit instrumentation at each sensitive operation before security coverage can be considered complete. Alert thresholds are initial heuristics and may need tuning to reduce false positives.
 

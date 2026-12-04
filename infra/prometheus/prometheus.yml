@@ -6,7 +6,7 @@ global:
   evaluation_interval: 15s
 
 scrape_configs:
-  - job_name: nova-api
+  - job_name: winna-api
     metrics_path: /api/v1/health/metrics
     dns_sd_configs:
       - names:
@@ -15,14 +15,14 @@ scrape_configs:
         port: 3000
         refresh_interval: 15s
 
-  - job_name: nova-postgres
+  - job_name: winna-postgres
     static_configs:
       - targets: ['postgres-exporter:9187']
 
-  - job_name: nova-redis
+  - job_name: winna-redis
     static_configs:
       - targets: ['redis-exporter:9121']
 
-  - job_name: nova-media-worker
+  - job_name: winna-media-worker
     static_configs:
       - targets: ['media-worker:9464']

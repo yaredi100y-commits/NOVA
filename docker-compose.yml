@@ -1,30 +1,30 @@
 services:
   postgres:
     image: postgres:17-alpine
-    container_name: nova-postgres
+    container_name: winna-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: nova
-      POSTGRES_USER: nova
-      POSTGRES_PASSWORD: nova_dev_only
+      POSTGRES_DB: winna
+      POSTGRES_USER: winna
+      POSTGRES_PASSWORD: winna_dev_only
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
-      - nova_postgres_data:/var/lib/postgresql/data
+      - winna_postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U nova -d nova"]
+      test: ["CMD-SHELL", "pg_isready -U winna -d winna"]
       interval: 10s
       timeout: 5s
       retries: 5
 
   redis:
     image: redis:7-alpine
-    container_name: nova-redis
+    container_name: winna-redis
     restart: unless-stopped
     ports:
       - "127.0.0.1:6379:6379"
     volumes:
-      - nova_redis_data:/data
+      - winna_redis_data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -33,19 +33,19 @@ services:
 
   garage:
     image: dxflrs/garage:v2.6.0
-    container_name: nova-garage
+    container_name: winna-garage
     restart: unless-stopped
     command: ["/garage", "server", "--single-node", "--default-bucket"]
     environment:
       GARAGE_DEFAULT_ACCESS_KEY: ${GARAGE_DEFAULT_ACCESS_KEY:-GK00000000000000000000000000000000}
-      GARAGE_DEFAULT_SECRET_KEY: ${GARAGE_DEFAULT_SECRET_KEY:-nova-local-secret-change-me-0123456789abcdef0123456789abcdef}
-      GARAGE_DEFAULT_BUCKET: ${S3_BUCKET:-nova-media}
+      GARAGE_DEFAULT_SECRET_KEY: ${GARAGE_DEFAULT_SECRET_KEY:-winna-local-secret-change-me-0123456789abcdef0123456789abcdef}
+      GARAGE_DEFAULT_BUCKET: ${S3_BUCKET:-winna-media}
     ports:
       - "3900:3900"
     volumes:
       - ./garage.toml:/etc/garage.toml:ro
-      - nova_garage_meta:/var/lib/garage/meta
-      - nova_garage_data:/var/lib/garage/data
+      - winna_garage_meta:/var/lib/garage/meta
+      - winna_garage_data:/var/lib/garage/data
     healthcheck:
       test: ["CMD-SHELL", "/garage status >/dev/null 2>&1"]
       interval: 10s
@@ -54,7 +54,7 @@ services:
 
   clamav:
     image: clamav/clamav:stable
-    container_name: nova-clamav
+    container_name: winna-clamav
     restart: unless-stopped
     environment:
       CLAMD_CONF_StreamMaxLength: 550M
@@ -64,20 +64,20 @@ services:
       - "127.0.0.1:3310:3310"
 
   api-migrate:
-    image: nova-api:local
+    image: winna-api:local
     build:
       context: ./apps/api
       dockerfile: Dockerfile
     restart: "no"
     command: ["npx", "prisma", "migrate", "deploy"]
     environment:
-      DATABASE_URL: ${API_DATABASE_URL:-postgresql://nova:nova_dev_only@postgres:5432/nova?schema=public&connection_limit=5&pool_timeout=10&connect_timeout=10}
+      DATABASE_URL: ${API_DATABASE_URL:-postgresql://winna:winna_dev_only@postgres:5432/winna?schema=public&connection_limit=5&pool_timeout=10&connect_timeout=10}
     depends_on:
       postgres:
         condition: service_healthy
 
   api:
-    image: nova-api:local
+    image: winna-api:local
     build:
       context: ./apps/api
       dockerfile: Dockerfile
@@ -87,7 +87,7 @@ services:
       NODE_ENV: ${NODE_ENV:-development}
       PORT: 3000
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3001}
-      DATABASE_URL: ${API_DATABASE_URL:-postgresql://nova:nova_dev_only@postgres:5432/nova?schema=public&connection_limit=10&pool_timeout=10&connect_timeout=10}
+      DATABASE_URL: ${API_DATABASE_URL:-postgresql://winna:winna_dev_only@postgres:5432/winna?schema=public&connection_limit=10&pool_timeout=10&connect_timeout=10}
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
       REDIS_URL: redis://redis:6379
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-local-only-change-this-secret-before-deploying-123456}
@@ -99,11 +99,11 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
-      S3_BUCKET: ${S3_BUCKET:-nova-media}
+      S3_BUCKET: ${S3_BUCKET:-winna-media}
       S3_REGION: ${S3_REGION:-garage}
       S3_ENDPOINT: http://garage:3900
       S3_ACCESS_KEY_ID: ${GARAGE_DEFAULT_ACCESS_KEY:-GK00000000000000000000000000000000}
-      S3_SECRET_ACCESS_KEY: ${GARAGE_DEFAULT_SECRET_KEY:-nova-local-secret-change-me-0123456789abcdef0123456789abcdef}
+      S3_SECRET_ACCESS_KEY: ${GARAGE_DEFAULT_SECRET_KEY:-winna-local-secret-change-me-0123456789abcdef0123456789abcdef}
       S3_FORCE_PATH_STYLE: "true"
       MEDIA_UPLOAD_URL_TTL_SECONDS: 300
       MEDIA_DOWNLOAD_URL_TTL_SECONDS: 300
@@ -127,10 +127,10 @@ services:
 
   nginx:
     image: nginx:1.27.5-alpine
-    container_name: nova-load-balancer
+    container_name: winna-load-balancer
     restart: unless-stopped
     ports:
-      - "${NOVA_HTTP_PORT:-8080}:80"
+      - "${WINNA_HTTP_PORT:-8080}:80"
     volumes:
       - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
     depends_on:
@@ -144,7 +144,7 @@ services:
 
   grafana:
     image: grafana/grafana:11.5.2
-    container_name: nova-grafana
+    container_name: winna-grafana
     restart: unless-stopped
     ports:
       - "127.0.0.1:3002:3000"
@@ -154,7 +154,7 @@ services:
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_AUTH_ANONYMOUS_ENABLED: "false"
     volumes:
-      - nova_grafana_data:/var/lib/grafana
+      - winna_grafana_data:/var/lib/grafana
       - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
     depends_on:
@@ -170,19 +170,19 @@ services:
     build:
       context: ./apps/worker
       dockerfile: Dockerfile
-    container_name: nova-media-worker
+    container_name: winna-media-worker
     restart: unless-stopped
     expose:
       - "9464"
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://nova:nova_dev_only@postgres:5432/nova
+      DATABASE_URL: postgresql://winna:winna_dev_only@postgres:5432/winna
       REDIS_URL: redis://redis:6379
-      S3_BUCKET: ${S3_BUCKET:-nova-media}
+      S3_BUCKET: ${S3_BUCKET:-winna-media}
       S3_REGION: ${S3_REGION:-garage}
       S3_ENDPOINT: http://garage:3900
       S3_ACCESS_KEY_ID: ${GARAGE_DEFAULT_ACCESS_KEY:-GK00000000000000000000000000000000}
-      S3_SECRET_ACCESS_KEY: ${GARAGE_DEFAULT_SECRET_KEY:-nova-local-secret-change-me-0123456789abcdef0123456789abcdef}
+      S3_SECRET_ACCESS_KEY: ${GARAGE_DEFAULT_SECRET_KEY:-winna-local-secret-change-me-0123456789abcdef0123456789abcdef}
       S3_FORCE_PATH_STYLE: "true"
       CLAMAV_HOST: clamav
       CLAMAV_PORT: 3310
@@ -205,17 +205,17 @@ services:
 
   postgres-exporter:
     image: prometheuscommunity/postgres-exporter:v0.17.1
-    container_name: nova-postgres-exporter
+    container_name: winna-postgres-exporter
     restart: unless-stopped
     environment:
-      DATA_SOURCE_NAME: postgresql://nova:nova_dev_only@postgres:5432/nova?sslmode=disable
+      DATA_SOURCE_NAME: postgresql://winna:winna_dev_only@postgres:5432/winna?sslmode=disable
     depends_on:
       postgres:
         condition: service_healthy
 
   redis-exporter:
     image: oliver006/redis_exporter:v1.67.0
-    container_name: nova-redis-exporter
+    container_name: winna-redis-exporter
     restart: unless-stopped
     environment:
       REDIS_ADDR: redis://redis:6379
@@ -225,7 +225,7 @@ services:
 
   prometheus:
     image: prom/prometheus:v3.2.1
-    container_name: nova-prometheus
+    container_name: winna-prometheus
     restart: unless-stopped
     command:
       - --config.file=/etc/prometheus/prometheus.yml
@@ -236,7 +236,7 @@ services:
     volumes:
       - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./infra/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
-      - nova_prometheus_data:/prometheus
+      - winna_prometheus_data:/prometheus
     depends_on:
       api:
         condition: service_started
@@ -250,7 +250,7 @@ services:
   mailpit:
     image: axllent/mailpit:v1.22.3
     profiles: ["email-test"]
-    container_name: nova-mailpit
+    container_name: winna-mailpit
     restart: unless-stopped
     ports:
       - "127.0.0.1:8025:8025"
@@ -264,7 +264,7 @@ services:
 
   alertmanager:
     image: prom/alertmanager:v0.28.1
-    container_name: nova-alertmanager
+    container_name: winna-alertmanager
     restart: unless-stopped
     command:
       - --config.file=/etc/alertmanager/alertmanager.yml
@@ -273,13 +273,13 @@ services:
       - "127.0.0.1:9093:9093"
     volumes:
       - ./infra/alertmanager/alertmanager.rendered.yml:/etc/alertmanager/alertmanager.yml:ro
-      - nova_alertmanager_data:/alertmanager
+      - winna_alertmanager_data:/alertmanager
 
 volumes:
-  nova_postgres_data:
-  nova_redis_data:
-  nova_garage_meta:
-  nova_garage_data:
-  nova_prometheus_data:
-  nova_grafana_data:
-  nova_alertmanager_data:
+  winna_postgres_data:
+  winna_redis_data:
+  winna_garage_meta:
+  winna_garage_data:
+  winna_prometheus_data:
+  winna_grafana_data:
+  winna_alertmanager_data:

@@ -1,4 +1,4 @@
-name: NOVA Production Email Verification
+name: WINNA Production Email Verification
 
 on:
   workflow_dispatch:
@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: nova-production-email-verification
+  group: winna-production-email-verification
   cancel-in-progress: false
 
 jobs:

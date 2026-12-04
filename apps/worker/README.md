@@ -1,4 +1,4 @@
-# NOVA Media Processing Worker
+# WINNA Media Processing Worker
 
 The worker consumes the Redis/BullMQ media-processing queue. It runs separately from the HTTP API so CPU-intensive media work can scale independently.
 
@@ -16,7 +16,7 @@ The worker consumes the Redis/BullMQ media-processing queue. It runs separately 
 
 ## Services
 
-- PostgreSQL with all NOVA media migrations applied.
+- PostgreSQL with all WINNA media migrations applied.
 - Redis 6.2+ for BullMQ.
 - Private S3-compatible object storage (Garage for local Compose/CI; AWS S3 or Cloudflare R2 for hosted deployments).
 - ClamAV daemon reachable on TCP port 3310.

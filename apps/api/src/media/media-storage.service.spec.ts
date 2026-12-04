@@ -11,7 +11,7 @@ describe('MediaStorageService profile media access', () => {
     },
   };
   const config = {
-    get: jest.fn((key: string) => (key === 'S3_BUCKET' ? 'nova-private-test' : undefined)),
+    get: jest.fn((key: string) => (key === 'S3_BUCKET' ? 'winna-private-test' : undefined)),
   };
   const storage = {
     createDownloadUrl: jest.fn().mockResolvedValue('https://private.example/signed-output'),
@@ -87,7 +87,7 @@ describe('MediaStorageService profile media access', () => {
     ).resolves.toBe('https://private.example/signed-output');
 
     expect(storage.createDownloadUrl).toHaveBeenCalledWith({
-      bucket: 'nova-private-test',
+      bucket: 'winna-private-test',
       key: 'processed/user-1/cover.webp',
       expiresIn: 300,
     });
@@ -162,7 +162,7 @@ describe('MediaStorageService processing queue integration contract', () => {
     },
   };
   const config = {
-    get: jest.fn((key: string) => (key === 'S3_BUCKET' ? 'nova-private-test' : undefined)),
+    get: jest.fn((key: string) => (key === 'S3_BUCKET' ? 'winna-private-test' : undefined)),
   };
   const storage = {
     headObject: jest.fn(),
@@ -260,7 +260,7 @@ describe('MediaStorageService upload response contract', () => {
       },
     };
     const config = {
-      get: jest.fn((key: string) => key === 'S3_BUCKET' ? 'nova-private-test' : undefined),
+      get: jest.fn((key: string) => key === 'S3_BUCKET' ? 'winna-private-test' : undefined),
     };
     const storage = {
       createUploadUrl: jest.fn().mockResolvedValue('https://storage.example/upload'),
@@ -299,7 +299,7 @@ describe('MediaStorageService authorized content downloads', () => {
     mediaAsset: { findFirst: jest.fn() },
   };
   const config = {
-    get: jest.fn((key: string) => key === 'S3_BUCKET' ? 'nova-private-test' : undefined),
+    get: jest.fn((key: string) => key === 'S3_BUCKET' ? 'winna-private-test' : undefined),
   };
   const storage = {
     createDownloadUrl: jest.fn().mockResolvedValue('https://storage.example/attachment'),
@@ -332,7 +332,7 @@ describe('MediaStorageService authorized content downloads', () => {
     expect(result.mimeType).toBe('video/mp4');
     expect(new Date(result.expiresAt).getTime()).toBeGreaterThan(Date.now());
     expect(storage.createDownloadUrl).toHaveBeenCalledWith({
-      bucket: 'nova-private-test',
+      bucket: 'winna-private-test',
       key: 'processed/creator/video.mp4',
       expiresIn: 300,
       responseContentDisposition: 'attachment; filename="winna-video.mp4"',

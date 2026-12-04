@@ -1,9 +1,9 @@
-# NOVA Engineering Standards
+# WINNA Engineering Standards
 
 **Status:** Required project-wide engineering standard  
 **Applies to:** Android, iOS, Web, API, workers, data platform, infrastructure, and operations
 
-These standards apply throughout NOVA development. A feature is not complete merely because its UI works; its security, reliability, performance, operational, legal, and cost requirements must also be addressed.
+These standards apply throughout WINNA development. A feature is not complete merely because its UI works; its security, reliability, performance, operational, legal, and cost requirements must also be addressed.
 
 ## 1. Frontend, backend, and database
 - Keep clear boundaries between presentation, application/business logic, API contracts, and persistence.
@@ -85,7 +85,7 @@ These standards apply throughout NOVA development. A feature is not complete mer
 ## 9. Policies, privacy, and commercial integrity
 - Publish and maintain a Privacy Policy, Terms of Use, and Refund Policy before relevant public launch or transactions.
 - Explain data collection, purposes, retention, sharing, user rights, and advertising choices clearly.
-- Apply age-appropriate content, privacy, and advertising rules in every region where NOVA operates.
+- Apply age-appropriate content, privacy, and advertising rules in every region where WINNA operates.
 - Make billing, refunds, subscriptions, advertiser charges, creator revenue shares, and adjustments auditable.
 - Obtain qualified legal review for jurisdiction-specific requirements; this engineering document is not legal advice.
 
@@ -117,4 +117,4 @@ A feature is complete only when all applicable items are satisfied:
 Use a modular monolith and managed infrastructure first. Split services, introduce a gateway, add Kubernetes, or adopt more complex event infrastructure only when measurable product, scale, reliability, security, or team needs justify the change. Record material choices and trade-offs in docs/decisions/.
 
 ---
-These standards are living engineering requirements and must be reviewed as NOVA's product scope, regions, traffic, and legal obligations evolve.
+These standards are living engineering requirements and must be reviewed as WINNA's product scope, regions, traffic, and legal obligations evolve.

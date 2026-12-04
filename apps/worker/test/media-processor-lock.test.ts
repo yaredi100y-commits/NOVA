@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { Pool } from 'pg';
 import { MediaProcessor } from '../src/media-processor.js';
 
-process.env.S3_BUCKET = 'nova-test';
+process.env.S3_BUCKET = 'winna-test';
 process.env.S3_ACCESS_KEY_ID = 'test-access-key';
 process.env.S3_SECRET_ACCESS_KEY = 'test-secret-key';
 

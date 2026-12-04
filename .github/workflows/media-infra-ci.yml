@@ -1,4 +1,4 @@
-name: NOVA Media Infrastructure CI
+name: WINNA Media Infrastructure CI
 
 on:
   workflow_dispatch:
@@ -35,7 +35,7 @@ jobs:
             -v "$GITHUB_WORKSPACE/infra/prometheus:/etc/prometheus:ro" \
             prom/prometheus:v3.2.1 \
             check rules /etc/prometheus/alerts.yml
-          python -m json.tool infra/grafana/dashboards/nova-overview.json >/dev/null
+          python -m json.tool infra/grafana/dashboards/winna-overview.json >/dev/null
           SMTP_HOST=smtp.example.com \
           SMTP_PORT=587 \
           SMTP_FROM=alerts@example.com \
@@ -56,7 +56,7 @@ jobs:
           SMTP_HOST=mailpit \
           SMTP_PORT=1025 \
           SMTP_REQUIRE_TLS=false \
-          SMTP_FROM=alerts@nova.local \
+          SMTP_FROM=alerts@winna.local \
           SMTP_USER= \
           SMTP_PASSWORD= \
           ALERT_EMAIL_TO=ops@example.invalid \
@@ -71,7 +71,7 @@ jobs:
       - name: Verify PostgreSQL and Redis
         run: |
           for attempt in $(seq 1 30); do
-            if docker compose exec -T postgres pg_isready -U nova -d nova >/dev/null 2>&1; then
+            if docker compose exec -T postgres pg_isready -U winna -d winna >/dev/null 2>&1; then
               echo "PostgreSQL is accepting connections"
               break
             fi
@@ -98,7 +98,7 @@ jobs:
         run: |
           for attempt in $(seq 1 30); do
             if docker compose exec -T garage /garage status >/dev/null 2>&1; then
-              docker compose exec -T garage /garage bucket info nova-media
+              docker compose exec -T garage /garage bucket info winna-media
               exit 0
             fi
             sleep 2

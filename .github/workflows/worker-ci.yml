@@ -1,4 +1,4 @@
-name: NOVA Media Worker CI
+name: WINNA Media Worker CI
 
 on:
   push:

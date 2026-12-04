@@ -1,4 +1,4 @@
-# NOVA Localization Strategy
+# WINNA Localization Strategy
 
 **Decision status:** Approved initial product direction  
 **Default application language:** English (en)  

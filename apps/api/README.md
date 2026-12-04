@@ -1,6 +1,6 @@
-# NOVA API
+# WINNA API
 
-NOVA's backend is a real NestJS REST API backed by PostgreSQL (Prisma), Redis/BullMQ, and private S3-compatible object storage.
+WINNA's backend is a real NestJS REST API backed by PostgreSQL (Prisma), Redis/BullMQ, and private S3-compatible object storage.
 
 ## Run the complete local stack
 
@@ -26,7 +26,7 @@ docker compose up -d --build --scale api=3
 docker compose ps
 ```
 
-API base URL through the load balancer: `http://localhost:8080/api/v1` (override the host port with `NOVA_HTTP_PORT`).
+API base URL through the load balancer: `http://localhost:8080/api/v1` (override the host port with `WINNA_HTTP_PORT`).
 
 Health check:
 

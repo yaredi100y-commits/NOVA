@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
-import 'package:nova_mobile/features/feed/data/public_feed_service.dart';
-import 'package:nova_mobile/core/network/winna_api_config.dart';
+import 'package:winna_mobile/features/feed/data/public_feed_service.dart';
+import 'package:winna_mobile/core/network/winna_api_config.dart';
 
 class WinnaContentDetailService {
   WinnaContentDetailService({http.Client? client, FlutterSecureStorage? storage})

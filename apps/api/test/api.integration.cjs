@@ -66,9 +66,9 @@ async function main() {
 
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const email = `winna.integration.${suffix}@example.test`;
-  const password = 'Nova-Test9!Pass';
+  const password = 'Winna-Test9!Pass';
   const dateOfBirth = '2000-01-01';
-  const username = `nova_${suffix.replace(/[^a-z0-9_]/gi, '').slice(-20)}`;
+  const username = `winna_${suffix.replace(/[^a-z0-9_]/gi, '').slice(-20)}`;
 
   const underageAttempt = await jsonRequest(`${API}/auth/register`, {
     method: 'POST',
@@ -179,9 +179,9 @@ async function main() {
     if (!detailResponse.ok) return null;
     const detail = await detailResponse.json();
     assert.match(String(detail.Subject || ''), /verify your WINNA email/i);
-    assert.doesNotMatch(String(detail.Subject || ''), /NOVA/i);
+    assert.doesNotMatch(String(detail.Subject || ''), /WINNA/i);
     assert.match(String(detail.Text || ''), /WINNA security code/i);
-    assert.doesNotMatch(String(detail.Text || ''), /NOVA/i);
+    assert.doesNotMatch(String(detail.Text || ''), /WINNA/i);
     const match = String(detail.Text || '').match(/security code is (\d{6})/i);
     return match?.[1] || null;
   }, 'registration verification email');
@@ -277,7 +277,7 @@ async function main() {
   const content = await jsonRequest(`${API}/content`, {
     method: 'POST',
     token: login.data.accessToken,
-    body: { type: 'POST', body: 'NOVA real API integration test content' },
+    body: { type: 'POST', body: 'WINNA real API integration test content' },
   });
   assert.equal(content.response.status, 201, JSON.stringify(content.data));
   assert.equal(content.data?.status, 'DRAFT');
@@ -336,7 +336,7 @@ async function main() {
   const mediaUpload = await jsonRequest(`${API}/media/uploads`, {
     method: 'POST',
     token: login.data.accessToken,
-    body: { purpose: 'CONTENT', mimeType: 'image/png', sizeBytes: png.length, filename: 'nova-e2e.png' },
+    body: { purpose: 'CONTENT', mimeType: 'image/png', sizeBytes: png.length, filename: 'winna-e2e.png' },
   });
   assert.equal(mediaUpload.response.status, 201, JSON.stringify(mediaUpload.data));
   assert.equal(mediaUpload.data?.asset?.status, 'PENDING');

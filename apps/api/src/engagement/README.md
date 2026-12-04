@@ -1,4 +1,4 @@
-# NOVA Comments & Reactions
+# WINNA Comments & Reactions
 
 All routes require a valid access token.
 

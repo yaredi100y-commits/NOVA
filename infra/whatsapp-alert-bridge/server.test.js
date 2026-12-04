@@ -110,7 +110,7 @@ test('does not report successful delivery when Meta credentials are missing', as
     headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
     body: JSON.stringify({
       status: 'firing',
-      alerts: [{ status: 'firing', labels: { alertname: 'NOVAApiDown', severity: 'critical' } }],
+      alerts: [{ status: 'firing', labels: { alertname: 'WINNAApiDown', severity: 'critical' } }],
     }),
   });
   assert.equal(response.status, 502);
@@ -136,7 +136,7 @@ test('sends the approved template payload to the configured Meta Graph API endpo
       WHATSAPP_PHONE_NUMBER_ID: '123456789',
       WHATSAPP_RECIPIENT: '255700000000',
       WHATSAPP_GRAPH_VERSION: 'v27.0',
-      WHATSAPP_ALERT_TEMPLATE: 'nova_alert_notification',
+      WHATSAPP_ALERT_TEMPLATE: 'winna_alert_notification',
       WHATSAPP_TEMPLATE_LANGUAGE: 'en_US',
       WHATSAPP_GRAPH_API_BASE_URL: `http://127.0.0.1:${mockPort}`,
     });
@@ -148,7 +148,7 @@ test('sends the approved template payload to the configured Meta Graph API endpo
         status: 'firing',
         alerts: [{
           status: 'firing',
-          labels: { alertname: 'NOVAApiDown', severity: 'critical' },
+          labels: { alertname: 'WINNAApiDown', severity: 'critical' },
           annotations: { summary: 'API health check failed' },
         }],
       }),
@@ -162,9 +162,9 @@ test('sends the approved template payload to the configured Meta Graph API endpo
     assert.equal(received.body.messaging_product, 'whatsapp');
     assert.equal(received.body.to, '255700000000');
     assert.equal(received.body.type, 'template');
-    assert.equal(received.body.template.name, 'nova_alert_notification');
+    assert.equal(received.body.template.name, 'winna_alert_notification');
     assert.equal(received.body.template.language.code, 'en_US');
-    assert.match(received.body.template.components[0].parameters[0].text, /NOVAApiDown/);
+    assert.match(received.body.template.components[0].parameters[0].text, /WINNAApiDown/);
     assert.match(received.body.template.components[0].parameters[0].text, /API health check failed/);
   } finally {
     if (configuredBridge?.processHandle?.exitCode === null) configuredBridge.processHandle.kill('SIGTERM');

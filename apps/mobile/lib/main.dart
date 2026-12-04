@@ -9,38 +9,38 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:gal/gal.dart';
 import 'package:file_saver/file_saver.dart';
 import 'package:http/http.dart' as http;
-import 'package:nova_mobile/features/feed/presentation/winna_home_feed_actions.dart';
-import 'package:nova_mobile/features/messages/presentation/winna_inbox_screen.dart';
-import 'package:nova_mobile/features/messages/data/winna_messages_service.dart';
+import 'package:winna_mobile/features/feed/presentation/winna_home_feed_actions.dart';
+import 'package:winna_mobile/features/messages/presentation/winna_inbox_screen.dart';
+import 'package:winna_mobile/features/messages/data/winna_messages_service.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:nova_mobile/core/network/winna_api_config.dart';
-import 'package:nova_mobile/features/feed/data/public_feed_service.dart';
-import 'package:nova_mobile/features/feed/data/watch_playback_progress_tracker.dart';
-import 'package:nova_mobile/features/feed/presentation/winna_public_content_detail_screen.dart';
-import 'package:nova_mobile/features/feed/presentation/winna_home_feed_video.dart';
-import 'package:nova_mobile/features/auth/data/winna_auth_service.dart';
-import 'package:nova_mobile/features/auth/presentation/winna_auth_screen.dart';
-import 'package:nova_mobile/features/notifications/presentation/winna_notifications_screen.dart';
-import 'package:nova_mobile/features/content/presentation/winna_content_detail_screen.dart';
-import 'package:nova_mobile/features/content/presentation/winna_video_upload_screen.dart';
-import 'package:nova_mobile/features/content/presentation/winna_in_app_camera_screen.dart';
-import 'package:nova_mobile/features/live/presentation/winna_live_hub_screen.dart';
-import 'package:nova_mobile/features/live/data/winna_live_service.dart';
-import 'package:nova_mobile/features/notifications/data/winna_notifications_service.dart';
-import 'package:nova_mobile/features/profile/data/winna_profile_service.dart';
-import 'package:nova_mobile/features/stories/presentation/winna_stories_widgets.dart';
-import 'package:nova_mobile/features/profile/presentation/winna_edit_profile_screen.dart';
-import 'package:nova_mobile/features/profile/presentation/winna_playlist_detail_screen.dart';
-import 'package:nova_mobile/features/profile/presentation/winna_follow_list_screen.dart';
-import 'package:nova_mobile/features/profile/presentation/winna_follow_requests_screen.dart';
-import 'package:nova_mobile/features/profile/presentation/winna_content_detail_screen.dart' as profile_detail;
-import 'package:nova_mobile/features/profile/presentation/winna_public_profile_screen.dart';
-import 'package:nova_mobile/features/profile/presentation/winna_saved_content_screen.dart';
-import 'package:nova_mobile/l10n/app_localizations.dart';
+import 'package:winna_mobile/core/network/winna_api_config.dart';
+import 'package:winna_mobile/features/feed/data/public_feed_service.dart';
+import 'package:winna_mobile/features/feed/data/watch_playback_progress_tracker.dart';
+import 'package:winna_mobile/features/feed/presentation/winna_public_content_detail_screen.dart';
+import 'package:winna_mobile/features/feed/presentation/winna_home_feed_video.dart';
+import 'package:winna_mobile/features/auth/data/winna_auth_service.dart';
+import 'package:winna_mobile/features/auth/presentation/winna_auth_screen.dart';
+import 'package:winna_mobile/features/notifications/presentation/winna_notifications_screen.dart';
+import 'package:winna_mobile/features/content/presentation/winna_content_detail_screen.dart';
+import 'package:winna_mobile/features/content/presentation/winna_video_upload_screen.dart';
+import 'package:winna_mobile/features/content/presentation/winna_in_app_camera_screen.dart';
+import 'package:winna_mobile/features/live/presentation/winna_live_hub_screen.dart';
+import 'package:winna_mobile/features/live/data/winna_live_service.dart';
+import 'package:winna_mobile/features/notifications/data/winna_notifications_service.dart';
+import 'package:winna_mobile/features/profile/data/winna_profile_service.dart';
+import 'package:winna_mobile/features/stories/presentation/winna_stories_widgets.dart';
+import 'package:winna_mobile/features/profile/presentation/winna_edit_profile_screen.dart';
+import 'package:winna_mobile/features/profile/presentation/winna_playlist_detail_screen.dart';
+import 'package:winna_mobile/features/profile/presentation/winna_follow_list_screen.dart';
+import 'package:winna_mobile/features/profile/presentation/winna_follow_requests_screen.dart';
+import 'package:winna_mobile/features/profile/presentation/winna_content_detail_screen.dart' as profile_detail;
+import 'package:winna_mobile/features/profile/presentation/winna_public_profile_screen.dart';
+import 'package:winna_mobile/features/profile/presentation/winna_saved_content_screen.dart';
+import 'package:winna_mobile/l10n/app_localizations.dart';
 
 const _panel = Color(0xFFF3F6FA);
 const _blue = Color(0xFF20BFFF);
@@ -58,25 +58,25 @@ Future<void> main() async {
     statusBarIconBrightness: Brightness.dark,
     systemNavigationBarIconBrightness: Brightness.dark,
   ));
-  runApp(const NovaApp());
+  runApp(const WinnaApp());
 }
 
-class NovaApp extends StatefulWidget {
-  const NovaApp({super.key});
+class WinnaApp extends StatefulWidget {
+  const WinnaApp({super.key});
   static const supportedLocales = <Locale>[
     Locale('en'), Locale('sw'), Locale('fr'), Locale('ar'), Locale('es')
   ];
 
   @override
-  State<NovaApp> createState() => _NovaAppState();
+  State<WinnaApp> createState() => _WinnaAppState();
 }
 
-class _NovaAppState extends State<NovaApp> {
+class _WinnaAppState extends State<WinnaApp> {
   Locale _locale = const Locale('en');
   bool _showHome = false;
 
   void _changeLocale(Locale locale) {
-    if (!NovaApp.supportedLocales.contains(locale)) return;
+    if (!WinnaApp.supportedLocales.contains(locale)) return;
     setState(() => _locale = locale);
   }
 
@@ -98,7 +98,7 @@ class _NovaAppState extends State<NovaApp> {
     debugShowCheckedModeBanner: false,
     navigatorObservers: [_appRouteObserver],
     locale: _locale,
-    supportedLocales: NovaApp.supportedLocales,
+    supportedLocales: WinnaApp.supportedLocales,
     localizationsDelegates: const [
       AppLocalizations.delegate,
       GlobalMaterialLocalizations.delegate,
@@ -141,7 +141,7 @@ class _WinnaSplashScreenState extends State<_WinnaSplashScreen> {
     super.initState();
     _timer = Timer(const Duration(milliseconds: 2500), () {
       if (mounted) {
-        context.findAncestorStateOfType<_NovaAppState>()?._finishSplash();
+        context.findAncestorStateOfType<_WinnaAppState>()?._finishSplash();
       }
     });
   }
@@ -4192,7 +4192,7 @@ class _ProfileTabState extends State<_ProfileTab> {
     setState(() => _profile = updated);
     final code = updated['preferredLanguage']?.toString();
     if (code != null) {
-      for (final item in NovaApp.supportedLocales) {
+      for (final item in WinnaApp.supportedLocales) {
         if (item.languageCode == code) { widget.onLocaleChanged(item); break; }
       }
     }
@@ -4260,7 +4260,7 @@ class _ProfileTabState extends State<_ProfileTab> {
             trailing: DropdownButton<Locale>(
               value: widget.locale, underline: const SizedBox.shrink(),
               onChanged: (value) { if (value != null) widget.onLocaleChanged(value); },
-              items: NovaApp.supportedLocales.map((item) => DropdownMenuItem(
+              items: WinnaApp.supportedLocales.map((item) => DropdownMenuItem(
                 value: item, child: Text(names[item.languageCode] ?? item.languageCode),
               )).toList(),
             ),

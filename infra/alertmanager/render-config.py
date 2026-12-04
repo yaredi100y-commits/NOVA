@@ -15,7 +15,7 @@ ENV_FILE = ROOT / ".env"
 DEFAULTS = {
     "SMTP_HOST": "mailpit",
     "SMTP_PORT": "1025",
-    "SMTP_FROM": "alerts@nova.local",
+    "SMTP_FROM": "alerts@winna.local",
     "SMTP_USER": "",
     "SMTP_PASSWORD": "",
     "SMTP_REQUIRE_TLS": "false",

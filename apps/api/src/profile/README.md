@@ -1,4 +1,4 @@
-# NOVA Profile API
+# WINNA Profile API
 
 Authenticated endpoints for the current user's profile.
 

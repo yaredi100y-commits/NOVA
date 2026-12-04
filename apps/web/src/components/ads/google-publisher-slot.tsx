@@ -22,7 +22,7 @@ type GoogleTag = {
 declare global {
   interface Window {
     googletag?: GoogleTag;
-    __novaGoogleAdServicesEnabled?: boolean;
+    __winnaGoogleAdServicesEnabled?: boolean;
   }
 }
 
@@ -36,7 +36,7 @@ type GooglePublisherSlotProps = {
   className?: string;
 };
 
-const GPT_SCRIPT_ID = 'nova-google-publisher-tag';
+const GPT_SCRIPT_ID = 'winna-google-publisher-tag';
 
 export function GooglePublisherSlot({
   adUnitPath,
@@ -46,7 +46,7 @@ export function GooglePublisherSlot({
 }: GooglePublisherSlotProps) {
   const reactId = useId();
   const elementId = useMemo(
-    () => `nova-gpt-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`,
+    () => `winna-gpt-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`,
     [reactId],
   );
 
@@ -83,9 +83,9 @@ export function GooglePublisherSlot({
 
       if (!slot) return;
 
-      if (!window.__novaGoogleAdServicesEnabled) {
+      if (!window.__winnaGoogleAdServicesEnabled) {
         googletag.enableServices();
-        window.__novaGoogleAdServicesEnabled = true;
+        window.__winnaGoogleAdServicesEnabled = true;
       }
 
       googletag.display(elementId);

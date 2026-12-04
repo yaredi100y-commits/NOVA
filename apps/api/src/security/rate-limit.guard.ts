@@ -51,7 +51,7 @@ export class RateLimitGuard implements CanActivate {
     const route = request.route?.path ?? request.path ?? 'unknown';
     const scope = `${policy.windowSeconds}:${policy.limit}:${request.method ?? 'GET'}:${route}`;
     const ipResult = await this.rateLimits.consume(
-      `nova:rate-limit:ip:${scope}:${ip}`,
+      `winna:rate-limit:ip:${scope}:${ip}`,
       policy.limit,
       policy.windowSeconds,
     );
@@ -68,7 +68,7 @@ export class RateLimitGuard implements CanActivate {
       if (email.length > 0) {
         const emailHash = createHash('sha256').update(email).digest('hex');
         const accountResult = await this.rateLimits.consume(
-          `nova:rate-limit:account:${scope}:${emailHash}`,
+          `winna:rate-limit:account:${scope}:${emailHash}`,
           policy.limit,
           policy.windowSeconds,
         );

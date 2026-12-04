@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nova_mobile/main.dart';
-import 'package:nova_mobile/features/auth/presentation/winna_auth_screen.dart';
+import 'package:winna_mobile/main.dart';
+import 'package:winna_mobile/features/auth/presentation/winna_auth_screen.dart';
 
 void main() {
   testWidgets('shows white Winna splash then main navigation and guest feed state', (tester) async {
-    await tester.pumpWidget(const NovaApp());
+    await tester.pumpWidget(const WinnaApp());
     expect(find.text('Winna'), findsOneWidget);
     final splash = tester.widget<Scaffold>(find.byType(Scaffold).first);
     expect(splash.backgroundColor, const Color(0xFFFFFFFF));
@@ -25,7 +25,7 @@ void main() {
   });
 
   testWidgets('Inbox requires account access for guests', (tester) async {
-    await tester.pumpWidget(const NovaApp());
+    await tester.pumpWidget(const WinnaApp());
     await tester.pump(const Duration(milliseconds: 2600));
     await tester.pump();
 
@@ -79,7 +79,7 @@ void main() {
   });
 
   testWidgets('Watch explains server setup before public videos are available', (tester) async {
-    await tester.pumpWidget(const NovaApp());
+    await tester.pumpWidget(const WinnaApp());
     await tester.pump(const Duration(milliseconds: 2600));
     await tester.pump();
 
@@ -91,7 +91,7 @@ void main() {
   });
 
   testWidgets('Listen explains server setup before audio is available', (tester) async {
-    await tester.pumpWidget(const NovaApp());
+    await tester.pumpWidget(const WinnaApp());
     await tester.pump(const Duration(milliseconds: 2600));
     await tester.pump();
 
@@ -103,7 +103,7 @@ void main() {
   });
 
   testWidgets('Discover shows search and public content filters', (tester) async {
-    await tester.pumpWidget(const NovaApp());
+    await tester.pumpWidget(const WinnaApp());
     await tester.pump(const Duration(milliseconds: 2600));
     await tester.pump();
 

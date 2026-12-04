@@ -7,16 +7,16 @@ global:
   smtp_require_tls: ${SMTP_REQUIRE_TLS}
 
 route:
-  receiver: nova-email
+  receiver: winna-email
   group_by: [alertname, severity]
   group_wait: 30s
   group_interval: 5m
   repeat_interval: 4h
 
 receivers:
-  - name: nova-email
+  - name: winna-email
     email_configs:
       - to: ${ALERT_EMAIL_TO}
         send_resolved: true
         headers:
-          subject: '[NOVA {{ .Status | toUpper }}] {{ .CommonLabels.alertname }}'
+          subject: '[WINNA {{ .Status | toUpper }}] {{ .CommonLabels.alertname }}'

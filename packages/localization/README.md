@@ -1,6 +1,6 @@
-# NOVA Shared Localization Contract
+# WINNA Shared Localization Contract
 
-This directory is the canonical locale registry for all NOVA clients and services.
+This directory is the canonical locale registry for all WINNA clients and services.
 
 - Default locale: `en`
 - Supported locales: `en`, `sw`, `fr`, `ar`, `es`

@@ -1,5 +1,5 @@
 {
-  "name": "@nova/media-worker",
+  "name": "@winna/media-worker",
   "version": "0.1.0",
   "private": true,
   "type": "module",

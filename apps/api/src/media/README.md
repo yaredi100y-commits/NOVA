@@ -1,4 +1,4 @@
-# NOVA Media Storage
+# WINNA Media Storage
 
 This module provides private, owner-scoped uploads through an `ObjectStorageProvider` interface. The current adapter uses the S3 API and supports AWS S3, Cloudflare R2, or Garage; another provider can be added without changing media lifecycle rules.
 
@@ -37,7 +37,7 @@ The client uploads the raw file bytes with HTTP PUT to the returned `uploadUrl`,
 
 ## Required configuration
 
-Set `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY`. Set `S3_ENDPOINT` for S3-compatible services such as R2 or Garage. For optional CloudFront delivery, configure `CDN_BASE_URL`, `CDN_KEY_PAIR_ID`, and `CDN_PRIVATE_KEY` in the API runtime secret manager. Set all three or leave all three blank; partial configuration fails closed. In environment files, represent private-key line breaks as `\\n`. Configure bucket CORS to allow PUT/GET from the approved NOVA web/mobile origins and allow the Content-Type, x-amz-meta-owner-id, and x-amz-meta-asset-id request headers. Keep the bucket private and restrict credentials to the required bucket operations.
+Set `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY`. Set `S3_ENDPOINT` for S3-compatible services such as R2 or Garage. For optional CloudFront delivery, configure `CDN_BASE_URL`, `CDN_KEY_PAIR_ID`, and `CDN_PRIVATE_KEY` in the API runtime secret manager. Set all three or leave all three blank; partial configuration fails closed. In environment files, represent private-key line breaks as `\\n`. Configure bucket CORS to allow PUT/GET from the approved WINNA web/mobile origins and allow the Content-Type, x-amz-meta-owner-id, and x-amz-meta-asset-id request headers. Keep the bucket private and restrict credentials to the required bucket operations.
 
 ## Processing boundary
 
@@ -53,7 +53,7 @@ Remaining production work: queue outbox/reconciliation, quarantine lifecycle and
 
 The repository Compose stack runs Garage as a private, S3-compatible local object store. The single-node Garage configuration is for development and CI smoke tests only; it has no storage redundancy. The credentials below are development-only and must never be reused in a shared or deployed environment.
 
-1. From the repository root, copy `.env.example` to `.env` only if you need to override the local Garage settings. Compose defaults create the private `nova-media` bucket and its access key.
+1. From the repository root, copy `.env.example` to `.env` only if you need to override the local Garage settings. Compose defaults create the private `winna-media` bucket and its access key.
 2. Start infrastructure: `docker compose up -d postgres redis garage clamav`.
 3. Copy `apps/api/.env.example` to `apps/api/.env`. Keep the S3 endpoint as `http://localhost:3900`, region as `garage`, and use the same development access key and secret as the Compose Garage defaults. The API runs on the host; the worker uses `http://garage:3900` inside Compose.
 4. Install API dependencies in `apps/api`, then run `npm run db:migrate:deploy` and `npm run db:generate`.

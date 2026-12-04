@@ -2,9 +2,9 @@ import http from 'k6/http';
 import { check } from 'k6';
 import { Counter, Rate, Trend } from 'k6/metrics';
 
-const registrationFailures = new Counter('nova_registration_failures');
-const registrationSuccess = new Rate('nova_registration_success_rate');
-const registrationLatency = new Trend('nova_registration_latency', true);
+const registrationFailures = new Counter('winna_registration_failures');
+const registrationSuccess = new Rate('winna_registration_success_rate');
+const registrationLatency = new Trend('winna_registration_latency', true);
 
 export const options = {
   scenarios: {
@@ -18,8 +18,8 @@ export const options = {
   },
   thresholds: {
     http_req_failed: ['rate<0.01'],
-    nova_registration_success_rate: ['rate>0.99'],
-    nova_registration_latency: ['p(95)<5000'],
+    winna_registration_success_rate: ['rate>0.99'],
+    winna_registration_latency: ['p(95)<5000'],
   },
 };
 
@@ -30,12 +30,12 @@ export default function () {
   const unique = `${runId}-${__VU}-${__ITER}`;
   const usernameSuffix = runId.replace(/[^a-zA-Z0-9]/g, '').slice(-6) || 'run001';
   const payload = JSON.stringify({
-    email: `nova-load-${unique}@example.test`,
-    password: __ENV.TEST_PASSWORD || 'NOVA-Load-Test-Only-2026!',
+    email: `winna-load-${unique}@example.test`,
+    password: __ENV.TEST_PASSWORD || 'WINNA-Load-Test-Only-2026!',
     dateOfBirth: '2000-01-01',
     termsAccepted: true,
     privacyAccepted: true,
-    displayName: `NOVA Load ${__VU}`,
+    displayName: `WINNA Load ${__VU}`,
     username: `load_${__VU}_${__ITER}_${usernameSuffix}`.slice(0, 30),
   });
 

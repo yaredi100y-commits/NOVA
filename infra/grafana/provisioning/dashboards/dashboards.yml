@@ -1,9 +1,9 @@
 apiVersion: 1
 
 providers:
-  - name: NOVA
+  - name: WINNA
     orgId: 1
-    folder: NOVA
+    folder: WINNA
     type: file
     disableDeletion: true
     editable: false

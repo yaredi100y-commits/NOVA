@@ -1,4 +1,4 @@
-# NOVA Web Google Publisher Tag component
+# WINNA Web Google Publisher Tag component
 
 The reusable `GooglePublisherSlot` component is located at
 `apps/web/src/components/ads/google-publisher-slot.tsx`.
@@ -20,7 +20,7 @@ The reusable `GooglePublisherSlot` component is located at
 
 ```tsx
 <GooglePublisherSlot
-  adUnitPath="/YOUR_NETWORK_CODE/NOVA/home-banner"
+  adUnitPath="/YOUR_NETWORK_CODE/WINNA/home-banner"
   consentGranted={cmpState.googleAdsAllowed}
   sizes={[[300, 250], [336, 280]]}
 />

@@ -2,7 +2,7 @@ import http from 'k6/http';
 import { check, sleep } from 'k6';
 import { Trend } from 'k6/metrics';
 
-const responseLatency = new Trend('nova_capacity_response_latency', true);
+const responseLatency = new Trend('winna_capacity_response_latency', true);
 const profile = __ENV.PROFILE || 'smoke';
 const thinkTime = Math.max(1, Number(__ENV.THINK_TIME_SECONDS || 10));
 const healthPath = (__ENV.HEALTH_PATH || '/health/live').replace(/^\/+/, '');
@@ -14,7 +14,7 @@ const profiles = {
       { duration: '2m', target: 25 },
       { duration: '1m', target: 0 },
     ],
-    thresholds: { http_req_failed: ['rate<0.01'], nova_capacity_response_latency: ['p(95)<500', 'p(99)<1500'] },
+    thresholds: { http_req_failed: ['rate<0.01'], winna_capacity_response_latency: ['p(95)<500', 'p(99)<1500'] },
   },
   staging: {
     stages: [
@@ -24,7 +24,7 @@ const profiles = {
       { duration: '5m', target: 2500 },
       { duration: '3m', target: 0 },
     ],
-    thresholds: { http_req_failed: ['rate<0.01'], nova_capacity_response_latency: ['p(95)<750', 'p(99)<2000'] },
+    thresholds: { http_req_failed: ['rate<0.01'], winna_capacity_response_latency: ['p(95)<750', 'p(99)<2000'] },
   },
   one_million: {
     stages: [
@@ -36,7 +36,7 @@ const profiles = {
       { duration: '20m', target: 1000000 },
       { duration: '10m', target: 0 },
     ],
-    thresholds: { http_req_failed: ['rate<0.01'], nova_capacity_response_latency: ['p(95)<1000', 'p(99)<3000'] },
+    thresholds: { http_req_failed: ['rate<0.01'], winna_capacity_response_latency: ['p(95)<1000', 'p(99)<3000'] },
   },
 };
 
@@ -49,7 +49,7 @@ if (profile === 'one_million' && __ENV.CONFIRM_DISTRIBUTED !== 'YES') {
 
 export const options = {
   scenarios: {
-    nova_capacity: {
+    winna_capacity: {
       executor: 'ramping-vus',
       startVUs: 0,
       stages: profiles[profile].stages,
@@ -66,12 +66,12 @@ const baseUrl = (__ENV.API_BASE_URL || 'http://127.0.0.1:8080/api/v1').replace(/
 
 export default function () {
   const response = http.get(`${baseUrl}/${healthPath}`, {
-    tags: { service: 'nova-api', endpoint: healthPath },
+    tags: { service: 'winna-api', endpoint: healthPath },
     timeout: '10s',
   });
   responseLatency.add(response.timings.duration);
   check(response, {
-    'NOVA health endpoint returns HTTP 200': (r) => r.status === 200,
+    'WINNA health endpoint returns HTTP 200': (r) => r.status === 200,
   });
   sleep(thinkTime);
 }
