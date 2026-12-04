@@ -9,6 +9,7 @@ import { EmailDeliveryService } from './email-delivery.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { AccountDeletionProcessor } from './account-deletion.processor';
 
 @Module({
   imports: [
@@ -17,9 +18,10 @@ import { NotificationsModule } from '../notifications/notifications.module';
     forwardRef(() => NotificationsModule),
     JwtModule.register({}),
     BullModule.registerQueue({ name: 'transactional-email' }),
+    BullModule.registerQueue({ name: 'account-deletion' }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, EmailDeliveryService, JwtAuthGuard, RolesGuard],
+  providers: [AuthService, EmailDeliveryService, JwtAuthGuard, RolesGuard, AccountDeletionProcessor],
   exports: [AuthService, JwtAuthGuard, RolesGuard, JwtModule],
 })
 export class AuthModule {}
