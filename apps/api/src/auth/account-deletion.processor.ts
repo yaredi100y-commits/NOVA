@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Job, Queue } from 'bullmq';
 import { PrismaService } from '../prisma/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 type AccountDeletionJob = { userId: string };
 
@@ -12,24 +13,47 @@ export class AccountDeletionProcessor extends WorkerHost implements OnModuleInit
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
     @InjectQueue('account-deletion') private readonly queue: Queue,
   ) {
     super();
   }
 
   async onModuleInit(): Promise<void> {
-    const pending = await this.prisma.accountDeletionRequest.findMany({
-      where: { status: 'PENDING' },
-      select: { userId: true, scheduledFor: true },
-      take: 5000,
-    });
-    for (const request of pending) {
+    let cursor: string | undefined;
+    let reconciled = 0;
+    while (true) {
+      const pending = await this.prisma.accountDeletionRequest.findMany({
+        where: { status: 'PENDING' },
+        select: { userId: true, scheduledFor: true },
+        orderBy: { userId: 'asc' },
+        take: 500,
+        ...(cursor ? { skip: 1, cursor: { userId: cursor } } : {}),
+      });
+      if (pending.length === 0) break;
+      for (const request of pending) {
+        await this.scheduleDeletionJobs(request.userId, request.scheduledFor);
+        reconciled += 1;
+      }
+      cursor = pending[pending.length - 1].userId;
+      if (pending.length < 500) break;
+    }
+    this.logger.log(`Reconciled ${reconciled} pending account deletion requests`);
+  }
+
+  private async scheduleDeletionJobs(userId: string, scheduledFor: Date) {
+    const jobs = [
+      { name: 'account-deletion-reminder-7d', at: new Date(scheduledFor.getTime() - 7 * 24 * 60 * 60 * 1000) },
+      { name: 'account-deletion-reminder-1d', at: new Date(scheduledFor.getTime() - 24 * 60 * 60 * 1000) },
+      { name: 'finalize-account-deletion', at: scheduledFor },
+    ];
+    for (const item of jobs) {
       await this.queue.add(
-        'finalize-account-deletion',
-        { userId: request.userId },
+        item.name,
+        { userId },
         {
-          jobId: `account-deletion-${request.userId}`,
-          delay: Math.max(0, request.scheduledFor.getTime() - Date.now()),
+          jobId: `${item.name}-${userId}`,
+          delay: Math.max(0, item.at.getTime() - Date.now()),
           attempts: 5,
           backoff: { type: 'exponential', delay: 60_000 },
           removeOnComplete: 1000,
@@ -37,12 +61,27 @@ export class AccountDeletionProcessor extends WorkerHost implements OnModuleInit
         },
       );
     }
-    this.logger.log(`Reconciled ${pending.length} pending account deletion requests`);
   }
 
   async process(job: Job<AccountDeletionJob>): Promise<void> {
-    if (job.name !== 'finalize-account-deletion') return;
     const { userId } = job.data;
+    if (job.name === 'account-deletion-reminder-7d' || job.name === 'account-deletion-reminder-1d') {
+      const request = await this.prisma.accountDeletionRequest.findFirst({
+        where: { userId, status: 'PENDING', scheduledFor: { gt: new Date() } },
+        select: { scheduledFor: true },
+      });
+      if (!request) return;
+      const days = job.name.endsWith('7d') ? 7 : 1;
+      await this.notifications.create({
+        recipientId: userId,
+        type: 'SYSTEM',
+        title: 'Account deletion reminder',
+        body: `Your WINNA account is scheduled to be deactivated in ${days} day${days === 1 ? '' : 's'}. You can cancel the request in Settings before ${request.scheduledFor.toISOString()}.`,
+        resourceType: 'ACCOUNT_DELETION',
+      });
+      return;
+    }
+    if (job.name !== 'finalize-account-deletion') return;
     const now = new Date();
 
     await this.prisma.$transaction(async (tx) => {
