@@ -185,7 +185,7 @@ export class AuthService {
     const tokenHash = createHash('sha256').update(rawRefreshToken).digest('hex');
     const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
     const session = await this.prisma.session.create({
-      data: { userId, tokenHash, expiresAt, userAgent: userAgent?.slice(0, 512) ?? null },
+      data: { userId, tokenHash, expiresAt, lastUsedAt: new Date(), userAgent: userAgent?.slice(0, 512) ?? null },
       select: { id: true, expiresAt: true },
     });
     return { accessToken, refreshToken: rawRefreshToken, tokenType: 'Bearer', expiresIn: 900, session };
