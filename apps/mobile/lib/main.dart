@@ -34,6 +34,7 @@ import 'package:winna_mobile/features/notifications/data/winna_notifications_ser
 import 'package:winna_mobile/features/profile/data/winna_profile_service.dart';
 import 'package:winna_mobile/features/stories/presentation/winna_stories_widgets.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_edit_profile_screen.dart';
+import 'package:winna_mobile/features/profile/presentation/winna_settings_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_playlist_detail_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_follow_list_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_follow_requests_screen.dart';
@@ -4198,6 +4199,22 @@ class _ProfileTabState extends State<_ProfileTab> {
     }
   }
 
+  Future<void> _openSettings() async {
+    final current = _profile;
+    if (current == null) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => WinnaSettingsScreen(
+        profile: current,
+        locale: widget.locale,
+        onLocaleChanged: widget.onLocaleChanged,
+        onEditProfile: _editProfile,
+        onNotifications: () => showWinnaNotificationPreferences(context),
+        onLogout: _logout,
+      ),
+    ));
+    if (mounted) await _loadProfile();
+  }
+
   Future<void> _logout() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -4233,44 +4250,6 @@ class _ProfileTabState extends State<_ProfileTab> {
             _signedInProfile()
           else
             _profileError(),
-          const SizedBox(height: 22),
-          Text('Preferences', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          if (_signedIn && _profile != null)
-            Card(color: _panel, child: SwitchListTile(
-              secondary: const Icon(Icons.lock_outline, color: _blue),
-              title: const Text('18+ audience restriction'),
-              subtitle: const Text('When ON, only accounts marked 18+ can view your public content. Guests and accounts without adult age status are blocked.'),
-              value: _profile!['isAgeRestricted'] == true,
-              onChanged: _toggleAgeRestriction,
-            )),
-          if (_signedIn && _profile != null) const SizedBox(height: 10),
-          Card(color: _panel, child: ListTile(
-            leading: const Icon(Icons.notifications_active_outlined, color: _blue),
-            title: const Text('Notification settings'),
-            subtitle: const Text('Manage social, message and system push alerts'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => showWinnaNotificationPreferences(context),
-          )),
-          const SizedBox(height: 10),
-          Card(color: _panel, child: ListTile(
-            leading: const Icon(Icons.language, color: _blue),
-            title: const Text('App language'),
-            subtitle: Text(names[widget.locale.languageCode] ?? 'English'),
-            trailing: DropdownButton<Locale>(
-              value: widget.locale, underline: const SizedBox.shrink(),
-              onChanged: (value) { if (value != null) widget.onLocaleChanged(value); },
-              items: WinnaApp.supportedLocales.map((item) => DropdownMenuItem(
-                value: item, child: Text(names[item.languageCode] ?? item.languageCode),
-              )).toList(),
-            ),
-          )),
-          const SizedBox(height: 10),
-          Card(color: _panel, child: const ListTile(
-            leading: Icon(Icons.info_outline, color: _blue),
-            title: Text('About WINNA'),
-            subtitle: Text('Your space for content, creators and community.'),
-          )),
         ],
       ),
     ),
@@ -4305,6 +4284,14 @@ class _ProfileTabState extends State<_ProfileTab> {
     final coverUrl = profile['coverUrl']?.toString() ?? '';
     final accountType = profile['accountType']?.toString() ?? 'PERSONAL';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Align(
+        alignment: Alignment.centerRight,
+        child: IconButton(
+          tooltip: 'Settings',
+          onPressed: _openSettings,
+          icon: const Icon(Icons.more_vert, color: _blue, size: 27),
+        ),
+      ),
       ClipRRect(
         borderRadius: BorderRadius.circular(18),
         child: Stack(children: [
