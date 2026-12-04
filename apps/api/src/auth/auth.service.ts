@@ -435,7 +435,7 @@ export class AuthService {
     if (!user?.passwordHash || !(await bcrypt.compare(dto.currentPassword, user.passwordHash))) {
       throw new UnauthorizedException('Current password is incorrect.');
     }
-    if (user.status !== 'ACTIVE') {
+    if (user.status !== 'ACTIVE' || user.deletedAt) {
       throw new BadRequestException('Only active accounts can request deletion.');
     }
     const existing = await this.prisma.accountDeletionRequest.findUnique({
@@ -516,7 +516,7 @@ export class AuthService {
     const email = dto.email.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({
       where: { emailNormalized: email },
-      select: { id: true, passwordHash: true, status: true },
+      select: { id: true, passwordHash: true, status: true, deletedAt: true },
     });
     if (!user?.passwordHash) {
       this.securityMetrics.recordSecurityEvent('auth_login_failure', 'unknown_account');
