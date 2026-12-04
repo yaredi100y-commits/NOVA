@@ -35,6 +35,7 @@ import 'package:winna_mobile/features/profile/data/winna_profile_service.dart';
 import 'package:winna_mobile/features/stories/presentation/winna_stories_widgets.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_edit_profile_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_settings_screen.dart';
+import 'package:winna_mobile/features/security/presentation/winna_account_security_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_playlist_detail_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_follow_list_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_follow_requests_screen.dart';
@@ -4198,7 +4199,7 @@ class _ProfileTabState extends State<_ProfileTab> {
   Future<void> _openSettings() async {
     final current = _profile;
     if (current == null) return;
-    await Navigator.of(context).push(MaterialPageRoute<void>(
+    final signedOut = await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(
       builder: (_) => WinnaSettingsScreen(
         profile: current,
         locale: widget.locale,
@@ -4207,9 +4208,21 @@ class _ProfileTabState extends State<_ProfileTab> {
         onNotifications: () => showWinnaNotificationPreferences(context),
         onAgeRestrictionChanged: _toggleAgeRestriction,
         onLogout: _logout,
+        onAccountSecurity: () async {
+          final result = await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(
+            builder: (_) => WinnaAccountSecurityScreen(authService: widget.authService),
+          ));
+          return result == true;
+        },
       ),
     ));
-    if (mounted) await _loadProfile();
+    if (!mounted) return;
+    if (signedOut == true) {
+      setState(() { _signedIn = false; _profile = null; _myContent = []; _stats = {}; });
+      widget.onSessionChanged();
+      return;
+    }
+    await _loadProfile();
   }
 
   Future<void> _logout() async {

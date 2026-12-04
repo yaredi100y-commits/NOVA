@@ -13,6 +13,7 @@ class WinnaSettingsScreen extends StatelessWidget {
     required this.onNotifications,
     required this.onAgeRestrictionChanged,
     required this.onLogout,
+    required this.onAccountSecurity,
   });
 
   final Map<String, dynamic> profile;
@@ -22,6 +23,7 @@ class WinnaSettingsScreen extends StatelessWidget {
   final VoidCallback onNotifications;
   final ValueChanged<bool> onAgeRestrictionChanged;
   final VoidCallback onLogout;
+  final Future<bool?> Function() onAccountSecurity;
 
   static const _languageNames = <String, String>{
     'en': 'English', 'sw': 'Kiswahili', 'fr': 'Français',
@@ -67,8 +69,8 @@ class WinnaSettingsScreen extends StatelessWidget {
           _section('WALLET & SECURITY', [
             _infoItem(Icons.account_balance_wallet_outlined, 'Wallet & Coins',
               'Coin balance, gifts and transaction history.'),
-            _infoItem(Icons.shield_outlined, 'Account Security',
-              'Sessions and account protection.'),
+            _item(context, Icons.shield_outlined, 'Account Security',
+              'Manage signed-in devices and password.', _openAccountSecurity),
             _infoItem(Icons.help_outline, 'Help & Support',
               'Get help with your WINNA account.'),
           ]),
@@ -150,6 +152,11 @@ class WinnaSettingsScreen extends StatelessWidget {
     title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
     subtitle: Text(subtitle),
   );
+
+  Future<void> _openAccountSecurity() async {
+    final signedOut = await onAccountSecurity();
+    if (signedOut == true && context.mounted) Navigator.of(context).pop(true);
+  }
 
   Future<void> _chooseLanguage(BuildContext context) async {
     const languages = ['en', 'sw', 'fr', 'ar', 'es'];

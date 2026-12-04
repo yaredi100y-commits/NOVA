@@ -289,7 +289,7 @@ export class AuthService {
     if (changed.count !== 1) throw new UnauthorizedException('Refresh token has already been used');
 
     const accessToken = await this.jwt.signAsync(
-      { sub: session.userId },
+      { sub: session.userId, sid: session.id },
       {
         secret: this.config.getOrThrow<string>('JWT_ACCESS_SECRET'),
         expiresIn: '15m',
