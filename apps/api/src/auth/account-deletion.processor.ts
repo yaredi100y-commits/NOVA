@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { forwardRef, Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Job, Queue } from 'bullmq';
 import { PrismaService } from '../prisma/prisma.service';
@@ -13,7 +13,7 @@ export class AccountDeletionProcessor extends WorkerHost implements OnModuleInit
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly notifications: NotificationsService,
+    @Inject(forwardRef(() => NotificationsService)) private readonly notifications: NotificationsService,
     @InjectQueue('account-deletion') private readonly queue: Queue,
   ) {
     super();
@@ -48,11 +48,18 @@ export class AccountDeletionProcessor extends WorkerHost implements OnModuleInit
       { name: 'finalize-account-deletion', at: scheduledFor },
     ];
     for (const item of jobs) {
+      const jobId = `${item.name}-${userId}`;
+      const existing = await this.queue.getJob(jobId);
+      if (existing) {
+        const state = await existing.getState();
+        if (state !== 'failed') continue;
+        await existing.remove();
+      }
       await this.queue.add(
         item.name,
         { userId },
         {
-          jobId: `${item.name}-${userId}`,
+          jobId,
           delay: Math.max(0, item.at.getTime() - Date.now()),
           attempts: 5,
           backoff: { type: 'exponential', delay: 60_000 },
@@ -72,13 +79,14 @@ export class AccountDeletionProcessor extends WorkerHost implements OnModuleInit
       });
       if (!request) return;
       const days = job.name.endsWith('7d') ? 7 : 1;
-      await this.notifications.create({
+      const notification = await this.notifications.create({
         recipientId: userId,
         type: 'SYSTEM',
         title: 'Account deletion reminder',
         body: `Your WINNA account is scheduled to be deactivated in ${days} day${days === 1 ? '' : 's'}. You can cancel the request in Settings before ${request.scheduledFor.toISOString()}.`,
         resourceType: 'ACCOUNT_DELETION',
       });
+      if (!notification) throw new Error('Account deletion reminder notification could not be persisted');
       return;
     }
     if (job.name !== 'finalize-account-deletion') return;
