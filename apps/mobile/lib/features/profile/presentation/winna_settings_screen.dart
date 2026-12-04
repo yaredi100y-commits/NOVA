@@ -11,7 +11,7 @@ class WinnaSettingsScreen extends StatelessWidget {
     required this.onLocaleChanged,
     required this.onEditProfile,
     required this.onNotifications,
-    required this.onAgeRestrictionChanged,
+    required this.onPrivacy,
     required this.onLogout,
     required this.onAccountSecurity,
     required this.onAccountPermissions,
@@ -23,7 +23,7 @@ class WinnaSettingsScreen extends StatelessWidget {
   final ValueChanged<Locale> onLocaleChanged;
   final VoidCallback onEditProfile;
   final VoidCallback onNotifications;
-  final ValueChanged<bool> onAgeRestrictionChanged;
+  final VoidCallback onPrivacy;
   final VoidCallback onLogout;
   final Future<bool?> Function() onAccountSecurity;
   final VoidCallback onAccountPermissions;
@@ -47,18 +47,11 @@ class WinnaSettingsScreen extends StatelessWidget {
             _item(context, Icons.person_outline, 'Personal details',
               'Name, username, bio and account type', onEditProfile),
             _item(context, Icons.lock_outline, 'Privacy',
-              'Private profile and audience controls', onEditProfile),
+              'Private profile and audience controls', onPrivacy),
             _item(context, Icons.admin_panel_settings_outlined, 'Account permissions',
               'Features available to your account type', onAccountPermissions),
           ]),
           _section('PREFERENCES', [
-            SwitchListTile(
-              secondary: const Icon(Icons.lock_outline, color: _settingsBlue),
-              title: const Text('18+ audience restriction'),
-              subtitle: const Text('Limit public content to eligible adult accounts.'),
-              value: profile['isAgeRestricted'] == true,
-              onChanged: onAgeRestrictionChanged,
-            ),
             _item(context, Icons.notifications_none, 'Notifications',
               'Likes, follows, messages and system alerts', onNotifications),
             _item(context, Icons.language, 'Language',

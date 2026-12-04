@@ -35,6 +35,7 @@ import 'package:winna_mobile/features/profile/data/winna_profile_service.dart';
 import 'package:winna_mobile/features/stories/presentation/winna_stories_widgets.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_edit_profile_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_settings_screen.dart';
+import 'package:winna_mobile/features/profile/presentation/winna_privacy_settings_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_account_permissions_screen.dart';
 import 'package:winna_mobile/features/security/presentation/winna_account_security_screen.dart';
 import 'package:winna_mobile/features/wallet/presentation/winna_wallet_screen.dart';
@@ -4102,28 +4103,7 @@ class _ProfileTabState extends State<_ProfileTab> {
   }
 
 
-  Future<void> _toggleAgeRestriction(bool enabled) async {
-    final current = _profile;
-    if (current == null) return;
-    try {
-      final updated = await _profileService.updateMyProfile(
-        displayName: current['displayName']?.toString() ?? '',
-        username: current['username']?.toString() ?? '',
-        bio: current['bio']?.toString() ?? '',
-        accountType: current['accountType']?.toString() ?? 'PERSONAL',
-        preferredLanguage: current['preferredLanguage']?.toString() ?? 'en',
-        isPrivate: current['isPrivate'] == true,
-        isAgeRestricted: enabled,
-      );
-      if (mounted) setState(() => _profile = updated);
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.toString())),
-        );
-      }
-    }
-  }
+
 
   Future<void> _loadProfileContent() async {
     if (!mounted) return;
@@ -4208,7 +4188,14 @@ class _ProfileTabState extends State<_ProfileTab> {
         onLocaleChanged: widget.onLocaleChanged,
         onEditProfile: _editProfile,
         onNotifications: () => showWinnaNotificationPreferences(context),
-        onAgeRestrictionChanged: _toggleAgeRestriction,
+        onPrivacy: () async {
+          await Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => WinnaPrivacySettingsScreen(
+              profileService: _profileService,
+              profile: current,
+            ),
+          ));
+        },
         onLogout: _logout,
         onWalletCoins: () {
           Navigator.of(context).push(MaterialPageRoute<void>(
