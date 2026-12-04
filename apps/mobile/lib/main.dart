@@ -25,6 +25,7 @@ import 'package:winna_mobile/features/feed/presentation/winna_home_feed_video.da
 import 'package:winna_mobile/features/auth/data/winna_auth_service.dart';
 import 'package:winna_mobile/features/auth/presentation/winna_auth_screen.dart';
 import 'package:winna_mobile/features/notifications/presentation/winna_notifications_screen.dart';
+import 'package:winna_mobile/features/notifications/presentation/winna_notification_preferences_screen.dart';
 import 'package:winna_mobile/features/content/presentation/winna_content_detail_screen.dart';
 import 'package:winna_mobile/features/content/presentation/winna_video_upload_screen.dart';
 import 'package:winna_mobile/features/content/presentation/winna_in_app_camera_screen.dart';
@@ -4192,7 +4193,13 @@ class _ProfileTabState extends State<_ProfileTab> {
             builder: (_) => WinnaPersonalDetailsScreen(profileService: _profileService),
           ));
         },
-        onNotifications: () => showWinnaNotificationPreferences(context),
+        onNotifications: () {
+          Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => WinnaNotificationPreferencesScreen(
+              service: WinnaNotificationsService(),
+            ),
+          ));
+        },
         onPrivacy: () async {
           await Navigator.of(context).push(MaterialPageRoute<void>(
             builder: (_) => WinnaPrivacySettingsScreen(
