@@ -4196,7 +4196,7 @@ class _ProfileTabState extends State<_ProfileTab> {
         onNotifications: () {
           Navigator.of(context).push(MaterialPageRoute<void>(
             builder: (_) => WinnaNotificationPreferencesScreen(
-              service: _notificationsService,
+              service: WinnaNotificationsService(),
             ),
           ));
         },
