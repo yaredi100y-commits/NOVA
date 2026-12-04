@@ -652,6 +652,56 @@ class WinnaProfileService {
     await _playlistRequest('DELETE', path: '/' + playlistId);
   }
 
+
+  Future<List<Map<String, dynamic>>> fetchBlockedUsers() async {
+    final token = await _token();
+    if (_base.isEmpty) {
+      throw const WinnaProfileException('WINNA server is not connected yet.');
+    }
+    final response = await _client.get(
+      Uri.parse(_base + '/api/v1/users/me/blocks'),
+      headers: {'Accept': 'application/json', 'Authorization': 'Bearer ' + token},
+    ).timeout(const Duration(seconds: 20));
+    final decoded = response.body.isEmpty ? null : jsonDecode(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300 || decoded is! List) {
+      final message = decoded is Map ? decoded['message'] : null;
+      throw WinnaProfileException(message is List ? message.join(', ') :
+        message?.toString() ?? 'Could not load blocked accounts (HTTP ${response.statusCode}).');
+    }
+    return decoded.whereType<Map>().map((entry) {
+      final row = Map<String, dynamic>.from(entry);
+      final blocked = row['blocked'] is Map
+          ? Map<String, dynamic>.from(row['blocked'] as Map)
+          : <String, dynamic>{};
+      final profile = blocked['profile'] is Map
+          ? Map<String, dynamic>.from(blocked['profile'] as Map)
+          : <String, dynamic>{};
+      return {
+        'id': blocked['id'],
+        'displayName': profile['displayName'],
+        'username': profile['username'],
+        'createdAt': row['createdAt'],
+      };
+    }).where((user) => user['id'] != null).toList(growable: false);
+  }
+
+  Future<void> unblockUser(String userId) async {
+    final token = await _token();
+    if (_base.isEmpty) {
+      throw const WinnaProfileException('WINNA server is not connected yet.');
+    }
+    final response = await _client.delete(
+      Uri.parse(_base + '/api/v1/users/' + Uri.encodeComponent(userId) + '/block'),
+      headers: {'Accept': 'application/json', 'Authorization': 'Bearer ' + token},
+    ).timeout(const Duration(seconds: 20));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final decoded = response.body.isEmpty ? null : jsonDecode(response.body);
+      final message = decoded is Map ? decoded['message'] : null;
+      throw WinnaProfileException(message is List ? message.join(', ') :
+        message?.toString() ?? 'Could not unblock this account (HTTP ${response.statusCode}).');
+    }
+  }
+
   Future<Map<String, dynamic>> fetchMyPermissions() =>
       _request('GET', path: '/permissions');
 
