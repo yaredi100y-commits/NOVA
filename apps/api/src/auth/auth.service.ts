@@ -16,6 +16,7 @@ import { LoginDto } from './dto/login.dto';
 import { VerifyCodeDto } from './dto/verify-code.dto';
 import { RequestResetDto } from './dto/request-reset.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { EmailDeliveryService } from './email-delivery.service';
 import { HttpMetricsService } from '../health/http-metrics.service';
 import { SecurityAuditService } from '../security/security-audit.service';
@@ -170,9 +171,22 @@ export class AuthService {
     return { user, message: 'Check your email for a verification code.' };
   }
 
-  private async createSessionTokens(userId: string) {
+  private async createSessionTokens(userId: string, userAgent?: string) {
+    const rawRefreshToken = randomBytes(48).toString('base64url');
+    const tokenHash = createHash('sha256').update(rawRefreshToken).digest('hex');
+    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    const session = await this.prisma.session.create({
+      data: {
+        userId,
+        tokenHash,
+        expiresAt,
+        lastUsedAt: new Date(),
+        userAgent: userAgent?.slice(0, 512) ?? null,
+      },
+      select: { id: true, expiresAt: true },
+    });
     const accessToken = await this.jwt.signAsync(
-      { sub: userId },
+      { sub: userId, sid: session.id },
       {
         secret: this.config.getOrThrow<string>('JWT_ACCESS_SECRET'),
         expiresIn: '15m',
@@ -180,17 +194,10 @@ export class AuthService {
         audience: this.config.get<string>('JWT_AUDIENCE') ?? 'winna-clients',
       },
     );
-    const rawRefreshToken = randomBytes(48).toString('base64url');
-    const tokenHash = createHash('sha256').update(rawRefreshToken).digest('hex');
-    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-    const session = await this.prisma.session.create({
-      data: { userId, tokenHash, expiresAt },
-      select: { id: true, expiresAt: true },
-    });
     return { accessToken, refreshToken: rawRefreshToken, tokenType: 'Bearer', expiresIn: 900, session };
   }
 
-  async verifyEmail(dto: VerifyCodeDto) {
+  async verifyEmail(dto: VerifyCodeDto, userAgent?: string) {
     const user = await this.consumeCode(dto.email, 'EMAIL_VERIFICATION', dto.code);
     await this.prisma.user.update({
       where: { id: user.id },
@@ -204,7 +211,7 @@ export class AuthService {
       resourceType: 'ACCOUNT',
       resourceId: 'email-verified',
     });
-    const tokens = await this.createSessionTokens(user.id);
+    const tokens = await this.createSessionTokens(user.id, userAgent);
     return { message: 'Email verified. Your WINNA account is ready.', ...tokens };
   }
 
@@ -324,7 +331,99 @@ export class AuthService {
     return { message: 'Session revoked.' };
   }
 
-  async login(dto: LoginDto) {
+
+  async listSessions(userId: string, currentSessionId: string) {
+    const sessions = await this.prisma.session.findMany({
+      where: { userId, revokedAt: null, expiresAt: { gt: new Date() } },
+      orderBy: { lastUsedAt: 'desc' },
+      select: { id: true, createdAt: true, lastUsedAt: true, expiresAt: true, userAgent: true },
+    });
+    return sessions.map((session) => ({
+      ...session,
+      isCurrent: session.id === currentSessionId,
+    }));
+  }
+
+  async revokeSession(userId: string, sessionId: string, currentSessionId: string) {
+    const changed = await this.prisma.session.updateMany({
+      where: { id: sessionId, userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    if (changed.count === 1) {
+      await this.securityAudit.record({
+        actorId: userId,
+        eventType: 'account.session.revoked',
+        outcome: 'SUCCESS',
+        subjectId: sessionId,
+        metadata: { source: 'security_center', wasCurrent: sessionId === currentSessionId },
+      });
+    }
+    return { revoked: changed.count === 1 };
+  }
+
+  async revokeOtherSessions(userId: string, currentSessionId: string) {
+    const result = await this.prisma.$transaction(async (tx) => {
+      const revoked = await tx.session.updateMany({
+        where: { userId, id: { not: currentSessionId }, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      await tx.securityAuditEvent.create({
+        data: {
+          actorId: userId,
+          eventType: 'account.sessions.revoked',
+          outcome: 'SUCCESS',
+          subjectId: userId,
+          metadata: { source: 'security_center', revokedSessions: revoked.count },
+        },
+      });
+      return revoked.count;
+    });
+    return { revokedSessions: result };
+  }
+
+  async changePassword(userId: string, currentSessionId: string, dto: ChangePasswordDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { passwordHash: true },
+    });
+    if (!user?.passwordHash || !(await bcrypt.compare(dto.currentPassword, user.passwordHash))) {
+      throw new UnauthorizedException('Current password is incorrect.');
+    }
+    if (dto.currentPassword === dto.newPassword) {
+      throw new BadRequestException('Choose a password different from your current password.');
+    }
+    if (Buffer.byteLength(dto.newPassword, 'utf8') > 72) {
+      throw new BadRequestException('Password must not exceed 72 UTF-8 bytes.');
+    }
+    const passwordHash = await bcrypt.hash(dto.newPassword, 12);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: userId }, data: { passwordHash } });
+      const revoked = await tx.session.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      await tx.securityAuditEvent.create({
+        data: {
+          actorId: userId,
+          eventType: 'account.password.changed',
+          outcome: 'SUCCESS',
+          subjectId: userId,
+          metadata: { revokedSessions: revoked.count, changedFromSession: currentSessionId },
+        },
+      });
+    });
+    await this.notifications.create({
+      recipientId: userId,
+      type: 'SYSTEM',
+      title: 'Password changed',
+      body: 'Your WINNA password was changed. All signed-in devices have been signed out.',
+      resourceType: 'SECURITY',
+      resourceId: 'password-change',
+    });
+    return { message: 'Password changed. Sign in again with your new password.' };
+  }
+
+  async login(dto: LoginDto, userAgent?: string) {
     const email = dto.email.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({
       where: { emailNormalized: email },
@@ -347,6 +446,6 @@ export class AuthService {
       throw new UnauthorizedException('Account is not active. Complete verification or contact support.');
     }
 
-    return this.createSessionTokens(user.id);
+    return this.createSessionTokens(user.id, userAgent);
   }
 }

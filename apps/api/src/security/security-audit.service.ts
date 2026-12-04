@@ -8,7 +8,9 @@ export type SecurityAuditInput = {
     | 'security.rate_limit.blocked'
     | 'security.authorization.denied'
     | 'account.session.revoked'
-    | 'account.password.reset';
+    | 'account.password.reset'
+    | 'account.password.changed'
+    | 'account.sessions.revoked';
   outcome: 'SUCCESS' | 'DENIED' | 'FAILURE';
   reason?: string;
   subjectId?: string;
