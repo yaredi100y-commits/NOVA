@@ -160,11 +160,6 @@ class WinnaSettingsScreen extends StatelessWidget {
     onTap: onTap,
   );
 
-  Widget _infoItem(IconData icon, String title, String subtitle) => ListTile(
-    leading: Icon(icon, color: _settingsBlue),
-    title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-    subtitle: Text(subtitle),
-  );
 
   Future<void> _openAccountSecurity(BuildContext context) async {
     final signedOut = await onAccountSecurity();
