@@ -6,6 +6,7 @@ import { VerifyCodeDto } from './dto/verify-code.dto';
 import { RequestResetDto } from './dto/request-reset.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { AccountDeletionPasswordDto } from './dto/account-deletion-password.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RateLimit } from '../security/rate-limit.decorator';
@@ -80,6 +81,20 @@ export class AuthController {
   @Post('password/change')
   changePassword(@Req() request: AuthRequest, @Body() dto: ChangePasswordDto) {
     return this.auth.changePassword(request.user.sub, request.user.sid, dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @RateLimit({ limit: 3, windowSeconds: 3600 })
+  @Post('account-deletion/request')
+  requestAccountDeletion(@Req() request: AuthRequest, @Body() dto: AccountDeletionPasswordDto) {
+    return this.auth.requestAccountDeletion(request.user.sub, dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @RateLimit({ limit: 5, windowSeconds: 3600 })
+  @Post('account-deletion/cancel')
+  cancelAccountDeletion(@Req() request: AuthRequest, @Body() dto: AccountDeletionPasswordDto) {
+    return this.auth.cancelAccountDeletion(request.user.sub, dto);
   }
 
   @UseGuards(JwtAuthGuard)
