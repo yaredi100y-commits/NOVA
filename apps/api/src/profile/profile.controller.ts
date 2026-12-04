@@ -14,6 +14,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { SetProfileImageDto } from './dto/set-profile-image.dto';
 import { ProfileService } from './profile.service';
+import { AccountPermissionsService } from './account-permissions.service';
 import { FollowRequestsService } from '../social/follow-requests.service';
 
 type AuthenticatedRequest = { user: { sub: string } };
@@ -24,11 +25,17 @@ export class ProfileController {
   constructor(
     private readonly profiles: ProfileService,
     private readonly followRequests: FollowRequestsService,
+    private readonly permissions: AccountPermissionsService,
   ) {}
 
   @Get()
   getMyProfile(@Req() request: AuthenticatedRequest) {
     return this.profiles.getMyProfile(request.user.sub);
+  }
+
+  @Get('permissions')
+  getMyPermissions(@Req() request: AuthenticatedRequest) {
+    return this.permissions.getMyPermissions(request.user.sub);
   }
 
   @Get('stats')

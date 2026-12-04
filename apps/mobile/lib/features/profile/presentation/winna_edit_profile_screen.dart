@@ -22,7 +22,7 @@ class _WinnaEditProfileScreenState extends State<WinnaEditProfileScreen> {
   bool _saving = false;
   String? _error;
 
-  static const _types = ['PERSONAL', 'CREATOR', 'PUBLISHER', 'ADVERTISER', 'BUSINESS'];
+  static const _types = ['PERSONAL', 'ARTIST', 'CREATOR', 'BUSINESS'];
   static const _languages = ['en', 'sw', 'fr', 'ar', 'es'];
 
   @override

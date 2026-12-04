@@ -66,9 +66,8 @@ enum UserStatus {
 
 enum AccountType {
   PERSONAL
+  ARTIST
   CREATOR
-  PUBLISHER
-  ADVERTISER
   BUSINESS
 }
 
