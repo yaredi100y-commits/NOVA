@@ -4,7 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 
 type JwtPayload = { sub: string; sid: string; iss?: string; aud?: string | string[] };
-type AuthenticatedRequest = { headers: { authorization?: string }; user?: { sub: string; roles: string[] } };
+type AuthenticatedRequest = { headers: { authorization?: string }; user?: { sub: string; roles: string[]; sid: string } };
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {

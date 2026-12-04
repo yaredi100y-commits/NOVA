@@ -2,7 +2,7 @@ import { IsString, Length } from 'class-validator';
 
 export class ChangePasswordDto {
   @IsString()
-  @Length(6, 72)
+  @Length(12, 72)
   currentPassword!: string;
 
   @IsString()

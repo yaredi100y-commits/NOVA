@@ -172,6 +172,19 @@ export class AuthService {
   }
 
   private async createSessionTokens(userId: string, userAgent?: string) {
+    const rawRefreshToken = randomBytes(48).toString('base64url');
+    const tokenHash = createHash('sha256').update(rawRefreshToken).digest('hex');
+    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    const session = await this.prisma.session.create({
+      data: {
+        userId,
+        tokenHash,
+        expiresAt,
+        lastUsedAt: new Date(),
+        userAgent: userAgent?.slice(0, 512) ?? null,
+      },
+      select: { id: true, expiresAt: true },
+    });
     const accessToken = await this.jwt.signAsync(
       { sub: userId, sid: session.id },
       {
@@ -181,13 +194,6 @@ export class AuthService {
         audience: this.config.get<string>('JWT_AUDIENCE') ?? 'winna-clients',
       },
     );
-    const rawRefreshToken = randomBytes(48).toString('base64url');
-    const tokenHash = createHash('sha256').update(rawRefreshToken).digest('hex');
-    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-    const session = await this.prisma.session.create({
-      data: { userId, tokenHash, expiresAt, lastUsedAt: new Date(), userAgent: userAgent?.slice(0, 512) ?? null },
-      select: { id: true, expiresAt: true },
-    });
     return { accessToken, refreshToken: rawRefreshToken, tokenType: 'Bearer', expiresIn: 900, session };
   }
 
