@@ -163,6 +163,7 @@ enum MediaPurpose {
   AVATAR
   COVER
   CONTENT
+  AD_CREATIVE
   THUMBNAIL
 }
 
