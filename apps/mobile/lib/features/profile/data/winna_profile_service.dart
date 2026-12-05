@@ -352,6 +352,47 @@ class WinnaProfileService {
   Future<Map<String, dynamic>> blockUser(String userId) =>
       _engagementRequest('POST', '/users/${Uri.encodeComponent(userId)}/block');
 
+  Future<Map<String, dynamic>> muteUser(String userId) =>
+      _engagementRequest('POST', '/users/${Uri.encodeComponent(userId)}/mute');
+
+  Future<Map<String, dynamic>> unmuteUser(String userId) =>
+      _engagementRequest('DELETE', '/users/${Uri.encodeComponent(userId)}/mute');
+
+  Future<List<Map<String, dynamic>>> fetchMutedUsers() async {
+    final token = await _token();
+    if (_base.isEmpty) {
+      throw const WinnaProfileException('WINNA server is not connected yet.');
+    }
+    final response = await _client.get(
+      Uri.parse(_base + '/api/v1/users/me/mutes'),
+      headers: {'Accept': 'application/json', 'Authorization': 'Bearer ' + token},
+    ).timeout(const Duration(seconds: 20));
+    final decoded = response.body.isEmpty ? null : jsonDecode(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300 || decoded is! List) {
+      final message = decoded is Map ? decoded['message'] : null;
+      throw WinnaProfileException(
+        message is List ? message.join(', ') :
+        message?.toString() ?? 'Could not load muted accounts (HTTP ' + response.statusCode.toString() + ').',
+      );
+    }
+    return decoded.whereType<Map>().map((entry) {
+      final row = Map<String, dynamic>.from(entry);
+      final muted = row['muted'] is Map
+          ? Map<String, dynamic>.from(row['muted'] as Map)
+          : <String, dynamic>{};
+      final profile = muted['profile'] is Map
+          ? Map<String, dynamic>.from(muted['profile'] as Map)
+          : <String, dynamic>{};
+      return {
+        'id': muted['id'] ?? row['mutedId'],
+        'displayName': profile['displayName'],
+        'username': profile['username'],
+        'avatarObjectKey': profile['avatarObjectKey'],
+        'createdAt': row['createdAt'],
+      };
+    }).where((user) => user['id'] != null).toList(growable: false);
+  }
+
   Future<Map<String, dynamic>> reportUser(
     String userId, {required String reason, String? description}
   ) => _engagementRequest('POST', '/moderation/reports', body: {
