@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import '../data/winna_advertising_service.dart';
@@ -69,18 +71,19 @@ class _WinnaPromoteScreenState extends State<WinnaPromoteScreen> {
     try {
       final result=await FilePicker.platform.pickFiles(type:FileType.custom,
         allowedExtensions:const ['jpg','jpeg','png','webp','mp4','webm'],
-        allowMultiple:false,withData:true);
+        allowMultiple:false,withData:false);
       if(result==null || result.files.isEmpty) return;
-      final file=result.files.single, bytes=file.bytes;
-      if(bytes==null || bytes.isEmpty) throw Exception('Could not read selected file.');
+      final file=result.files.single;
+      final path=file.path;
+      if(path==null || path.isEmpty || file.size<1) throw Exception('Could not read selected file.');
       const types={'jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png',
         'webp':'image/webp','mp4':'video/mp4','webm':'video/webm'};
       final mime=types[(file.extension??'').toLowerCase()];
       if(mime==null) throw Exception('Unsupported file type.');
       final max=mime.startsWith('image/')?10*1024*1024:500*1024*1024;
-      if(bytes.length>max) throw Exception(mime.startsWith('image/')?'Images must be 10 MB or smaller.':'Videos must be 500 MB or smaller.');
+      if(file.size>max) throw Exception(mime.startsWith('image/')?'Images must be 10 MB or smaller.':'Videos must be 500 MB or smaller.');
       setState((){_uploadingMedia=true;_uploadProgress=0;_uploadStatus='Preparing secure upload';_mediaAssetId=null;_mediaName=file.name;});
-      final id=await _service.uploadCreativeMedia(bytes:bytes,filename:file.name,mimeType:mime,
+      final id=await _service.uploadCreativeMedia(fileStream:File(path).openRead(),sizeBytes:file.size,filename:file.name,mimeType:mime,
         onProgress:(progress,status){if(mounted)setState((){_uploadProgress=progress;_uploadStatus=status;});});
       if(!mounted)return;
       setState((){_mediaAssetId=id;_uploadingMedia=false;_uploadProgress=1;_uploadStatus='Media is ready';});
