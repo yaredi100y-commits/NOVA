@@ -73,8 +73,10 @@ jobs:
           WINNA_FIREBASE_SENDER_ID: ${{ vars.WINNA_FIREBASE_SENDER_ID }}
           WINNA_FIREBASE_PROJECT_ID: ${{ vars.WINNA_FIREBASE_PROJECT_ID }}
           WINNA_FIREBASE_STORAGE_BUCKET: ${{ vars.WINNA_FIREBASE_STORAGE_BUCKET }}
+          WINNA_API_BASE_URL: ${{ vars.WINNA_API_BASE_URL }}
         run: >-
           flutter build apk --release
+          --dart-define=WINNA_API_BASE_URL="$WINNA_API_BASE_URL"
           --dart-define=WINNA_FIREBASE_API_KEY="$WINNA_FIREBASE_API_KEY"
           --dart-define=WINNA_FIREBASE_APP_ID="$WINNA_FIREBASE_APP_ID"
           --dart-define=WINNA_FIREBASE_SENDER_ID="$WINNA_FIREBASE_SENDER_ID"
