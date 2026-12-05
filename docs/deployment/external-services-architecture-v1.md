@@ -12,7 +12,7 @@ Approved services:
 - Firebase Cloud Messaging (FCM) and Apple Push Notification service (APNs): mobile push delivery.
 - Resend: transactional email delivery.
 
-Hetzner remains a candidate VPS provider only. No hosting provider or production region is selected by this document.
+OVHcloud is the preferred first-choice hosting provider for WINNA, subject to a later region, pricing, capacity and latency review. This is an architecture decision only: no account, plan, cluster or server is purchased or provisioned. Hetzner remains an alternative candidate; AWS remains a possible option if later requirements justify its additional operational complexity.
 
 ## Target topology
 
@@ -23,7 +23,7 @@ WINNA Flutter clients (Android / iOS / Web)
 Cloudflare DNS / TLS edge / CDN / security
              |
              v
-WINNA API (NestJS; container on selected VPS)
+WINNA API (NestJS; containers on OVHcloud-managed Kubernetes, subject to final sizing/region review)
        |             |              |
        v             v              v
  PostgreSQL        Redis         Cloudflare R2
@@ -37,6 +37,16 @@ API / notification worker --> FCM --> Android devices
                            --> APNs (directly or through FCM configuration) --> Apple devices
 API email module --> Resend SMTP relay or supported Resend API integration
 ```
+
+## Hosting provider decision: OVHcloud
+
+- Use OVHcloud as the preferred first-choice infrastructure provider for the initial hosting design.
+- Evaluate OVHcloud Managed Kubernetes for independently scalable API and media-worker workloads; use separate node pools or workload classes where appropriate so video transcoding does not starve API capacity.
+- Scale API replicas using measured CPU, memory and request/latency signals. Scale media workers using queue depth and processing latency, with explicit concurrency limits.
+- Keep PostgreSQL and Redis on private networking with tested backup, restore, TLS and monitoring arrangements. Their hosting model and sizing must be selected after workload testing; do not assume Kubernetes autoscaling automatically scales database capacity.
+- Confirm the best OVHcloud region for users in Tanzania using measured network latency, service availability, data-residency needs and total cost before provisioning.
+- Review node autoscaling limits, quotas, load balancers, persistent storage, availability-zone support and recovery procedures against the selected OVHcloud product and region before production approval.
+- Hetzner remains an alternative candidate; AWS is a possible later alternative if managed-service requirements justify its cost and operational complexity.
 
 ## Service responsibilities and integration boundaries
 
@@ -98,7 +108,7 @@ Never commit production values, private keys, service-account JSON, database URL
 
 ## Deployment sequence
 
-1. Select the domain, hosting provider, region and production sizing after cost and latency review.
+1. Confirm OVHcloud product, region, quotas, network design, domain and production sizing after cost and latency review.
 2. Provision private networking, firewall rules, TLS, DNS and secret storage.
 3. Provision PostgreSQL and Redis with TLS, backups, monitoring and restricted network access.
 4. Create a private R2 bucket, scoped access keys and lifecycle policy.
@@ -113,7 +123,8 @@ Never commit production values, private keys, service-account JSON, database URL
 - No cloud account creation, purchases, domain registration or paid plan activation.
 - No production credentials or real endpoints added to the repository.
 - No LiveKit deployment yet.
-- No commitment to Hetzner until provider, region, plan, backup cost and expected traffic are reviewed.
+- OVHcloud is the preferred provider in the design, but no region, plan, cluster, account or infrastructure has been selected or provisioned; final approval follows cost, latency, capacity and backup review.
+- Hetzner remains an alternative candidate; no provider purchase or deployment is authorized in this phase.
 - No claim that this architecture is production-ready until deployment and operational tests pass.
 
 ## Operational acceptance checklist
