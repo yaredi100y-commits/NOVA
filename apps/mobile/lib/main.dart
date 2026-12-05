@@ -4734,6 +4734,19 @@ class _ProfileTabState extends State<_ProfileTab> {
     ]);
   }
 
+  Future<void> _openProfileContentItem(Map<String, dynamic> item) async {
+    final id = item['id']?.toString() ?? '';
+    if (id.isEmpty) return;
+    WinnaHomeFeedVideo.pauseAll();
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => WinnaPublicContentDetailScreen(
+        item: PublicContentItem.fromJson(item),
+      ),
+    ));
+    if (mounted) WinnaHomeFeedVideo.resumeVisible();
+  }
+
+
   Widget _profilePostCard(Map<String, dynamic> item) {
     final title = item['title']?.toString();
     final body = item['body']?.toString() ?? '';
