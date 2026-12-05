@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../data/winna_profile_service.dart';
 
@@ -20,6 +23,10 @@ class _WinnaEditProfileScreenState extends State<WinnaEditProfileScreen> {
   late bool _isPrivate;
   late bool _isAgeRestricted;
   bool _saving = false;
+  bool _imageBusy = false;
+  double? _imageProgress;
+  String _imageStage = '';
+  late Map<String, dynamic> _profile;
   String? _error;
 
   static const _types = ['PERSONAL', 'ARTIST', 'CREATOR', 'BUSINESS'];
@@ -28,6 +35,7 @@ class _WinnaEditProfileScreenState extends State<WinnaEditProfileScreen> {
   @override
   void initState() {
     super.initState();
+    _profile = Map<String, dynamic>.from(widget.profile);
     _name = TextEditingController(text: widget.profile['displayName']?.toString() ?? '');
     _username = TextEditingController(text: widget.profile['username']?.toString() ?? '');
     _bio = TextEditingController(text: widget.profile['bio']?.toString() ?? '');
@@ -62,14 +70,127 @@ class _WinnaEditProfileScreenState extends State<WinnaEditProfileScreen> {
     }
   }
 
+
+  Future<void> _pickProfileImage(String purpose) async {
+    if (_imageBusy || _saving) return;
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.image,
+        allowMultiple: false,
+        withData: false,
+      );
+      if (result == null || result.files.isEmpty) return;
+      final path = result.files.single.path;
+      if (path == null || path.isEmpty) {
+        setState(() => _error = 'Could not read the selected image.');
+        return;
+      }
+      setState(() {
+        _imageBusy = true;
+        _imageProgress = 0;
+        _imageStage = 'Preparing image…';
+        _error = null;
+      });
+      final updated = await widget.profileService.uploadProfileImage(
+        File(path),
+        purpose: purpose,
+        onProgress: (progress, stage) {
+          if (!mounted) return;
+          setState(() {
+            _imageProgress = progress;
+            _imageStage = stage;
+          });
+        },
+      );
+      if (!mounted) return;
+      setState(() {
+        _profile = {..._profile, ...updated};
+        _imageBusy = false;
+        _imageProgress = null;
+        _imageStage = '';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(purpose == 'AVATAR'
+          ? 'Profile photo updated.' : 'Cover photo updated.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _imageBusy = false;
+        _imageProgress = null;
+        _imageStage = '';
+        _error = error.toString();
+      });
+    }
+  }
+
+  Widget _imageSettings() {
+    final avatar = _profile['avatarUrl']?.toString() ?? '';
+    final cover = _profile['coverUrl']?.toString() ?? '';
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Profile photos', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+      const SizedBox(height: 10),
+      ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: Stack(children: [
+          Container(
+            height: 112,
+            width: double.infinity,
+            color: const Color(0xFFE7F6FD),
+            child: cover.isEmpty
+              ? const Center(child: Icon(Icons.landscape_outlined, color: _profileBlue, size: 34))
+              : Image.network(cover, fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const Center(
+                    child: Icon(Icons.landscape_outlined, color: _profileBlue, size: 34))),
+          ),
+          Positioned(
+            right: 8, bottom: 8,
+            child: FilledButton.tonalIcon(
+              onPressed: _imageBusy ? null : () => _pickProfileImage('COVER'),
+              icon: const Icon(Icons.edit_outlined, size: 17),
+              label: const Text('Edit cover'),
+            ),
+          ),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      Row(children: [
+        CircleAvatar(
+          radius: 32,
+          backgroundColor: const Color(0xFFE1F5FE),
+          backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
+          child: avatar.isEmpty ? const Icon(Icons.person, color: _profileBlue, size: 34) : null,
+        ),
+        const SizedBox(width: 14),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Profile photo', style: TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 3),
+          TextButton.icon(
+            onPressed: _imageBusy ? null : () => _pickProfileImage('AVATAR'),
+            icon: const Icon(Icons.edit_outlined, size: 17),
+            label: const Text('Change photo'),
+          ),
+        ])),
+      ]),
+      if (_imageBusy) ...[
+        const SizedBox(height: 10),
+        LinearProgressIndicator(value: _imageProgress, color: _profileBlue),
+        const SizedBox(height: 5),
+        Text(_imageStage, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+      ],
+      const SizedBox(height: 22),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Edit profile'), actions: [
-      TextButton(onPressed: _saving ? null : _save, child: _saving
+      TextButton(onPressed: _saving || _imageBusy ? null : _save, child: _saving
         ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
         : const Text('Save', style: TextStyle(color: _profileBlue, fontWeight: FontWeight.bold))),
     ]),
     body: ListView(padding: const EdgeInsets.all(20), children: [
+      _imageSettings(),
       _field('Display name', _name, maxLength: 120),
       const SizedBox(height: 14),
       _field('Username', _username, prefix: '@', maxLength: 30),
