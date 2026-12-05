@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../auth/data/winna_auth_service.dart';
+import 'package:winna_mobile/features/auth/data/winna_auth_service.dart';
 import '../data/winna_profile_service.dart';
 
 const _detailsBlue = Color(0xFF20BFFF);
