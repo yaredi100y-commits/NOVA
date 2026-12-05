@@ -359,12 +359,23 @@ class WinnaProfileService {
       _engagementRequest('DELETE', '/users/${Uri.encodeComponent(userId)}/mute');
 
   Future<List<Map<String, dynamic>>> fetchMutedUsers() async {
-    final result = await _engagementRequest('GET', '/users/me/mutes');
-    final items = result['items'] ?? result['data'] ?? result['users'];
-    if (items is! List) {
-      throw const WinnaProfileException('WINNA returned an invalid muted accounts list.');
+    final token = await _token();
+    if (_base.isEmpty) {
+      throw const WinnaProfileException('WINNA server is not connected yet.');
     }
-    return items.whereType<Map>().map((entry) {
+    final response = await _client.get(
+      Uri.parse(_base + '/api/v1/users/me/mutes'),
+      headers: {'Accept': 'application/json', 'Authorization': 'Bearer ' + token},
+    ).timeout(const Duration(seconds: 20));
+    final decoded = response.body.isEmpty ? null : jsonDecode(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300 || decoded is! List) {
+      final message = decoded is Map ? decoded['message'] : null;
+      throw WinnaProfileException(
+        message is List ? message.join(', ') :
+        message?.toString() ?? 'Could not load muted accounts (HTTP ' + response.statusCode.toString() + ').',
+      );
+    }
+    return decoded.whereType<Map>().map((entry) {
       final row = Map<String, dynamic>.from(entry);
       final muted = row['muted'] is Map
           ? Map<String, dynamic>.from(row['muted'] as Map)
