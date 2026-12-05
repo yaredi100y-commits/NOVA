@@ -18,5 +18,6 @@ ENV NODE_ENV=production
 ENV PORT=3000
 EXPOSE 3000
 
-# Apply versioned database migrations before accepting API traffic.
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/main.js"]
+# Database migrations are a separate, single-run release step (api-migrate),
+# never an implicit action performed by every API replica at startup.
+CMD ["node", "dist/main.js"]
