@@ -384,6 +384,31 @@ class WinnaProfileService {
     return Map<String, dynamic>.from(decoded);
   }
 
+  Future<List<Map<String, dynamic>>> searchProfiles(String query) async {
+    final normalized = query.trim().replaceFirst(RegExp(r'^@'), '');
+    if (normalized.length < 2) return [];
+    final token = await _token();
+    final uri = _uri('/search').replace(queryParameters: {'q': normalized});
+    final response = await _client.get(
+      uri,
+      headers: {'Accept': 'application/json', 'Authorization': 'Bearer ' + token},
+    ).timeout(const Duration(seconds: 20));
+    final decoded = response.body.isEmpty ? null : jsonDecode(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final message = decoded is Map ? decoded['message'] : null;
+      throw WinnaProfileException(
+        message is List ? message.join(', ') :
+        message?.toString() ?? 'Could not search WINNA users (HTTP ${response.statusCode}).',
+      );
+    }
+    if (decoded is! List) {
+      throw const WinnaProfileException('WINNA returned invalid search results.');
+    }
+    return decoded.whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+
   Future<Map<String, dynamic>> fetchMyProfile() => _request('GET');
 
   Future<Map<String, dynamic>> fetchPersonalDetails() =>

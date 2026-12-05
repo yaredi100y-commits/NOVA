@@ -46,6 +46,7 @@ import 'package:winna_mobile/features/wallet/presentation/winna_wallet_screen.da
 import 'package:winna_mobile/features/advertising/presentation/winna_promote_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_playlist_detail_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_follow_list_screen.dart';
+import 'package:winna_mobile/features/profile/presentation/winna_add_friends_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_follow_requests_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_content_detail_screen.dart' as profile_detail;
 import 'package:winna_mobile/features/profile/presentation/winna_public_profile_screen.dart';
@@ -4323,10 +4324,10 @@ class _ProfileTabState extends State<_ProfileTab> {
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          TextButton.icon(
-            onPressed: _openFollowRequests,
-            icon: const Icon(Icons.person_add_alt_1_outlined, color: _blue),
-            label: const Text('Follow requests', style: TextStyle(color: _blue)),
+          IconButton(
+            tooltip: 'Add Friends',
+            onPressed: _openAddFriends,
+            icon: const Icon(Icons.person_add_alt_1_outlined, color: _blue, size: 27),
           ),
           Row(mainAxisSize: MainAxisSize.min, children: [
             IconButton(
@@ -4480,11 +4481,13 @@ class _ProfileTabState extends State<_ProfileTab> {
     ));
   }
 
-  Future<void> _openFollowRequests() async {
+  Future<void> _openAddFriends() async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => WinnaFollowRequestsScreen(profileService: _profileService),
+      builder: (_) => WinnaAddFriendsScreen(
+        profileService: _profileService,
+        onRequireAuth: widget.onRequireAuth,
+      ),
     ));
-    if (mounted) _loadProfileContent();
   }
 
   Future<void> _openFollowList(String relation) async {

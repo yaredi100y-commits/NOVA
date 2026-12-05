@@ -119,6 +119,43 @@ export class ProfileService {
     return { posts, clips, followers, following, likes };
   }
 
+  async searchProfiles(query: string, viewerId: string) {
+    const normalized = query.trim().replace(/^@/, '').toLowerCase();
+    if (normalized.length < 2 || normalized.length > 30) return [];
+
+    const profiles = await this.prisma.profile.findMany({
+      where: {
+        usernameNormalized: { contains: normalized },
+        user: {
+          is: {
+            status: 'ACTIVE',
+            deletedAt: null,
+            blocksMade: { none: { blockedId: viewerId } },
+            blocksReceived: { none: { blockerId: viewerId } },
+          },
+        },
+        NOT: { userId: viewerId },
+      },
+      select: {
+        id: true,
+        userId: true,
+        accountType: true,
+        displayName: true,
+        username: true,
+        bio: true,
+        avatarObjectKey: true,
+        coverObjectKey: true,
+        preferredLanguage: true,
+        isPrivate: true,
+        isAgeRestricted: true,
+        createdAt: true,
+      },
+      orderBy: { usernameNormalized: 'asc' },
+      take: 20,
+    });
+    return Promise.all(profiles.map((profile) => this.presentProfile(profile)));
+  }
+
   async getVisibleProfile(username: string, viewerId: string, access: FollowRequestsService) {
     const profile = await this.prisma.profile.findFirst({
       where: { usernameNormalized: username.toLowerCase(), user: { status: 'ACTIVE', deletedAt: null } },

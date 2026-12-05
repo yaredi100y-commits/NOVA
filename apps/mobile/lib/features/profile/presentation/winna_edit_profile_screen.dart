@@ -1,12 +1,22 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+
 import '../data/winna_profile_service.dart';
 
 const _profileBlue = Color(0xFF20BFFF);
 
 class WinnaEditProfileScreen extends StatefulWidget {
-  const WinnaEditProfileScreen({super.key, required this.profileService, required this.profile});
+  const WinnaEditProfileScreen({
+    super.key,
+    required this.profileService,
+    required this.profile,
+  });
+
   final WinnaProfileService profileService;
   final Map<String, dynamic> profile;
+
   @override
   State<WinnaEditProfileScreen> createState() => _WinnaEditProfileScreenState();
 }
@@ -15,46 +25,103 @@ class _WinnaEditProfileScreenState extends State<WinnaEditProfileScreen> {
   late final TextEditingController _name;
   late final TextEditingController _username;
   late final TextEditingController _bio;
-  late String _accountType;
-  late String _language;
-  late bool _isPrivate;
-  late bool _isAgeRestricted;
+  late Map<String, dynamic> _profile;
   bool _saving = false;
+  bool _imageUploading = false;
+  double? _uploadProgress;
+  String? _uploadStage;
   String? _error;
-
-  static const _types = ['PERSONAL', 'ARTIST', 'CREATOR', 'BUSINESS'];
-  static const _languages = ['en', 'sw', 'fr', 'ar', 'es'];
 
   @override
   void initState() {
     super.initState();
-    _name = TextEditingController(text: widget.profile['displayName']?.toString() ?? '');
-    _username = TextEditingController(text: widget.profile['username']?.toString() ?? '');
-    _bio = TextEditingController(text: widget.profile['bio']?.toString() ?? '');
-    final type = widget.profile['accountType']?.toString() ?? 'PERSONAL';
-    _accountType = _types.contains(type) ? type : 'PERSONAL';
-    final language = widget.profile['preferredLanguage']?.toString() ?? 'en';
-    _language = _languages.contains(language) ? language : 'en';
-    _isPrivate = widget.profile['isPrivate'] == true;
-    _isAgeRestricted = widget.profile['isAgeRestricted'] == true;
+    _profile = Map<String, dynamic>.from(widget.profile);
+    _name = TextEditingController(text: _profile['displayName']?.toString() ?? '');
+    _username = TextEditingController(text: _profile['username']?.toString() ?? '');
+    _bio = TextEditingController(text: _profile['bio']?.toString() ?? '');
   }
 
   @override
-  void dispose() { _name.dispose(); _username.dispose(); _bio.dispose(); super.dispose(); }
+  void dispose() {
+    _name.dispose();
+    _username.dispose();
+    _bio.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickImage(String purpose) async {
+    if (_imageUploading || _saving) return;
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.image,
+        allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp'],
+        withData: false,
+      );
+      if (result == null || result.files.isEmpty) return;
+      final path = result.files.single.path;
+      if (path == null || path.isEmpty) {
+        throw const WinnaProfileException('Could not access the selected image.');
+      }
+      setState(() {
+        _imageUploading = true;
+        _uploadProgress = 0;
+        _uploadStage = 'Preparing upload…';
+        _error = null;
+      });
+      final updated = await widget.profileService.uploadProfileImage(
+        File(path),
+        purpose: purpose,
+        onProgress: (progress, stage) {
+          if (!mounted) return;
+          setState(() {
+            _uploadProgress = progress;
+            _uploadStage = stage;
+          });
+        },
+      );
+      if (mounted) {
+        setState(() {
+          _profile = {..._profile, ...updated};
+          _uploadStage = 'Image updated';
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(purpose == 'AVATAR' ? 'Profile photo updated.' : 'Cover photo updated.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) {
+        setState(() {
+          _imageUploading = false;
+          _uploadProgress = null;
+          _uploadStage = null;
+        });
+      }
+    }
+  }
 
   Future<void> _save() async {
-    if (_name.text.trim().length < 2 || _username.text.trim().replaceFirst(RegExp(r'^@'), '').length < 3) {
+    final name = _name.text.trim();
+    final username = _username.text.trim().replaceFirst(RegExp(r'^@'), '');
+    if (name.length < 2 || username.length < 3) {
       setState(() => _error = 'Enter a name and a username with at least 3 characters.');
       return;
     }
+    if (_imageUploading) return;
     setState(() { _saving = true; _error = null; });
     try {
+      // Preserve account, language and privacy values; they are managed in Settings.
       final updated = await widget.profileService.updateMyProfile(
-        displayName: _name.text, username: _username.text, bio: _bio.text,
-        accountType: _accountType, preferredLanguage: _language, isPrivate: _isPrivate,
-        isAgeRestricted: _isAgeRestricted,
+        displayName: name,
+        username: username,
+        bio: _bio.text,
+        accountType: _profile['accountType']?.toString() ?? 'PERSONAL',
+        preferredLanguage: _profile['preferredLanguage']?.toString() ?? 'en',
+        isPrivate: _profile['isPrivate'] == true,
+        isAgeRestricted: _profile['isAgeRestricted'] == true,
       );
-      if (mounted) Navigator.of(context).pop(updated);
+      if (mounted) Navigator.of(context).pop({..._profile, ...updated});
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
@@ -63,67 +130,142 @@ class _WinnaEditProfileScreenState extends State<WinnaEditProfileScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Edit profile'), actions: [
-      TextButton(onPressed: _saving ? null : _save, child: _saving
-        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-        : const Text('Save', style: TextStyle(color: _profileBlue, fontWeight: FontWeight.bold))),
-    ]),
-    body: ListView(padding: const EdgeInsets.all(20), children: [
-      _field('Display name', _name, maxLength: 120),
-      const SizedBox(height: 14),
-      _field('Username', _username, prefix: '@', maxLength: 30),
-      const SizedBox(height: 14),
-      _field('Bio', _bio, maxLength: 500, maxLines: 4),
-      const SizedBox(height: 18),
-      const Text('Account type', style: TextStyle(fontWeight: FontWeight.w600)),
-      const SizedBox(height: 6),
-      DropdownButtonFormField<String>(
-        value: _accountType, decoration: const InputDecoration(border: OutlineInputBorder()),
-        items: _types.map((v) => DropdownMenuItem(value: v, child: Text(_pretty(v)))).toList(),
-        onChanged: (v) { if (v != null) setState(() => _accountType = v); },
+  Widget build(BuildContext context) {
+    final avatar = _profile['avatarUrl']?.toString();
+    final cover = _profile['coverUrl']?.toString();
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        title: const Text('Edit profile'),
+        actions: [
+          TextButton(
+            onPressed: _saving || _imageUploading ? null : _save,
+            child: _saving
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Text('Save', style: TextStyle(color: _profileBlue, fontWeight: FontWeight.bold)),
+          ),
+        ],
       ),
-      const SizedBox(height: 16),
-      const Text('Preferred language', style: TextStyle(fontWeight: FontWeight.w600)),
-      const SizedBox(height: 6),
-      DropdownButtonFormField<String>(
-        value: _language, decoration: const InputDecoration(border: OutlineInputBorder()),
-        items: _languages.map((v) => DropdownMenuItem(value: v, child: Text(_languageName(v)))).toList(),
-        onChanged: (v) { if (v != null) setState(() => _language = v); },
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+        children: [
+          const Text('PROFILE APPEARANCE', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.black54, letterSpacing: .8)),
+          const SizedBox(height: 12),
+          _coverPicker(cover),
+          const SizedBox(height: 16),
+          _avatarPicker(avatar),
+          if (_imageUploading) ...[
+            const SizedBox(height: 14),
+            Row(children: [
+              const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+              const SizedBox(width: 10),
+              Expanded(child: Text(_uploadStage ?? 'Uploading image…', style: const TextStyle(color: Colors.black54))),
+              if (_uploadProgress != null) Text('${(_uploadProgress! * 100).round()}%'),
+            ]),
+            if (_uploadProgress != null) ...[
+              const SizedBox(height: 8),
+              LinearProgressIndicator(value: _uploadProgress, color: _profileBlue),
+            ],
+          ],
+          const SizedBox(height: 24),
+          const Text('PUBLIC PROFILE', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.black54, letterSpacing: .8)),
+          const SizedBox(height: 12),
+          _field('Display name', _name, maxLength: 120),
+          const SizedBox(height: 16),
+          _field('Username', _username, prefix: '@', maxLength: 30),
+          const SizedBox(height: 16),
+          _field('Bio', _bio, maxLength: 500, maxLines: 4),
+          const SizedBox(height: 8),
+          const Text(
+            'These details are visible on your public WINNA profile. Private account details, privacy and language settings remain in Settings.',
+            style: TextStyle(color: Colors.black54, fontSize: 12),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 14),
+            Text(_error!, style: const TextStyle(color: Colors.red)),
+          ],
+          const SizedBox(height: 24),
+          FilledButton(
+            onPressed: _saving || _imageUploading ? null : _save,
+            style: FilledButton.styleFrom(
+              backgroundColor: _profileBlue,
+              foregroundColor: Colors.white,
+              minimumSize: const Size.fromHeight(50),
+            ),
+            child: Text(_saving ? 'Saving…' : 'Save changes'),
+          ),
+        ],
       ),
-      const SizedBox(height: 12),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero, activeColor: _profileBlue,
-        title: const Text('Private profile'),
-        subtitle: const Text('Only approved followers can view private profile content.'),
-        value: _isPrivate, onChanged: (v) => setState(() => _isPrivate = v),
-      ),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero, activeColor: _profileBlue,
-        title: const Text('18+ audience restriction'),
-        subtitle: const Text('When ON, only viewers whose WINNA account is marked 18+ can see your profile content. Guests and accounts without an adult age status are blocked.'),
-        value: _isAgeRestricted,
-        onChanged: (v) => setState(() => _isAgeRestricted = v),
-      ),
-      if (_error != null) ...[
-        const SizedBox(height: 12),
-        Text(_error!, style: const TextStyle(color: Colors.red)),
-      ],
-      const SizedBox(height: 20),
-      FilledButton(onPressed: _saving ? null : _save, style: FilledButton.styleFrom(backgroundColor: _profileBlue, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(50)),
-        child: Text(_saving ? 'Saving...' : 'Save changes')),
-    ]),
-  );
+    );
+  }
 
-  Widget _field(String label, TextEditingController controller, {String? prefix, int maxLength = 120, int maxLines = 1}) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-      const SizedBox(height: 6),
-      TextField(controller: controller, maxLength: maxLength, maxLines: maxLines,
-        decoration: InputDecoration(prefixText: prefix, border: const OutlineInputBorder(), counterText: '')),
+  Widget _coverPicker(String? url) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: Stack(children: [
+          Container(
+            height: 132,
+            width: double.infinity,
+            color: const Color(0xFFEAF7FC),
+            child: url != null && url.isNotEmpty
+                ? Image.network(url, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.image_outlined, color: _profileBlue, size: 32)))
+                : const Center(child: Icon(Icons.panorama_outlined, color: _profileBlue, size: 34)),
+          ),
+          Positioned(right: 10, bottom: 10, child: FilledButton.tonalIcon(
+            onPressed: _imageUploading ? null : () => _pickImage('COVER'),
+            icon: const Icon(Icons.camera_alt_outlined, size: 18),
+            label: const Text('Change cover'),
+          )),
+        ]),
+      ),
+      const SizedBox(height: 5),
+      const Text('Choose a JPG, PNG or WEBP image up to 10 MB.', style: TextStyle(color: Colors.black54, fontSize: 12)),
     ],
   );
 
-  static String _pretty(String value) => value[0] + value.substring(1).toLowerCase();
-  static String _languageName(String value) => const {'en':'English','sw':'Kiswahili','fr':'Français','ar':'العربية','es':'Español'}[value] ?? value;
+  Widget _avatarPicker(String? url) => Row(children: [
+    CircleAvatar(
+      radius: 38,
+      backgroundColor: const Color(0xFFEAF7FC),
+      backgroundImage: url != null && url.isNotEmpty ? NetworkImage(url) : null,
+      child: url == null || url.isEmpty ? const Icon(Icons.person_outline, color: _profileBlue, size: 34) : null,
+    ),
+    const SizedBox(width: 14),
+    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Profile photo', style: TextStyle(fontWeight: FontWeight.w600)),
+      const SizedBox(height: 3),
+      const Text('This photo represents you across WINNA.', style: TextStyle(color: Colors.black54, fontSize: 12)),
+      TextButton.icon(
+        onPressed: _imageUploading ? null : () => _pickImage('AVATAR'),
+        icon: const Icon(Icons.edit_outlined, size: 18),
+        label: const Text('Change photo'),
+      ),
+    ])),
+  ]);
+
+  Widget _field(String label, TextEditingController controller, {
+    String? prefix,
+    int maxLength = 120,
+    int maxLines = 1,
+  }) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+      const SizedBox(height: 6),
+      TextField(
+        controller: controller,
+        maxLength: maxLength,
+        maxLines: maxLines,
+        decoration: InputDecoration(
+          prefixText: prefix,
+          border: const OutlineInputBorder(),
+          counterText: '',
+        ),
+      ),
+    ],
+  );
 }
