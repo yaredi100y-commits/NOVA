@@ -22,6 +22,7 @@ class WinnaSettingsScreen extends StatelessWidget {
     required this.onWalletCoins,
     required this.onPromote,
     required this.onBlockedAccounts,
+    required this.onMutedAccounts,
   });
 
   final Map<String, dynamic> profile;
@@ -38,6 +39,7 @@ class WinnaSettingsScreen extends StatelessWidget {
   final VoidCallback onWalletCoins;
   final VoidCallback onPromote;
   final VoidCallback onBlockedAccounts;
+  final VoidCallback onMutedAccounts;
 
   static const _languageNames = <String, String>{
     'en': 'English', 'sw': 'Kiswahili', 'fr': 'Français',
@@ -62,6 +64,8 @@ class WinnaSettingsScreen extends StatelessWidget {
               'Private profile and audience controls', onPrivacy),
             _item(context, Icons.block_outlined, 'Blocked accounts',
               'Review and unblock accounts you have blocked', onBlockedAccounts),
+            _item(context, Icons.volume_off_outlined, 'Muted accounts',
+              'Review accounts whose posts and notifications are hidden', onMutedAccounts),
             _item(context, Icons.admin_panel_settings_outlined, 'Account permissions',
               'Features available to your account type', onAccountPermissions),
           ]),
