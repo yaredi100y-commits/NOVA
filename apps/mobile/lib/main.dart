@@ -40,6 +40,7 @@ import 'package:winna_mobile/features/profile/presentation/winna_content_playbac
 import 'package:winna_mobile/features/feed/data/winna_playback_preferences.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_privacy_settings_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_personal_details_screen.dart';
+import 'package:winna_mobile/features/profile/presentation/winna_account_verification_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_account_permissions_screen.dart';
 import 'package:winna_mobile/features/security/presentation/winna_account_security_screen.dart';
 import 'package:winna_mobile/features/wallet/presentation/winna_wallet_screen.dart';
@@ -4192,6 +4193,11 @@ class _ProfileTabState extends State<_ProfileTab> {
         profile: current,
         locale: widget.locale,
         onLocaleChanged: widget.onLocaleChanged,
+        onAccountVerification: () {
+          Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => WinnaAccountVerificationScreen(profileService: _profileService),
+          ));
+        },
         onPersonalDetails: () {
           Navigator.of(context).push(MaterialPageRoute<void>(
             builder: (_) => WinnaPersonalDetailsScreen(profileService: _profileService),
