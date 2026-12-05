@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Put,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -55,6 +56,11 @@ export class ProfileController {
   @Get('stats')
   getMyStats(@Req() request: AuthenticatedRequest) {
     return this.profiles.getMyStats(request.user.sub);
+  }
+
+  @Get('search')
+  searchProfiles(@Req() request: AuthenticatedRequest, @Query('q') query = '') {
+    return this.profiles.searchProfiles(query, request.user.sub);
   }
 
   @Get(':username/stats')

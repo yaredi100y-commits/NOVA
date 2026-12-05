@@ -12,6 +12,7 @@ class WinnaSettingsScreen extends StatelessWidget {
     required this.locale,
     required this.onLocaleChanged,
     required this.onPersonalDetails,
+    required this.onAccountVerification,
     required this.onNotifications,
     required this.onContentPlayback,
     required this.onPrivacy,
@@ -27,6 +28,7 @@ class WinnaSettingsScreen extends StatelessWidget {
   final Locale locale;
   final ValueChanged<Locale> onLocaleChanged;
   final VoidCallback onPersonalDetails;
+  final VoidCallback onAccountVerification;
   final VoidCallback onNotifications;
   final VoidCallback onContentPlayback;
   final VoidCallback onPrivacy;
@@ -52,6 +54,8 @@ class WinnaSettingsScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: [
           _section('ACCOUNT', [
+            _item(context, Icons.verified_user_outlined, 'Account verification',
+              'Check email and phone verification status', onAccountVerification),
             _item(context, Icons.person_outline, 'Personal details',
               'Legal name, date of birth, contact and account details', onPersonalDetails),
             _item(context, Icons.lock_outline, 'Privacy',
