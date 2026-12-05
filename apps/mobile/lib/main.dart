@@ -4490,13 +4490,6 @@ class _ProfileTabState extends State<_ProfileTab> {
     ));
   }
 
-  Future<void> _openFollowRequests() async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => WinnaFollowRequestsScreen(profileService: _profileService),
-    ));
-    if (mounted) _loadProfileContent();
-  }
-
   Future<void> _openFollowList(String relation) async {
     final userId = _profile?['userId']?.toString();
     if (userId == null || userId.isEmpty) return;
