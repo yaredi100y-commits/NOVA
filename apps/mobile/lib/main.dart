@@ -4501,6 +4501,15 @@ class _ProfileTabState extends State<_ProfileTab> {
         onRequireAuth: widget.onRequireAuth,
       ),
     ));
+    if (!mounted) return;
+    // Follow or unfollow actions may happen on a profile opened from this list.
+    // Refresh the server-owned counters after the list is closed.
+    try {
+      final stats = await _profileService.fetchMyStats();
+      if (mounted) setState(() => _stats = stats);
+    } catch (_) {
+      // Keep the last confirmed counters visible if a refresh is temporarily unavailable.
+    }
   }
 
   Widget _profileStats() {
