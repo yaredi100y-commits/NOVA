@@ -132,6 +132,35 @@ export class PlaylistsService {
     return item;
   }
 
+  async reorderItems(ownerId: string, playlistId: string, contentIds: string[]) {
+    const playlist = await this.prisma.playlist.findFirst({
+      where: { id: playlistId, ownerId },
+      select: { id: true },
+    });
+    if (!playlist) throw new NotFoundException('Playlist not found');
+
+    const currentItems = await this.prisma.playlistItem.findMany({
+      where: { playlistId },
+      select: { contentId: true },
+    });
+    const currentIds = new Set(currentItems.map((item) => item.contentId));
+    if (contentIds.length !== currentIds.size || contentIds.some((id) => !currentIds.has(id))) {
+      throw new BadRequestException('The submitted order must contain every playlist item exactly once');
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      for (const [position, contentId] of contentIds.entries()) {
+        await tx.playlistItem.update({
+          where: { playlistId_contentId: { playlistId, contentId } },
+          data: { position },
+        });
+      }
+      await tx.playlist.update({ where: { id: playlistId }, data: { updatedAt: new Date() } });
+    });
+
+    return { playlistId, contentIds, reordered: true };
+  }
+
   async removeItem(ownerId: string, playlistId: string, contentId: string) {
     const playlist = await this.prisma.playlist.findFirst({
       where: { id: playlistId, ownerId },

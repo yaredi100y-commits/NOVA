@@ -631,6 +631,26 @@ class WinnaProfileService {
     return value;
   }
 
+  Future<Map<String, dynamic>> updatePlaylist(
+    String playlistId, {
+    required String name,
+    String description = '',
+  }) async {
+    final value = await _playlistRequest('PATCH', path: '/$playlistId', body: {
+      'name': name.trim(),
+      'description': description.trim(),
+    });
+    if (value is! Map<String, dynamic>) {
+      throw const WinnaProfileException('WINNA returned an invalid playlist.');
+    }
+    return value;
+  }
+
+  Future<void> reorderPlaylistItems(String playlistId, List<String> contentIds) async {
+    await _playlistRequest('PATCH', path: '/$playlistId/items/reorder',
+        body: {'contentIds': contentIds});
+  }
+
   Future<Map<String, dynamic>> fetchPlaylist(String playlistId) async {
     final value = await _playlistRequest('GET', path: '/' + playlistId);
     if (value is! Map<String, dynamic>) {

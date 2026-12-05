@@ -108,6 +108,72 @@ class _WinnaPlaylistDetailScreenState extends State<WinnaPlaylistDetailScreen> {
     }
   }
 
+  Future<void> _editPlaylist() async {
+    final playlist = _playlist;
+    if (playlist == null || _busy) return;
+    final name = TextEditingController(text: playlist['name']?.toString() ?? '');
+    final description = TextEditingController(text: playlist['description']?.toString() ?? '');
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Edit playlist'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: name, maxLength: 80,
+            decoration: const InputDecoration(labelText: 'Playlist name')),
+          TextField(controller: description, maxLength: 500, maxLines: 3,
+            decoration: const InputDecoration(labelText: 'Description')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Save')),
+        ],
+      ),
+    );
+    final updatedName = name.text.trim();
+    final updatedDescription = description.text.trim();
+    name.dispose();
+    description.dispose();
+    if (saved != true || updatedName.isEmpty || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await widget.profileService.updatePlaylist(
+        widget.playlistId, name: updatedName, description: updatedDescription,
+      );
+      await _load();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _reorderContent(int oldIndex, int newIndex) async {
+    final items = _items;
+    if (_busy || oldIndex == newIndex || items.isEmpty) return;
+    if (newIndex > oldIndex) newIndex -= 1;
+    final reordered = List<Map<String, dynamic>>.from(items);
+    final moved = reordered.removeAt(oldIndex);
+    reordered.insert(newIndex, moved);
+    final ids = reordered.map((entry) {
+      final content = entry['content'];
+      return content is Map ? content['id']?.toString() ?? '' : '';
+    }).where((id) => id.isNotEmpty).toList();
+    if (ids.length != reordered.length) return;
+    setState(() => _busy = true);
+    try {
+      await widget.profileService.reorderPlaylistItems(widget.playlistId, ids);
+      await _load();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _removeContent(String contentId) async {
     setState(() => _busy = true);
     try {
@@ -127,7 +193,16 @@ class _WinnaPlaylistDetailScreenState extends State<WinnaPlaylistDetailScreen> {
     final playlist = _playlist;
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(title: Text(playlist?['name']?.toString() ?? 'Playlist')),
+      appBar: AppBar(
+        title: Text(playlist?['name']?.toString() ?? 'Playlist'),
+        actions: [
+          IconButton(
+            tooltip: 'Edit playlist',
+            onPressed: playlist == null || _busy ? null : _editPlaylist,
+            icon: const Icon(Icons.edit_outlined),
+          ),
+        ],
+      ),
       floatingActionButton: playlist == null ? null : FloatingActionButton.extended(
         onPressed: _busy ? null : _addContent,
         backgroundColor: _playlistBlue,
@@ -177,27 +252,39 @@ class _WinnaPlaylistDetailScreenState extends State<WinnaPlaylistDetailScreen> {
                       ]),
                     )
                   else
-                    ..._items.map((entry) {
-                      final item = entry['content'] is Map
-                          ? Map<String, dynamic>.from(entry['content'] as Map)
-                          : <String, dynamic>{};
-                      final title = item['title']?.toString().trim().isNotEmpty == true
-                          ? item['title'].toString() : item['body']?.toString() ?? 'Untitled content';
-                      final id = item['id']?.toString() ?? '';
-                      return Card(
-                        color: _playlistPanel,
-                        child: ListTile(
-                          leading: const Icon(Icons.playlist_play, color: _playlistBlue),
-                          title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
-                          subtitle: Text(item['type']?.toString() ?? 'CONTENT'),
-                          trailing: IconButton(
-                            tooltip: 'Remove from playlist',
-                            onPressed: _busy || id.isEmpty ? null : () => _removeContent(id),
-                            icon: const Icon(Icons.remove_circle_outline),
+                    ReorderableListView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      buildDefaultDragHandles: false,
+                      itemCount: _items.length,
+                      onReorder: _reorderContent,
+                      itemBuilder: (context, index) {
+                        final entry = _items[index];
+                        final item = entry['content'] is Map
+                            ? Map<String, dynamic>.from(entry['content'] as Map)
+                            : <String, dynamic>{};
+                        final title = item['title']?.toString().trim().isNotEmpty == true
+                            ? item['title'].toString() : item['body']?.toString() ?? 'Untitled content';
+                        final id = item['id']?.toString() ?? '';
+                        return Card(
+                          key: ValueKey(id.isEmpty ? 'playlist-item-$index' : id),
+                          color: _playlistPanel,
+                          child: ListTile(
+                            leading: ReorderableDragStartListener(
+                              index: index,
+                              child: const Icon(Icons.drag_handle, color: _playlistBlue),
+                            ),
+                            title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
+                            subtitle: Text(item['type']?.toString() ?? 'CONTENT'),
+                            trailing: IconButton(
+                              tooltip: 'Remove from playlist',
+                              onPressed: _busy || id.isEmpty ? null : () => _removeContent(id),
+                              icon: const Icon(Icons.remove_circle_outline),
+                            ),
                           ),
-                        ),
-                      );
-                    }),
+                        );
+                      },
+                    ),
                 ],
               ),
             ),
