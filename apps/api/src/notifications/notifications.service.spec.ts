@@ -2,6 +2,7 @@ import { NotificationsService } from './notifications.service';
 
 describe('NotificationsService notification preferences', () => {
   const prisma = {
+    mute: { findUnique: jest.fn() },
     notification: { create: jest.fn() },
     notificationPreference: {
       findUnique: jest.fn(),
@@ -13,6 +14,7 @@ describe('NotificationsService notification preferences', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    prisma.mute.findUnique.mockResolvedValue(null);
     prisma.notification.create.mockResolvedValue({
       id: 'notification-1',
       type: 'FOLLOWED',
