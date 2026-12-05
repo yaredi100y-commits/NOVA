@@ -159,6 +159,40 @@ export class FollowRequestsService {
     });
   }
 
+  async mute(muterId: string, mutedId: string) {
+    if (muterId === mutedId) throw new ConflictException('You cannot mute your own profile');
+    const target = await this.prisma.user.findFirst({
+      where: { id: mutedId, status: 'ACTIVE', deletedAt: null, profile: { isNot: null } },
+      select: { id: true },
+    });
+    if (!target) throw new NotFoundException('Profile not found');
+    const record = await this.prisma.mute.upsert({
+      where: { muterId_mutedId: { muterId, mutedId } },
+      create: { muterId, mutedId },
+      update: {},
+      select: { id: true, mutedId: true, createdAt: true },
+    });
+    return { ...record, muted: true };
+  }
+
+  async unmute(muterId: string, mutedId: string) {
+    const result = await this.prisma.mute.deleteMany({ where: { muterId, mutedId } });
+    if (result.count !== 1) throw new NotFoundException('Mute relationship not found');
+    return { mutedUserId: mutedId, muted: false };
+  }
+
+  async listMutedUsers(muterId: string) {
+    return this.prisma.mute.findMany({
+      where: { muterId },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      select: {
+        id: true, createdAt: true,
+        muted: { select: { id: true, profile: { select: { displayName: true, username: true, avatarObjectKey: true } } } },
+      },
+    });
+  }
+
   async block(blockerId: string, blockedId: string) {
     if (blockerId === blockedId) throw new ConflictException('You cannot block your own profile');
     const target = await this.prisma.user.findFirst({
