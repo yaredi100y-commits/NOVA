@@ -135,6 +135,33 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
       await _shareProfile();
       return;
     }
+    if (action == 'mute') {
+      final name = profile['displayName']?.toString() ?? 'this account';
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Mute this account?'),
+          content: Text('Posts and notifications from $name will be hidden from your WINNA feed and inbox. You can unmute this account later.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Mute')),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      try {
+        await widget.profileService.muteUser(userId);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Account muted.')),
+        );
+      } catch (error) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.toString())),
+        );
+      }
+      return;
+    }
     if (action == 'block') {
       final name = profile['displayName']?.toString() ?? 'this account';
       final confirmed = await showDialog<bool>(
@@ -209,6 +236,10 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
                 PopupMenuItem(value: 'share', child: ListTile(
                   contentPadding: EdgeInsets.zero, leading: Icon(Icons.share_outlined),
                   title: Text('Share profile'),
+                )),
+                PopupMenuItem(value: 'mute', child: ListTile(
+                  contentPadding: EdgeInsets.zero, leading: Icon(Icons.volume_off_outlined),
+                  title: Text('Mute account'),
                 )),
                 PopupMenuItem(value: 'report', child: ListTile(
                   contentPadding: EdgeInsets.zero, leading: Icon(Icons.flag_outlined),
