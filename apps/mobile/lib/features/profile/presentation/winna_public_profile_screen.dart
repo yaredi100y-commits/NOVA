@@ -110,8 +110,27 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
           : await widget.profileService.followUser(userId);
       if (!mounted) return;
       final status = result['status']?.toString();
+      final nextStatus = status ?? (_followStatus == 'ACCEPTED' ? 'CANCELED' : 'ACCEPTED');
+      Map<String, dynamic>? refreshedStats;
+      String? refreshedStatsError;
+      if (nextStatus == 'ACCEPTED' || _followStatus == 'ACCEPTED') {
+        try {
+          refreshedStats = await widget.profileService.fetchPublicProfileStats(
+            _profile?['username']?.toString() ?? widget.username,
+          );
+        } catch (error) {
+          refreshedStatsError = error.toString();
+        }
+      }
+      if (!mounted) return;
       setState(() {
-        _followStatus = status ?? (_followStatus == 'ACCEPTED' ? 'CANCELED' : 'ACCEPTED');
+        _followStatus = nextStatus;
+        if (refreshedStats != null) {
+          _stats = refreshedStats;
+          _statsError = null;
+        } else if (refreshedStatsError != null) {
+          _statsError = refreshedStatsError;
+        }
       });
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(_followStatus == 'PENDING' ? 'Follow request sent' :
@@ -147,14 +166,14 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
 
   Widget _statItem(String label, String key, {bool navigable = false}) {
     final raw = _stats[key];
-    final value = raw is num ? raw.toString() : '0';
+    final value = raw is num ? raw.toString() : '—';
     return Expanded(
       child: InkWell(
         onTap: !navigable ? null : () async {
           if (!await widget.onRequireAuth() || !mounted) return;
           final userId = _profile?['userId']?.toString() ?? '';
           if (userId.isEmpty) return;
-          Navigator.of(context).push(MaterialPageRoute<void>(
+          await Navigator.of(context).push(MaterialPageRoute<void>(
             builder: (_) => WinnaFollowListScreen(
               profileService: widget.profileService,
               userId: userId,
@@ -162,6 +181,16 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
               onRequireAuth: widget.onRequireAuth,
             ),
           ));
+          if (mounted) {
+            try {
+              final refreshed = await widget.profileService.fetchPublicProfileStats(
+                _profile?['username']?.toString() ?? widget.username,
+              );
+              if (mounted) setState(() { _stats = refreshed; _statsError = null; });
+            } catch (error) {
+              if (mounted) setState(() => _statsError = error.toString());
+            }
+          }
         },
         borderRadius: BorderRadius.circular(10),
         child: Padding(

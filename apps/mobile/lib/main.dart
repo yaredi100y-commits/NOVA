@@ -4501,6 +4501,7 @@ class _ProfileTabState extends State<_ProfileTab> {
         onRequireAuth: widget.onRequireAuth,
       ),
     ));
+    if (mounted) await _loadProfileContent();
   }
 
   Widget _profileStats() {
