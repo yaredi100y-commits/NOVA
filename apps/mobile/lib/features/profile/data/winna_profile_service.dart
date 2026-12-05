@@ -349,6 +349,20 @@ class WinnaProfileService {
     return Map<String, dynamic>.from(decoded);
   }
 
+  Future<Map<String, dynamic>> blockUser(String userId) =>
+      _engagementRequest('POST', '/users/${Uri.encodeComponent(userId)}/block');
+
+  Future<Map<String, dynamic>> reportUser(
+    String userId, {required String reason, String? description}
+  ) => _engagementRequest('POST', '/moderation/reports', body: {
+    'targetType': 'USER',
+    'targetId': userId,
+    'targetUserId': userId,
+    'reason': reason,
+    if (description != null && description.trim().isNotEmpty)
+      'description': description.trim(),
+  });
+
   Future<Map<String, dynamic>> fetchFollowStatus(String userId) async {
     final token = await _token();
     final response = await _client.get(
