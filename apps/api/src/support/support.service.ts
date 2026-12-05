@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { SupportTicketStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -67,9 +67,12 @@ export class SupportService {
     return this.getMine(userId, ticketId);
   }
 
-  listForStaff(status?: SupportTicketStatus) {
+  listForStaff(status?: string) {
+    if (status && !Object.values(SupportTicketStatus).includes(status as SupportTicketStatus)) {
+      throw new BadRequestException('Invalid support ticket status');
+    }
     return this.prisma.supportTicket.findMany({
-      where: status ? { status } : {},
+      where: status ? { status: status as SupportTicketStatus } : {},
       orderBy: { updatedAt: 'asc' },
       include: {
         user: { select: { id: true, email: true, profile: { select: { displayName: true, username: true } } } },
