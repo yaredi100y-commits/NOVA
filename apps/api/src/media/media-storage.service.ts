@@ -17,11 +17,11 @@ import { CreateMediaUploadDto } from './dto/create-media-upload.dto';
 import { OBJECT_STORAGE_PROVIDER, ObjectStorageProvider } from './object-storage.provider';
 
 const MIME_RULES: Record<string, { purpose: MediaPurpose[]; maxBytes: number; extension: string }> = {
-  'image/jpeg': { purpose: [MediaPurpose.AVATAR, MediaPurpose.COVER, MediaPurpose.CONTENT, MediaPurpose.THUMBNAIL], maxBytes: 10 * 1024 * 1024, extension: 'jpg' },
-  'image/png': { purpose: [MediaPurpose.AVATAR, MediaPurpose.COVER, MediaPurpose.CONTENT, MediaPurpose.THUMBNAIL], maxBytes: 10 * 1024 * 1024, extension: 'png' },
-  'image/webp': { purpose: [MediaPurpose.AVATAR, MediaPurpose.COVER, MediaPurpose.CONTENT, MediaPurpose.THUMBNAIL], maxBytes: 10 * 1024 * 1024, extension: 'webp' },
-  'video/mp4': { purpose: [MediaPurpose.CONTENT], maxBytes: 500 * 1024 * 1024, extension: 'mp4' },
-  'video/webm': { purpose: [MediaPurpose.CONTENT], maxBytes: 500 * 1024 * 1024, extension: 'webm' },
+  'image/jpeg': { purpose: [MediaPurpose.AVATAR, MediaPurpose.COVER, MediaPurpose.CONTENT, MediaPurpose.AD_CREATIVE, MediaPurpose.THUMBNAIL], maxBytes: 10 * 1024 * 1024, extension: 'jpg' },
+  'image/png': { purpose: [MediaPurpose.AVATAR, MediaPurpose.COVER, MediaPurpose.CONTENT, MediaPurpose.AD_CREATIVE, MediaPurpose.THUMBNAIL], maxBytes: 10 * 1024 * 1024, extension: 'png' },
+  'image/webp': { purpose: [MediaPurpose.AVATAR, MediaPurpose.COVER, MediaPurpose.CONTENT, MediaPurpose.AD_CREATIVE, MediaPurpose.THUMBNAIL], maxBytes: 10 * 1024 * 1024, extension: 'webp' },
+  'video/mp4': { purpose: [MediaPurpose.CONTENT, MediaPurpose.AD_CREATIVE], maxBytes: 500 * 1024 * 1024, extension: 'mp4' },
+  'video/webm': { purpose: [MediaPurpose.CONTENT, MediaPurpose.AD_CREATIVE], maxBytes: 500 * 1024 * 1024, extension: 'webm' },
   'audio/mpeg': { purpose: [MediaPurpose.CONTENT], maxBytes: 100 * 1024 * 1024, extension: 'mp3' },
   'audio/mp4': { purpose: [MediaPurpose.CONTENT], maxBytes: 100 * 1024 * 1024, extension: 'm4a' },
   'audio/ogg': { purpose: [MediaPurpose.CONTENT], maxBytes: 100 * 1024 * 1024, extension: 'ogg' },

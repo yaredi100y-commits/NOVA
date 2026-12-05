@@ -91,6 +91,26 @@ export class AdvertisingService {
       select: { id: true },
     });
     if (!campaign) throw new NotFoundException('Draft campaign not found');
+
+    let mediaObjectKey: string | null = null;
+    if (dto.mediaAssetId) {
+      const asset = await this.prisma.mediaAsset.findFirst({
+        where: {
+          id: dto.mediaAssetId,
+          ownerId: userId,
+          purpose: 'AD_CREATIVE',
+          status: 'READY',
+          processedObjectKey: { not: null },
+        },
+        select: { processedObjectKey: true, processedMimeType: true },
+      });
+      if (!asset?.processedObjectKey ||
+          !(asset.processedMimeType?.startsWith('image/') || asset.processedMimeType?.startsWith('video/'))) {
+        throw new BadRequestException('Ad media must belong to you and finish image/video security processing first');
+      }
+      mediaObjectKey = asset.processedObjectKey;
+    }
+
     return this.prisma.$transaction(async (tx) => {
       const creative = await tx.adCreative.create({
         data: {
@@ -100,10 +120,11 @@ export class AdvertisingService {
           headline: dto.headline.trim(),
           body: dto.body?.trim(),
           destinationUrl: dto.destinationUrl,
+          mediaObjectKey,
         },
         select: {
           id: true, campaignId: true, name: true, status: true, placement: true,
-          headline: true, body: true, destinationUrl: true, createdAt: true,
+          headline: true, body: true, destinationUrl: true, mediaObjectKey: true, createdAt: true,
         },
       });
       await tx.securityAuditEvent.create({

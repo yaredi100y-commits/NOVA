@@ -294,6 +294,47 @@ describe('MediaStorageService upload response contract', () => {
 });
 
 
+  it('allows an image upload specifically for an advertising creative', async () => {
+    const prisma = {
+      mediaAsset: {
+        create: jest.fn().mockResolvedValue({
+          id: 'ad-asset-1',
+          purpose: MediaPurpose.AD_CREATIVE,
+          status: MediaAssetStatus.PENDING,
+          objectKey: 'users/user-1/ad_creative/ad-asset-1.webp',
+          mimeType: 'image/webp',
+          sizeBytes: BigInt(1024),
+          expiresAt: new Date('2026-12-05T10:05:00.000Z'),
+        }),
+      },
+    };
+    const config = {
+      get: jest.fn((key: string) => key === 'S3_BUCKET' ? 'winna-private-test' : undefined),
+    };
+    const storage = {
+      createUploadUrl: jest.fn().mockResolvedValue('https://storage.example/ad-upload'),
+    };
+    const queue = { add: jest.fn() };
+    const service = new MediaStorageService(
+      prisma as never, config as never, storage as never, queue as never,
+    );
+
+    const result = await service.createUpload('user-1', {
+      purpose: MediaPurpose.AD_CREATIVE,
+      mimeType: 'image/webp',
+      sizeBytes: 1024,
+      filename: 'campaign.webp',
+    });
+
+    expect(result.asset.purpose).toBe(MediaPurpose.AD_CREATIVE);
+    expect(result.uploadUrl).toBe('https://storage.example/ad-upload');
+    expect(storage.createUploadUrl).toHaveBeenCalledWith(expect.objectContaining({
+      key: expect.stringContaining('/ad_creative/'),
+      contentType: 'image/webp',
+    }));
+  });
+
+
 describe('MediaStorageService authorized content downloads', () => {
   const prisma = {
     mediaAsset: { findFirst: jest.fn() },

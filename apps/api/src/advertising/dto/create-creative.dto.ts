@@ -1,4 +1,4 @@
-import { IsEnum, IsOptional, IsString, IsUrl, MaxLength } from 'class-validator';
+import { IsEnum, IsOptional, IsString, IsUrl, IsUUID, MaxLength } from 'class-validator';
 import { AdPlacement } from '@prisma/client';
 
 export class CreateCreativeDto {
@@ -17,6 +17,10 @@ export class CreateCreativeDto {
   @IsString()
   @MaxLength(500)
   body?: string;
+
+  @IsOptional()
+  @IsUUID()
+  mediaAssetId?: string;
 
   @IsOptional()
   @IsUrl({ protocols: ['https'], require_protocol: true })
