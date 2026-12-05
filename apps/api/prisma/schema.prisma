@@ -233,6 +233,8 @@ model User {
   receivedFollowRequests FollowRequest[] @relation("FollowRequestRecipient")
   blocksMade Block[] @relation("Blocker")
   blocksReceived Block[] @relation("Blocked")
+  mutesMade Mute[] @relation("Muter")
+  mutesReceived Mute[] @relation("Muted")
   notificationsReceived Notification[] @relation("NotificationRecipient")
   notificationsActed Notification[] @relation("NotificationActor")
   notificationPreferences NotificationPreference?
@@ -304,7 +306,19 @@ model Block {
 }
 
 
+model Mute {
+  id        String   @id @default(uuid()) @db.Uuid
+  muterId   String   @map("muter_id") @db.Uuid
+  mutedId   String   @map("muted_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
+  muter User @relation("Muter", fields: [muterId], references: [id], onDelete: Cascade)
+  muted User @relation("Muted", fields: [mutedId], references: [id], onDelete: Cascade)
+
+  @@unique([muterId, mutedId])
+  @@index([mutedId, createdAt])
+  @@map("user_mutes")
+}
 
 model DevicePushToken {
   id        String   @id @default(uuid()) @db.Uuid

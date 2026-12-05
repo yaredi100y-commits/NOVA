@@ -9,6 +9,21 @@ type AuthenticatedRequest = { user: { sub: string } };
 export class FollowRequestsController {
   constructor(private readonly requests: FollowRequestsService) {}
 
+  @Post(':userId/mute')
+  mute(@Req() req: AuthenticatedRequest, @Param('userId', ParseUUIDPipe) userId: string) {
+    return this.requests.mute(req.user.sub, userId);
+  }
+
+  @Delete(':userId/mute')
+  unmute(@Req() req: AuthenticatedRequest, @Param('userId', ParseUUIDPipe) userId: string) {
+    return this.requests.unmute(req.user.sub, userId);
+  }
+
+  @Get('me/mutes')
+  mutes(@Req() req: AuthenticatedRequest) {
+    return this.requests.listMutedUsers(req.user.sub);
+  }
+
   @Post(':userId/block')
   block(@Req() req: AuthenticatedRequest, @Param('userId', ParseUUIDPipe) userId: string) {
     return this.requests.block(req.user.sub, userId);
