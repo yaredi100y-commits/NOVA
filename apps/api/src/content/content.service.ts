@@ -412,6 +412,11 @@ export class ContentService {
     if (normalizedMode === 'FOLLOWING' && followedIds.length === 0) {
       return { items: [], nextCursor: null };
     }
+    const mutedCreators = await this.prisma.mute.findMany({
+      where: { muterId: viewerId },
+      select: { mutedId: true },
+    });
+    const mutedCreatorIds = mutedCreators.map((item) => item.mutedId);
     const recentWindow = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
     const watchHistory = normalizedMode === 'FOR_YOU' && type === ContentType.VIDEO
       ? await this.prisma.contentView.findMany({
@@ -445,7 +450,9 @@ export class ContentService {
         publishedAt: normalizedMode === 'TRENDING'
           ? { not: null, gte: recentWindow }
           : { not: null },
-        ...(normalizedMode === 'FOLLOWING' ? { authorId: { in: followedIds } } : {}),
+        authorId: normalizedMode === 'FOLLOWING'
+          ? { in: followedIds, notIn: mutedCreatorIds }
+          : { notIn: mutedCreatorIds },
         ...(type ? { type } : {}),
       },
       orderBy: normalizedMode === 'TRENDING'
