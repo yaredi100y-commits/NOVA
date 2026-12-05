@@ -159,7 +159,7 @@ class _WinnaSplashScreenState extends State<_WinnaSplashScreen>
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(seconds: 2), () {
+    _timer = Timer(const Duration(seconds: 3), () {
       if (mounted) {
         context.findAncestorStateOfType<_WinnaAppState>()?._finishSplash();
       }
@@ -234,13 +234,25 @@ class _WinnaSplashScreenState extends State<_WinnaSplashScreen>
                 ),
               ),
               const SizedBox(height: 3),
-              const Text(
-                'CONNECT  •  CREATE  •  DISCOVER',
-                style: TextStyle(
-                  color: Color(0xFF64748B),
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 1.35,
+              TweenAnimationBuilder<double>(
+                tween: Tween<double>(begin: 0, end: 1),
+                duration: const Duration(milliseconds: 850),
+                curve: Curves.easeOutCubic,
+                builder: (context, value, child) => Opacity(
+                  opacity: value,
+                  child: Transform.translate(
+                    offset: Offset(0, 8 * (1 - value)),
+                    child: child,
+                  ),
+                ),
+                child: const Text(
+                  'CONNECT  •  CREATE  •  DISCOVER',
+                  style: TextStyle(
+                    color: Color(0xFF64748B),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 1.35,
+                  ),
                 ),
               ),
             ],
