@@ -19,6 +19,7 @@ import { PlaylistsModule } from './playlists/playlists.module';
 import { StoriesModule } from './stories/stories.module';
 import { LiveSessionsModule } from './live/live-sessions.module';
 import { WalletModule } from './wallet/wallet.module';
+import { SupportModule } from './support/support.module';
 
 @Module({
   imports: [
@@ -135,6 +136,7 @@ import { WalletModule } from './wallet/wallet.module';
     StoriesModule,
     LiveSessionsModule,
     WalletModule,
+    SupportModule,
   ],
 })
 export class AppModule {}
