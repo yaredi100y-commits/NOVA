@@ -26,6 +26,13 @@ export class NotificationsService {
 
   async create(input: CreateNotificationInput) {
     if (input.actorId && input.actorId === input.recipientId) return null;
+    if (input.actorId) {
+      const muted = await this.prisma.mute.findUnique({
+        where: { muterId_mutedId: { muterId: input.recipientId, mutedId: input.actorId } },
+        select: { id: true },
+      });
+      if (muted) return null;
+    }
     try {
       const notification = await this.prisma.notification.create({
         data: {
@@ -161,13 +168,15 @@ export class NotificationsService {
   }
 
   async list(userId: string) {
-    const [blockedByMe, blockedMe] = await Promise.all([
+    const [blockedByMe, blockedMe, mutedActors] = await Promise.all([
       this.prisma.block.findMany({ where: { blockerId: userId }, select: { blockedId: true } }),
       this.prisma.block.findMany({ where: { blockedId: userId }, select: { blockerId: true } }),
+      this.prisma.mute.findMany({ where: { muterId: userId }, select: { mutedId: true } }),
     ]);
     const blockedActorIds = [...new Set([
       ...blockedByMe.map((item) => item.blockedId),
       ...blockedMe.map((item) => item.blockerId),
+      ...mutedActors.map((item) => item.mutedId),
     ])];
     return this.prisma.notification.findMany({
       where: {
