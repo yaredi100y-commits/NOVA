@@ -1,7 +1,6 @@
 import {
   Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards,
 } from '@nestjs/common';
-import { SupportTicketStatus } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -43,8 +42,8 @@ export class SupportController {
 
   @Get('staff/tickets')
   @UseGuards(RolesGuard)
-  @Roles('PLATFORM_OWNER', 'ADMIN', 'SUPER_ADMIN', 'ADMINISTRATOR', 'MODERATOR')
-  listForStaff(@Query('status') status?: SupportTicketStatus) {
+  @Roles('PLATFORM_OWNER', 'ADMIN', 'SUPER_ADMIN', 'ADMINISTRATOR')
+  listForStaff(@Query('status') status?: string) {
     return this.support.listForStaff(status);
   }
 
