@@ -63,7 +63,6 @@ final RouteObserver<PageRoute<dynamic>> _appRouteObserver =
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await WinnaPushService.initialize();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.white,
@@ -72,6 +71,9 @@ Future<void> main() async {
     systemNavigationBarIconBrightness: Brightness.dark,
   ));
   runApp(const WinnaApp());
+  // Firebase initialization must not delay the first Flutter frame or expose
+  // the OS launch window for longer than necessary.
+  unawaited(WinnaPushService.initialize());
 }
 
 class WinnaApp extends StatefulWidget {
@@ -152,7 +154,7 @@ class _WinnaSplashScreenState extends State<_WinnaSplashScreen> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(milliseconds: 2500), () {
+    _timer = Timer(const Duration(seconds: 2), () {
       if (mounted) {
         context.findAncestorStateOfType<_WinnaAppState>()?._finishSplash();
       }
