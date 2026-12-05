@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../auth/data/winna_auth_service.dart';
 import '../data/winna_profile_service.dart';
 
 const _detailsBlue = Color(0xFF20BFFF);
@@ -21,6 +22,7 @@ class _WinnaPersonalDetailsScreenState extends State<WinnaPersonalDetailsScreen>
   DateTime? _dateOfBirth;
   bool _loading = true;
   bool _saving = false;
+  bool _resendingEmail = false;
   String? _error;
 
   @override
@@ -49,6 +51,23 @@ class _WinnaPersonalDetailsScreenState extends State<WinnaPersonalDetailsScreen>
     } catch (error) {
       if (!mounted) return;
       setState(() { _loading = false; _error = error.toString(); });
+    }
+  }
+
+  Future<void> _resendEmailVerification() async {
+    final email = _details?['email']?.toString().trim() ?? '';
+    if (email.isEmpty || _resendingEmail) return;
+    setState(() { _resendingEmail = true; _error = null; });
+    try {
+      await WinnaAuthService().resendVerification(email: email);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('If this email still needs verification, a new code will be sent.')),
+      );
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _resendingEmail = false);
     }
   }
 
@@ -146,7 +165,7 @@ class _WinnaPersonalDetailsScreenState extends State<WinnaPersonalDetailsScreen>
                       const Text('Account information',
                         style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                       const SizedBox(height: 8),
-                      _readOnly('Email address', details?['email'], details?['emailVerifiedAt'] != null ? 'Verified' : 'Not verified'),
+                      _emailVerificationRow(details),
                       _readOnly('Phone number', details?['phone'], details?['phoneVerifiedAt'] != null ? 'Verified' : 'Not verified'),
                       _readOnly('Account type', details?['accountType']),
                       if (_error != null) ...[
@@ -167,6 +186,31 @@ class _WinnaPersonalDetailsScreenState extends State<WinnaPersonalDetailsScreen>
                     ],
                   ),
                 ),
+    );
+  }
+
+  Widget _emailVerificationRow(Map<String, dynamic>? details) {
+    final email = details?['email']?.toString() ?? '';
+    final verified = details?['emailVerifiedAt'] != null;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: const Text('Email address', style: TextStyle(fontWeight: FontWeight.w600)),
+      subtitle: Text(email.isEmpty ? 'Not provided' : email),
+      trailing: verified
+          ? const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.verified, color: Colors.green, size: 18),
+                SizedBox(width: 4),
+                Text('Verified', style: TextStyle(color: Colors.green, fontSize: 12)),
+              ],
+            )
+          : TextButton(
+              onPressed: email.isEmpty || _resendingEmail ? null : _resendEmailVerification,
+              child: _resendingEmail
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text('Resend code'),
+            ),
     );
   }
 
