@@ -95,7 +95,8 @@ class WinnaAdvertisingService {
   }
 
   Future<String> uploadCreativeMedia({
-    required Stream<List<int>> fileStream, required int sizeBytes, required String filename, required String mimeType,
+    required Stream<List<int>> fileStream, required int sizeBytes,
+    required String filename, required String mimeType,
     void Function(double progress, String status)? onProgress,
   }) async {
     if (sizeBytes < 1) throw Exception('The selected file is empty.');
@@ -112,30 +113,30 @@ class WinnaAdvertisingService {
     request.headers.addAll(Map<String, dynamic>.from(created['requiredHeaders'] as Map)
       .map((key, value) => MapEntry(key, value.toString())));
     request.contentLength = sizeBytes;
-    var sent=0;
-    onProgress?.call(0.03,'Uploading media');
-    final uploadFuture = _client.send(request).timeout(const Duration(minutes:10));
+    var sent = 0;
+    onProgress?.call(0.03, 'Uploading media');
+    final uploadFuture = _client.send(request).timeout(const Duration(minutes: 10));
     await request.sink.addStream(fileStream.map((chunk) {
       sent += chunk.length;
-      onProgress?.call(0.05 + 0.75*sent/sizeBytes,'Uploading media');
+      onProgress?.call(0.05 + 0.75 * sent / sizeBytes, 'Uploading media');
       return chunk;
     }));
     await request.sink.close();
     final uploadResponse = await uploadFuture;
-    if (uploadResponse.statusCode<200 || uploadResponse.statusCode>=300) {
+    if (uploadResponse.statusCode < 200 || uploadResponse.statusCode >= 300) {
       throw Exception('Secure storage upload failed (HTTP ${uploadResponse.statusCode}).');
     }
-    onProgress?.call(0.83,'Verifying uploaded file');
-    await _mediaRequest('POST','/uploads/$assetId/complete');
-    onProgress?.call(0.88,'Security scan and processing');
-    final deadline=DateTime.now().add(const Duration(minutes:10));
-    while(DateTime.now().isBefore(deadline)) {
-      final value=await _mediaRequest('GET','/$assetId');
-      if(value is! Map) throw Exception('WINNA returned invalid media status.');
-      final status=value['status']?.toString().toUpperCase();
-      if(status=='READY') { onProgress?.call(1,'Media is ready'); return assetId; }
-      if(status=='REJECTED' || status=='DELETED') throw Exception('Media did not pass security and processing checks.');
-      await Future<void>.delayed(const Duration(seconds:3));
+    onProgress?.call(0.83, 'Verifying uploaded file');
+    await _mediaRequest('POST', '/uploads/$assetId/complete');
+    onProgress?.call(0.88, 'Security scan and processing');
+    final deadline = DateTime.now().add(const Duration(minutes: 10));
+    while (DateTime.now().isBefore(deadline)) {
+      final value = await _mediaRequest('GET', '/$assetId');
+      if (value is! Map) throw Exception('WINNA returned invalid media status.');
+      final status = value['status']?.toString().toUpperCase();
+      if (status == 'READY') { onProgress?.call(1, 'Media is ready'); return assetId; }
+      if (status == 'REJECTED' || status == 'DELETED') throw Exception('Media did not pass security and processing checks.');
+      await Future<void>.delayed(const Duration(seconds: 3));
     }
     throw Exception('Media processing is taking longer than expected. Refresh later to check its status.');
   }
