@@ -148,8 +148,13 @@ class _WinnaSplashScreen extends StatefulWidget {
   State<_WinnaSplashScreen> createState() => _WinnaSplashScreenState();
 }
 
-class _WinnaSplashScreenState extends State<_WinnaSplashScreen> {
+class _WinnaSplashScreenState extends State<_WinnaSplashScreen>
+    with SingleTickerProviderStateMixin {
   Timer? _timer;
+  late final AnimationController _pulseController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1500),
+  )..repeat();
 
   @override
   void initState() {
@@ -164,27 +169,124 @@ class _WinnaSplashScreenState extends State<_WinnaSplashScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _pulseController.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => const Scaffold(
+  Widget build(BuildContext context) => Scaffold(
     backgroundColor: Colors.white,
     body: SizedBox.expand(
       child: Center(
-        child: Text(
-          'Winna',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: Color(0xFF1677FF),
-            fontSize: 42,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1.2,
+        child: AnimatedBuilder(
+          animation: _pulseController,
+          builder: (context, child) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 142,
+                height: 142,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    CustomPaint(
+                      size: const Size(142, 142),
+                      painter: _WinnaPulsePainter(_pulseController.value),
+                    ),
+                    Transform.rotate(
+                      angle: _pulseController.value * 6.283185307179586,
+                      child: const Align(
+                        alignment: Alignment.topCenter,
+                        child: Padding(
+                          padding: EdgeInsets.only(top: 5),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: Color(0xFF8B5CF6),
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Color(0x558B5CF6),
+                                  blurRadius: 10,
+                                  spreadRadius: 2,
+                                ),
+                              ],
+                            ),
+                            child: SizedBox(width: 9, height: 9),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const Text(
+                      'WINNA',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Color(0xFF1677FF),
+                        fontSize: 34,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.8,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 2),
+              const Text(
+                'Your world. Your WINNA.',
+                style: TextStyle(
+                  color: Color(0xFF64748B),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: 1.1,
+                ),
+              ),
+            ],
           ),
         ),
       ),
     ),
   );
+}
+
+class _WinnaPulsePainter extends CustomPainter {
+  const _WinnaPulsePainter(this.progress);
+
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width / 2 - 13;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+    final track = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = const Color(0x1420BFFF);
+    canvas.drawCircle(center, radius, track);
+
+    final sweep = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.2
+      ..strokeCap = StrokeCap.round
+      ..shader = const SweepGradient(
+        colors: [
+          Color(0x0020BFFF),
+          Color(0xFF20BFFF),
+          Color(0xFF8B5CF6),
+        ],
+        stops: [0, 0.58, 1],
+      ).createShader(rect);
+    canvas.drawArc(
+      rect,
+      -1.5707963267948966 + progress * 6.283185307179586,
+      1.9,
+      false,
+      sweep,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _WinnaPulsePainter oldDelegate) =>
+      oldDelegate.progress != progress;
 }
 
 class _WinnaHomeScreen extends StatefulWidget {
