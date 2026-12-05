@@ -352,6 +352,36 @@ class WinnaProfileService {
   Future<Map<String, dynamic>> blockUser(String userId) =>
       _engagementRequest('POST', '/users/${Uri.encodeComponent(userId)}/block');
 
+  Future<Map<String, dynamic>> muteUser(String userId) =>
+      _engagementRequest('POST', '/users/${Uri.encodeComponent(userId)}/mute');
+
+  Future<Map<String, dynamic>> unmuteUser(String userId) =>
+      _engagementRequest('DELETE', '/users/${Uri.encodeComponent(userId)}/mute');
+
+  Future<List<Map<String, dynamic>>> fetchMutedUsers() async {
+    final result = await _engagementRequest('GET', '/users/me/mutes');
+    final items = result['items'] ?? result['data'] ?? result['users'];
+    if (items is! List) {
+      throw const WinnaProfileException('WINNA returned an invalid muted accounts list.');
+    }
+    return items.whereType<Map>().map((entry) {
+      final row = Map<String, dynamic>.from(entry);
+      final muted = row['muted'] is Map
+          ? Map<String, dynamic>.from(row['muted'] as Map)
+          : <String, dynamic>{};
+      final profile = muted['profile'] is Map
+          ? Map<String, dynamic>.from(muted['profile'] as Map)
+          : <String, dynamic>{};
+      return {
+        'id': muted['id'] ?? row['mutedId'],
+        'displayName': profile['displayName'],
+        'username': profile['username'],
+        'avatarObjectKey': profile['avatarObjectKey'],
+        'createdAt': row['createdAt'],
+      };
+    }).where((user) => user['id'] != null).toList(growable: false);
+  }
+
   Future<Map<String, dynamic>> reportUser(
     String userId, {required String reason, String? description}
   ) => _engagementRequest('POST', '/moderation/reports', body: {
