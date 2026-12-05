@@ -125,11 +125,103 @@ class _WinnaPublicProfileScreenState extends State<WinnaPublicProfileScreen> {
     }
   }
 
+  Future<void> _handleProfileAction(String action) async {
+    final profile = _profile;
+    final userId = profile?['userId']?.toString() ?? '';
+    if (profile == null || userId.isEmpty || _followStatus == 'SELF') return;
+    if (!await widget.onRequireAuth() || !mounted) return;
+
+    if (action == 'share') {
+      await _shareProfile();
+      return;
+    }
+    if (action == 'block') {
+      final name = profile['displayName']?.toString() ?? 'this account';
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Block this account?'),
+          content: Text('$name will no longer be able to interact with you on WINNA. Your follow relationship will be removed.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Block')),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      try {
+        await widget.profileService.blockUser(userId);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Account blocked.')),
+        );
+        Navigator.of(context).pop();
+      } catch (error) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.toString())),
+        );
+      }
+      return;
+    }
+    if (action == 'report') {
+      final reason = await showModalBottomSheet<String>(
+        context: context,
+        builder: (context) => SafeArea(
+          child: Wrap(children: [
+            const ListTile(title: Text('Report account', style: TextStyle(fontWeight: FontWeight.bold))),
+            for (final entry in const [
+              ('SPAM', 'Spam or misleading'),
+              ('HARASSMENT', 'Harassment or bullying'),
+              ('IMPERSONATION', 'Impersonation'),
+              ('SCAM_OR_FRAUD', 'Scam or fraud'),
+              ('OTHER', 'Something else'),
+            ])
+              ListTile(title: Text(entry.$2), onTap: () => Navigator.pop(context, entry.$1)),
+          ]),
+        ),
+      );
+      if (reason == null || !mounted) return;
+      try {
+        await widget.profileService.reportUser(userId, reason: reason);
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Report submitted. Thank you.')),
+        );
+      } catch (error) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.toString())),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(title: const Text('Profile')),
+      appBar: AppBar(
+        title: const Text('Profile'),
+        actions: [
+          if (_profile != null && _followStatus != 'SELF')
+            PopupMenuButton<String>(
+              tooltip: 'Profile options',
+              onSelected: _handleProfileAction,
+              itemBuilder: (context) => const [
+                PopupMenuItem(value: 'share', child: ListTile(
+                  contentPadding: EdgeInsets.zero, leading: Icon(Icons.share_outlined),
+                  title: Text('Share profile'),
+                )),
+                PopupMenuItem(value: 'report', child: ListTile(
+                  contentPadding: EdgeInsets.zero, leading: Icon(Icons.flag_outlined),
+                  title: Text('Report account'),
+                )),
+                PopupMenuItem(value: 'block', child: ListTile(
+                  contentPadding: EdgeInsets.zero, leading: Icon(Icons.block_outlined),
+                  title: Text('Block account'),
+                )),
+              ],
+            ),
+        ],
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: _publicBlue))
           : _error != null
