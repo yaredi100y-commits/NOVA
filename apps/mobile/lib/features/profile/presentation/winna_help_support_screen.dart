@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:share_plus/share_plus.dart';
+import '../data/winna_support_service.dart';
 
 const _helpBlue = Color(0xFF20BFFF);
 const _helpPanel = Color(0xFFF3F6FA);
@@ -14,6 +14,28 @@ class WinnaHelpSupportScreen extends StatefulWidget {
 class _WinnaHelpSupportScreenState extends State<WinnaHelpSupportScreen> {
   final _searchController = TextEditingController();
   String _query = '';
+  final WinnaSupportService _support = WinnaSupportService();
+  List<Map<String, dynamic>> _tickets = [];
+  bool _loadingTickets = true;
+  String? _ticketError;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTickets();
+  }
+
+  Future<void> _loadTickets() async {
+    setState(() { _loadingTickets = true; _ticketError = null; });
+    try {
+      final tickets = await _support.listTickets();
+      if (!mounted) return;
+      setState(() { _tickets = tickets; _loadingTickets = false; });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() { _ticketError = error.toString().replaceFirst('Exception: ', ''); _loadingTickets = false; });
+    }
+  }
 
   static const _topics = <_HelpTopic>[
     _HelpTopic('Account & sign in', [
@@ -129,32 +151,35 @@ class _WinnaHelpSupportScreenState extends State<WinnaHelpSupportScreen> {
           const SizedBox(height: 18),
           Container(
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: _helpPanel,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Still need help?',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                const SizedBox(height: 6),
-                const Text(
-                  'Send feedback using your device share options. You choose where to send it; WINNA does not create a support ticket from this action.',
-                  style: TextStyle(color: Colors.black54, height: 1.4),
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: _shareFeedback,
-                    icon: const Icon(Icons.feedback_outlined),
-                    label: const Text('Share feedback'),
-                  ),
-                ),
-              ],
-            ),
+            decoration: BoxDecoration(color: _helpPanel, borderRadius: BorderRadius.circular(14)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Still need help?', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+              const SizedBox(height: 6),
+              const Text('Send a support request directly to the WINNA team and track its progress here.',
+                style: TextStyle(color: Colors.black54, height: 1.4)),
+              const SizedBox(height: 12),
+              SizedBox(width: double.infinity, child: FilledButton.icon(
+                onPressed: _showCreateTicketDialog,
+                icon: const Icon(Icons.add_comment_outlined),
+                label: const Text('Create support ticket'),
+              )),
+            ]),
           ),
+          const SizedBox(height: 18),
+          Row(children: [
+            const Expanded(child: Text('My support requests',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17))),
+            IconButton(onPressed: _loadTickets, tooltip: 'Refresh', icon: const Icon(Icons.refresh)),
+          ]),
+          if (_loadingTickets) const Center(child: Padding(
+            padding: EdgeInsets.all(18), child: CircularProgressIndicator())),
+          if (!_loadingTickets && _ticketError != null)
+            ListTile(leading: const Icon(Icons.info_outline), title: Text(_ticketError!),
+              trailing: TextButton(onPressed: _loadTickets, child: const Text('Retry'))),
+          if (!_loadingTickets && _ticketError == null && _tickets.isEmpty)
+            const Padding(padding: EdgeInsets.symmetric(vertical: 18),
+              child: Center(child: Text('You have not created a support request yet.'))),
+          ..._tickets.map(_ticketCard),
         ],
       ),
     );
@@ -188,12 +213,140 @@ class _WinnaHelpSupportScreenState extends State<WinnaHelpSupportScreen> {
       ),
     );
 
-  Future<void> _shareFeedback() async {
-    await Share.share(
-      'WINNA Help & Support feedback\n\n'
-      'Please describe the issue or suggestion:\n',
-      subject: 'WINNA feedback',
+  Widget _ticketCard(Map<String, dynamic> ticket) {
+    final status = ticket['status']?.toString() ?? 'OPEN';
+    final number = ticket['ticketNumber']?.toString() ?? '';
+    return Card(
+      margin: const EdgeInsets.only(bottom: 9),
+      child: ListTile(
+        leading: const Icon(Icons.confirmation_number_outlined, color: _helpBlue),
+        title: Text(ticket['subject']?.toString() ?? 'Support request',
+          maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w600)),
+        subtitle: Text('$number • ${status.replaceAll('_', ' ')}'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => _openTicket(ticket['id']?.toString() ?? ''),
+      ),
     );
+  }
+
+  Future<void> _showCreateTicketDialog() async {
+    final subject = TextEditingController();
+    final message = TextEditingController();
+    String category = 'OTHER';
+    final formKey = GlobalKey<FormState>();
+    final submit = await showDialog<bool>(context: context, builder: (dialogContext) =>
+      StatefulBuilder(builder: (context, refresh) => AlertDialog(
+        title: const Text('New support request'),
+        content: Form(key: formKey, child: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min, children: [
+            DropdownButtonFormField<String>(
+              value: category,
+              decoration: const InputDecoration(labelText: 'Category'),
+              items: const [
+                DropdownMenuItem(value: 'ACCOUNT', child: Text('Account')),
+                DropdownMenuItem(value: 'LOGIN', child: Text('Sign in')),
+                DropdownMenuItem(value: 'PAYMENTS', child: Text('Payments')),
+                DropdownMenuItem(value: 'CONTENT', child: Text('Content')),
+                DropdownMenuItem(value: 'SAFETY', child: Text('Safety')),
+                DropdownMenuItem(value: 'BUG', child: Text('Technical issue')),
+                DropdownMenuItem(value: 'OTHER', child: Text('Other')),
+              ],
+              onChanged: (value) => refresh(() => category = value ?? 'OTHER'),
+            ),
+            TextFormField(controller: subject, maxLength: 120,
+              decoration: const InputDecoration(labelText: 'Subject'),
+              validator: (value) => (value == null || value.trim().length < 4)
+                ? 'Enter at least 4 characters' : null),
+            TextFormField(controller: message, minLines: 3, maxLines: 6, maxLength: 4000,
+              decoration: const InputDecoration(labelText: 'Describe the issue'),
+              validator: (value) => (value == null || value.trim().length < 10)
+                ? 'Enter at least 10 characters' : null),
+          ],
+        ))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () {
+            if (formKey.currentState?.validate() ?? false) Navigator.pop(dialogContext, true);
+          }, child: const Text('Submit')),
+        ],
+      )));
+    if (submit == true) {
+      try {
+        await _support.createTicket(category: category, subject: subject.text, message: message.text);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Support request submitted.')));
+        await _loadTickets();
+      } catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', ''))));
+      }
+    }
+    subject.dispose();
+    message.dispose();
+  }
+
+  Future<void> _openTicket(String id) async {
+    if (id.isEmpty) return;
+    final replyController = TextEditingController();
+    try {
+      final ticket = await _support.getTicket(id);
+      if (!mounted) return;
+      final messages = ticket['messages'] is List
+        ? (ticket['messages'] as List).whereType<Map>().toList() : <Map>[];
+      await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
+        title: Text(ticket['ticketNumber']?.toString() ?? 'Support request'),
+        content: SizedBox(width: double.maxFinite, child: SingleChildScrollView(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(ticket['subject']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              Text('Status: ${(ticket['status']?.toString() ?? '').replaceAll('_', ' ')}',
+                style: const TextStyle(color: Colors.black54)),
+              const Divider(height: 24),
+              ...messages.map((item) => Container(
+                width: double.infinity, margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: _helpPanel, borderRadius: BorderRadius.circular(10)),
+                child: Text(item['body']?.toString() ?? ''),
+              )),
+              const SizedBox(height: 8),
+              TextField(controller: replyController, minLines: 2, maxLines: 4, maxLength: 4000,
+                decoration: const InputDecoration(
+                  labelText: 'Reply to support',
+                  border: OutlineInputBorder(),
+                )),
+            ],
+          ),
+        )),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close')),
+          FilledButton(
+            onPressed: () async {
+              final reply = replyController.text.trim();
+              if (reply.length < 2) return;
+              try {
+                await _support.sendMessage(id, reply);
+                if (!mounted) return;
+                Navigator.pop(dialogContext);
+                await _loadTickets();
+              } catch (error) {
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text(error.toString().replaceFirst('Exception: ', ''))));
+              }
+            },
+            child: const Text('Send reply'),
+          ),
+        ],
+      ));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(error.toString().replaceFirst('Exception: ', ''))));
+    } finally {
+      replyController.dispose();
+    }
   }
 }
 

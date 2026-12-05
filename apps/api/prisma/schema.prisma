@@ -198,6 +198,14 @@ enum VerificationPurpose {
   PASSWORD_RESET
 }
 
+enum SupportTicketStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_FOR_USER
+  RESOLVED
+  CLOSED
+}
+
 enum ConsentPurpose {
   TERMS_OF_USE
   PRIVACY_POLICY
@@ -263,6 +271,8 @@ model User {
   storyViews StoryView[]
   contentViews ContentView[]
   liveSessions LiveSession[]
+  supportTickets SupportTicket[]
+  supportMessages SupportTicketMessage[]
 
   @@index([status, createdAt])
   @@map("users")
@@ -1025,4 +1035,38 @@ model CoinTransaction {
   @@index([walletId, createdAt, id])
   @@index([type, createdAt])
   @@map("coin_transactions")
+}
+
+
+model SupportTicket {
+  id          String              @id @default(uuid()) @db.Uuid
+  ticketNumber String             @unique @map("ticket_number") @db.VarChar(32)
+  userId      String              @map("user_id") @db.Uuid
+  category    String              @db.VarChar(40)
+  subject     String              @db.VarChar(120)
+  status      SupportTicketStatus @default(OPEN)
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user     User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages SupportTicketMessage[]
+
+  @@index([userId, updatedAt])
+  @@index([status, updatedAt])
+  @@map("support_tickets")
+}
+
+model SupportTicketMessage {
+  id        String   @id @default(uuid()) @db.Uuid
+  ticketId  String   @map("ticket_id") @db.Uuid
+  senderId  String   @map("sender_id") @db.Uuid
+  body      String   @db.VarChar(4000)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  sender User          @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt, id])
+  @@index([senderId, createdAt])
+  @@map("support_ticket_messages")
 }
