@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import '../../../core/network/winna_api_config.dart';
 import '../../auth/data/winna_auth_service.dart';
@@ -96,12 +95,12 @@ class WinnaAdvertisingService {
   }
 
   Future<String> uploadCreativeMedia({
-    required Uint8List bytes, required String filename, required String mimeType,
+    required Stream<List<int>> fileStream, required int sizeBytes, required String filename, required String mimeType,
     void Function(double progress, String status)? onProgress,
   }) async {
-    if (bytes.isEmpty) throw Exception('The selected file is empty.');
+    if (sizeBytes < 1) throw Exception('The selected file is empty.');
     final created = await _mediaRequest('POST', '/uploads', body: {
-      'purpose': 'AD_CREATIVE', 'mimeType': mimeType, 'sizeBytes': bytes.length, 'filename': filename,
+      'purpose': 'AD_CREATIVE', 'mimeType': mimeType, 'sizeBytes': sizeBytes, 'filename': filename,
     });
     if (created is! Map || created['asset'] is! Map || created['uploadUrl'] is! String || created['requiredHeaders'] is! Map) {
       throw Exception('WINNA returned invalid upload instructions.');
@@ -112,22 +111,17 @@ class WinnaAdvertisingService {
     final request = http.StreamedRequest('PUT', Uri.parse(created['uploadUrl'] as String));
     request.headers.addAll(Map<String, dynamic>.from(created['requiredHeaders'] as Map)
       .map((key, value) => MapEntry(key, value.toString())));
-    request.contentLength = bytes.length;
-    const chunkSize = 256 * 1024;
-    final chunks = <List<int>>[];
-    for (var offset=0; offset<bytes.length; offset+=chunkSize) {
-      final end = offset+chunkSize < bytes.length ? offset+chunkSize : bytes.length;
-      chunks.add(bytes.sublist(offset,end));
-    }
+    request.contentLength = sizeBytes;
     var sent=0;
     onProgress?.call(0.03,'Uploading media');
-    await request.sink.addStream(Stream<List<int>>.fromIterable(chunks).map((chunk) {
+    final uploadFuture = _client.send(request).timeout(const Duration(minutes:10));
+    await request.sink.addStream(fileStream.map((chunk) {
       sent += chunk.length;
-      onProgress?.call(0.05 + 0.75*sent/bytes.length,'Uploading media');
+      onProgress?.call(0.05 + 0.75*sent/sizeBytes,'Uploading media');
       return chunk;
     }));
     await request.sink.close();
-    final uploadResponse = await _client.send(request).timeout(const Duration(minutes:10));
+    final uploadResponse = await uploadFuture;
     if (uploadResponse.statusCode<200 || uploadResponse.statusCode>=300) {
       throw Exception('Secure storage upload failed (HTTP ${uploadResponse.statusCode}).');
     }
