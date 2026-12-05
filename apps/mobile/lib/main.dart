@@ -4320,13 +4320,27 @@ class _ProfileTabState extends State<_ProfileTab> {
     final coverUrl = profile['coverUrl']?.toString() ?? '';
     final accountType = profile['accountType']?.toString() ?? 'PERSONAL';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Align(
-        alignment: Alignment.centerRight,
-        child: IconButton(
-          tooltip: 'Settings',
-          onPressed: _openSettings,
-          icon: const Icon(Icons.more_vert, color: _blue, size: 27),
-        ),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          TextButton.icon(
+            onPressed: _openFollowRequests,
+            icon: const Icon(Icons.person_add_alt_1_outlined, color: _blue),
+            label: const Text('Follow requests', style: TextStyle(color: _blue)),
+          ),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(
+              tooltip: 'Share profile username',
+              onPressed: username.isEmpty ? null : () => Share.share('@$username on WINNA'),
+              icon: const Icon(Icons.share_outlined, color: _blue),
+            ),
+            IconButton(
+              tooltip: 'Settings',
+              onPressed: _openSettings,
+              icon: const Icon(Icons.more_vert, color: _blue, size: 27),
+            ),
+          ]),
+        ],
       ),
       ClipRRect(
         borderRadius: BorderRadius.circular(18),
@@ -4386,7 +4400,7 @@ class _ProfileTabState extends State<_ProfileTab> {
             onPressed: _imageUploading ? null : () => _pickProfileImage('COVER'),
             icon: _imageUploading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.camera_alt_outlined),
           )),
-          Positioned(left: 14, bottom: 12, child: Stack(clipBehavior: Clip.none, children: [
+          Positioned(left: 0, right: 0, bottom: 12, child: Center(child: Stack(clipBehavior: Clip.none, children: [
             CircleAvatar(
               radius: 43, backgroundColor: Colors.white,
               child: CircleAvatar(
@@ -4403,21 +4417,21 @@ class _ProfileTabState extends State<_ProfileTab> {
                 child: const Padding(padding: EdgeInsets.all(7), child: Icon(Icons.camera_alt, color: Colors.white, size: 15)),
               ),
             )),
-          ])),
+          ]))),
         ]),
       ),
       const SizedBox(height: 14),
-      Text(name, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+      Center(child: Text(name, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold))),
       if (username.isNotEmpty) Padding(
         padding: const EdgeInsets.only(top: 3),
-        child: Text('@$username', style: const TextStyle(color: Colors.black54)),
+        child: Center(child: Text('@$username', style: const TextStyle(color: Colors.black54))),
       ),
       if (bio.isNotEmpty) Padding(
         padding: const EdgeInsets.only(top: 10),
-        child: Text(bio, style: const TextStyle(fontSize: 14)),
+        child: Center(child: Text(bio, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14))),
       ),
       const SizedBox(height: 8),
-      Wrap(spacing: 8, runSpacing: 4, children: [
+      Center(child: Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 4, children: [
         Chip(
           avatar: const Icon(Icons.account_circle_outlined, size: 17, color: _blue),
           label: Text(accountType[0] + accountType.substring(1).toLowerCase()),
@@ -4431,7 +4445,7 @@ class _ProfileTabState extends State<_ProfileTab> {
           backgroundColor: const Color(0xFFF2F7FA),
           side: BorderSide.none,
         ),
-      ]),
+      ])),
       const SizedBox(height: 8),
       Row(children: [
         Expanded(child: FilledButton.icon(
@@ -4439,27 +4453,11 @@ class _ProfileTabState extends State<_ProfileTab> {
           label: const Text('Edit profile'),
           style: FilledButton.styleFrom(backgroundColor: _blue, foregroundColor: Colors.white),
         )),
-        const SizedBox(width: 6),
-        IconButton(
-          tooltip: 'Copy username',
-          onPressed: username.isEmpty ? null : () async {
-            await Clipboard.setData(ClipboardData(text: '@$username'));
-            if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Username copied')),
-            );
-          },
-          icon: const Icon(Icons.share_outlined, color: _blue),
-        ),
-        OutlinedButton(onPressed: _logout, child: const Text('Sign out')),
+
       ]),
       Align(
         alignment: Alignment.centerLeft,
         child: Wrap(spacing: 12, children: [
-          TextButton.icon(
-            onPressed: _openFollowRequests,
-            icon: const Icon(Icons.person_add_alt_1_outlined, color: _blue),
-            label: const Text('Follow requests', style: TextStyle(color: _blue)),
-          ),
           TextButton.icon(
             onPressed: _openSavedContent,
             icon: const Icon(Icons.bookmarks_outlined, color: _blue),
