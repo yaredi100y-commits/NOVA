@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 import '../data/winna_advertising_service.dart';
 
 const _promoteBlue = Color(0xFF20BFFF);
@@ -24,6 +25,11 @@ class _WinnaPromoteScreenState extends State<WinnaPromoteScreen> {
   bool _creating = false;
   String? _error;
   String _placement = 'FEED';
+  String? _mediaAssetId;
+  String? _mediaName;
+  double _uploadProgress = 0;
+  bool _uploadingMedia = false;
+  String? _uploadStatus;
 
   @override
   void initState() { super.initState(); _load(); }
@@ -58,6 +64,58 @@ class _WinnaPromoteScreenState extends State<WinnaPromoteScreen> {
     return '${currency?.toString() ?? 'TZS'} ${(minor / 100).toStringAsFixed(2)}';
   }
 
+
+  Future<void> _pickAndUploadMedia() async {
+    try {
+      final result=await FilePicker.platform.pickFiles(type:FileType.custom,
+        allowedExtensions:const ['jpg','jpeg','png','webp','mp4','webm'],
+        allowMultiple:false,withData:true);
+      if(result==null || result.files.isEmpty) return;
+      final file=result.files.single, bytes=file.bytes;
+      if(bytes==null || bytes.isEmpty) throw Exception('Could not read selected file.');
+      const types={'jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png',
+        'webp':'image/webp','mp4':'video/mp4','webm':'video/webm'};
+      final mime=types[(file.extension??'').toLowerCase()];
+      if(mime==null) throw Exception('Unsupported file type.');
+      final max=mime.startsWith('image/')?10*1024*1024:500*1024*1024;
+      if(bytes.length>max) throw Exception(mime.startsWith('image/')?'Images must be 10 MB or smaller.':'Videos must be 500 MB or smaller.');
+      setState((){_uploadingMedia=true;_uploadProgress=0;_uploadStatus='Preparing secure upload';_mediaAssetId=null;_mediaName=file.name;});
+      final id=await _service.uploadCreativeMedia(bytes:bytes,filename:file.name,mimeType:mime,
+        onProgress:(progress,status){if(mounted)setState((){_uploadProgress=progress;_uploadStatus=status;});});
+      if(!mounted)return;
+      setState((){_mediaAssetId=id;_uploadingMedia=false;_uploadProgress=1;_uploadStatus='Media is ready';});
+    } catch(error) {
+      if(!mounted)return;
+      setState((){_uploadingMedia=false;_mediaAssetId=null;_uploadStatus=null;});
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Media upload failed: $error')));
+    }
+  }
+
+  Widget _mediaPicker()=>Container(
+    padding:const EdgeInsets.all(12),
+    decoration:BoxDecoration(color:Colors.white,border:Border.all(color:const Color(0xFFDCE3EA)),borderRadius:BorderRadius.circular(12)),
+    child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Text('Ad image or video',style:TextStyle(fontWeight:FontWeight.w600)),
+      const SizedBox(height:5),
+      const Text('JPG, PNG, WebP up to 10 MB · MP4, WebM up to 500 MB',style:TextStyle(fontSize:12,color:Colors.black54)),
+      if(_mediaName!=null) ...[
+        const SizedBox(height:8),
+        Row(children:[const Icon(Icons.attach_file,color:_promoteBlue),const SizedBox(width:6),
+          Expanded(child:Text(_mediaName!,maxLines:1,overflow:TextOverflow.ellipsis)),
+          if(_mediaAssetId!=null) const Icon(Icons.check_circle,color:Colors.green,size:20)]),
+      ],
+      if(_uploadingMedia) ...[
+        const SizedBox(height:10),LinearProgressIndicator(value:_uploadProgress),
+        const SizedBox(height:5),Text(_uploadStatus??'Uploading',style:const TextStyle(fontSize:12,color:Colors.black54)),
+      ] else if(_uploadStatus!=null) ...[
+        const SizedBox(height:5),Text(_uploadStatus!,style:const TextStyle(fontSize:12,color:Colors.green)),
+      ],
+      const SizedBox(height:8),
+      OutlinedButton.icon(onPressed:_creating||_uploadingMedia?null:_pickAndUploadMedia,
+        icon:const Icon(Icons.upload_file),label:Text(_mediaAssetId==null?'Choose image or video':'Replace media')),
+    ]),
+  );
+
   Future<void> _createAndSubmit() async {
     final name = _name.text.trim();
     final budgetTzs = int.tryParse(_budget.text.trim());
@@ -65,9 +123,9 @@ class _WinnaPromoteScreenState extends State<WinnaPromoteScreen> {
     final url = _destination.text.trim();
     if (name.isEmpty || name.length > 160 || budgetTzs == null ||
         budgetTzs < 1 || budgetTzs > 90071992547409 || headline.isEmpty ||
-        headline.length > 120) {
+        headline.length > 120 || _mediaAssetId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Check the campaign name, budget and headline.')));
+        const SnackBar(content: Text('Check the campaign name, budget, headline and upload an ad image or video.')));
       return;
     }
     if (url.isNotEmpty && (!url.startsWith('https://') || Uri.tryParse(url) == null)) {
@@ -84,11 +142,13 @@ class _WinnaPromoteScreenState extends State<WinnaPromoteScreen> {
       await _service.createCreative(
         campaignId: id, name: name, placement: _placement,
         headline: headline, body: _body.text.trim(),
-        destinationUrl: url.isEmpty ? null : url);
+        destinationUrl: url.isEmpty ? null : url,
+        mediaAssetId: _mediaAssetId);
       await _service.submitCampaign(id);
       if (!mounted) return;
       _name.clear(); _budget.clear(); _headline.clear();
       _body.clear(); _destination.clear();
+      _mediaAssetId=null; _mediaName=null; _uploadStatus=null; _uploadProgress=0;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Campaign submitted for review.')));
       await _load();
@@ -122,6 +182,8 @@ class _WinnaPromoteScreenState extends State<WinnaPromoteScreen> {
       _field(_headline, 'Ad headline'),
       _field(_body, 'Ad description (optional)', maxLines: 3),
       _field(_destination, 'Destination link (optional)', hint: 'https://example.com'),
+      _mediaPicker(),
+      const SizedBox(height: 12),
       const Text('Ad placement', style: TextStyle(fontWeight: FontWeight.w600)),
       const SizedBox(height: 6),
       DropdownButtonFormField<String>(
@@ -131,7 +193,7 @@ class _WinnaPromoteScreenState extends State<WinnaPromoteScreen> {
           DropdownMenuItem(value: 'FEED', child: Text('Feed')),
           DropdownMenuItem(value: 'VIDEO', child: Text('Video')),
         ],
-        onChanged: _creating ? null : (value) {
+        onChanged: _creating || _uploadingMedia ? null : (value) {
           if (value != null) setState(() => _placement = value);
         },
       ),
