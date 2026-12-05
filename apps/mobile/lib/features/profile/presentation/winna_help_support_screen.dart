@@ -289,6 +289,7 @@ class _WinnaHelpSupportScreenState extends State<WinnaHelpSupportScreen> {
 
   Future<void> _openTicket(String id) async {
     if (id.isEmpty) return;
+    final replyController = TextEditingController();
     try {
       final ticket = await _support.getTicket(id);
       if (!mounted) return;
@@ -309,15 +310,42 @@ class _WinnaHelpSupportScreenState extends State<WinnaHelpSupportScreen> {
                 decoration: BoxDecoration(color: _helpPanel, borderRadius: BorderRadius.circular(10)),
                 child: Text(item['body']?.toString() ?? ''),
               )),
+              const SizedBox(height: 8),
+              TextField(controller: replyController, minLines: 2, maxLines: 4, maxLength: 4000,
+                decoration: const InputDecoration(
+                  labelText: 'Reply to support',
+                  border: OutlineInputBorder(),
+                )),
             ],
           ),
         )),
-        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close'))],
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close')),
+          FilledButton(
+            onPressed: () async {
+              final reply = replyController.text.trim();
+              if (reply.length < 2) return;
+              try {
+                await _support.sendMessage(id, reply);
+                if (!mounted) return;
+                Navigator.pop(dialogContext);
+                await _loadTickets();
+              } catch (error) {
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text(error.toString().replaceFirst('Exception: ', ''))));
+              }
+            },
+            child: const Text('Send reply'),
+          ),
+        ],
       ));
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(error.toString().replaceFirst('Exception: ', ''))));
+    } finally {
+      replyController.dispose();
     }
   }
 }
