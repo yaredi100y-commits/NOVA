@@ -4,13 +4,15 @@ import 'package:winna_mobile/main.dart';
 import 'package:winna_mobile/features/auth/presentation/winna_auth_screen.dart';
 
 void main() {
-  testWidgets('shows white Winna splash then main navigation and guest feed state', (tester) async {
+  testWidgets('shows white WINNA Pulse splash for three seconds then main navigation and guest feed state', (tester) async {
     await tester.pumpWidget(const WinnaApp());
-    expect(find.text('Winna'), findsOneWidget);
+    expect(find.text('WINNA'), findsOneWidget);
     final splash = tester.widget<Scaffold>(find.byType(Scaffold).first);
     expect(splash.backgroundColor, const Color(0xFFFFFFFF));
 
-    await tester.pump(const Duration(milliseconds: 2600));
+    await tester.pump(const Duration(milliseconds: 2900));
+    expect(find.text('WINNA'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 200));
     await tester.pump();
     expect(find.text('Explore WINNA'), findsOneWidget);
     expect(find.byKey(const ValueKey('main_bottom_navigation')), findsOneWidget);
@@ -26,7 +28,7 @@ void main() {
 
   testWidgets('Inbox requires account access for guests', (tester) async {
     await tester.pumpWidget(const WinnaApp());
-    await tester.pump(const Duration(milliseconds: 2600));
+    await tester.pump(const Duration(milliseconds: 3100));
     await tester.pump();
 
     await tester.tap(find.byKey(const ValueKey('open_inbox')));
@@ -80,7 +82,7 @@ void main() {
 
   testWidgets('Watch explains server setup before public videos are available', (tester) async {
     await tester.pumpWidget(const WinnaApp());
-    await tester.pump(const Duration(milliseconds: 2600));
+    await tester.pump(const Duration(milliseconds: 3100));
     await tester.pump();
 
     await tester.tap(find.text('Watch').last);
@@ -92,7 +94,7 @@ void main() {
 
   testWidgets('Listen explains server setup before audio is available', (tester) async {
     await tester.pumpWidget(const WinnaApp());
-    await tester.pump(const Duration(milliseconds: 2600));
+    await tester.pump(const Duration(milliseconds: 3100));
     await tester.pump();
 
     await tester.tap(find.text('Listen').last);
@@ -104,7 +106,7 @@ void main() {
 
   testWidgets('Discover shows search and public content filters', (tester) async {
     await tester.pumpWidget(const WinnaApp());
-    await tester.pump(const Duration(milliseconds: 2600));
+    await tester.pump(const Duration(milliseconds: 3100));
     await tester.pump();
 
     await tester.tap(find.text('Discover').last);
