@@ -19,6 +19,7 @@ class WinnaSettingsScreen extends StatelessWidget {
     required this.onAccountSecurity,
     required this.onAccountPermissions,
     required this.onWalletCoins,
+    required this.onPromote,
   });
 
   final Map<String, dynamic> profile;
@@ -32,6 +33,7 @@ class WinnaSettingsScreen extends StatelessWidget {
   final Future<bool?> Function() onAccountSecurity;
   final VoidCallback onAccountPermissions;
   final VoidCallback onWalletCoins;
+  final VoidCallback onPromote;
 
   static const _languageNames = <String, String>{
     'en': 'English', 'sw': 'Kiswahili', 'fr': 'Français',
@@ -66,8 +68,8 @@ class WinnaSettingsScreen extends StatelessWidget {
           ]),
           _section('ACCOUNT TOOLS', [
             _accountTools(accountType),
-            _infoItem(Icons.campaign_outlined, 'Promote',
-              'Create and manage promotions for your content.'),
+            _item(context, Icons.campaign_outlined, 'Promote',
+              'Create and manage promotions for your content.', onPromote),
           ]),
           _section('WALLET & SECURITY', [
             _item(context, Icons.account_balance_wallet_outlined, 'Wallet & Coins',
@@ -158,11 +160,6 @@ class WinnaSettingsScreen extends StatelessWidget {
     onTap: onTap,
   );
 
-  Widget _infoItem(IconData icon, String title, String subtitle) => ListTile(
-    leading: Icon(icon, color: _settingsBlue),
-    title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-    subtitle: Text(subtitle),
-  );
 
   Future<void> _openAccountSecurity(BuildContext context) async {
     final signedOut = await onAccountSecurity();
