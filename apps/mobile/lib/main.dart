@@ -4738,23 +4738,53 @@ class _ProfileTabState extends State<_ProfileTab> {
     final title = item['title']?.toString();
     final body = item['body']?.toString() ?? '';
     final status = item['status']?.toString() ?? '';
+    final media = item['media'] is Map
+        ? Map<String, dynamic>.from(item['media'] as Map)
+        : <String, dynamic>{};
+    final preview = (media['thumbnailUrl'] ?? media['mediaUrl'] ?? media['url'])?.toString();
     return Card(
       color: _panel, elevation: 0, margin: const EdgeInsets.only(bottom: 9),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (title != null && title.isNotEmpty)
-            Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-          if (body.isNotEmpty) Text(body, maxLines: 5, overflow: TextOverflow.ellipsis),
-          const SizedBox(height: 8),
-          Row(children: [
-            Text(item['type']?.toString() ?? 'POST',
-              style: const TextStyle(color: _blue, fontSize: 11, fontWeight: FontWeight.bold)),
-            const Spacer(),
-            if (status.isNotEmpty) Text(status,
-              style: const TextStyle(color: Colors.black45, fontSize: 11)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _openProfileContentItem(item),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (title != null && title.isNotEmpty)
+              Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+            if (body.isNotEmpty) Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(body, maxLines: 5, overflow: TextOverflow.ellipsis),
+            ),
+            if (preview != null && preview.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.network(
+                  preview,
+                  width: double.infinity,
+                  height: 190,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                    height: 100,
+                    color: const Color(0xFFE7F6FD),
+                    child: const Center(child: Icon(Icons.image_not_supported_outlined, color: _blue)),
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            Row(children: [
+              Text(item['type']?.toString() ?? 'POST',
+                style: const TextStyle(color: _blue, fontSize: 11, fontWeight: FontWeight.bold)),
+              const Spacer(),
+              if (status.isNotEmpty) Text(status,
+                style: const TextStyle(color: Colors.black45, fontSize: 11)),
+              const SizedBox(width: 5),
+              const Icon(Icons.open_in_new, color: Colors.black38, size: 14),
+            ]),
           ]),
-        ]),
+        ),
       ),
     );
   }
@@ -4763,22 +4793,26 @@ class _ProfileTabState extends State<_ProfileTab> {
     final media = item['media'] is Map
         ? Map<String, dynamic>.from(item['media'] as Map)
         : <String, dynamic>{};
-    final thumbnail = (media['thumbnailUrl'] ?? media['mediaUrl'])?.toString();
+    final thumbnail = (media['thumbnailUrl'] ?? media['mediaUrl'] ?? media['url'])?.toString();
     final title = item['title']?.toString() ?? 'Clip';
-    return ClipRRect(
+    return Material(
+      color: const Color(0xFFE7F6FD),
       borderRadius: BorderRadius.circular(12),
-      child: Stack(fit: StackFit.expand, children: [
-        Container(color: const Color(0xFFE7F6FD)),
-        if (thumbnail != null && thumbnail.isNotEmpty)
-          Image.network(thumbnail, fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.videocam_outlined, color: _blue))),
-        const Align(alignment: Alignment.center,
-          child: Icon(Icons.play_circle_fill, color: Colors.white, size: 38)),
-        Positioned(left: 8, right: 8, bottom: 8,
-          child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold,
-              shadows: [Shadow(color: Colors.black87, blurRadius: 5)]))),
-      ]),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _openProfileContentItem(item),
+        child: Stack(fit: StackFit.expand, children: [
+          if (thumbnail != null && thumbnail.isNotEmpty)
+            Image.network(thumbnail, fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.videocam_outlined, color: _blue))),
+          const Align(alignment: Alignment.center,
+            child: Icon(Icons.play_circle_fill, color: Colors.white, size: 38)),
+          Positioned(left: 8, right: 8, bottom: 8,
+            child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold,
+                shadows: [Shadow(color: Colors.black87, blurRadius: 5)]))),
+        ]),
+      ),
     );
   }
 
