@@ -5,6 +5,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AddPlaylistItemDto } from './dto/add-playlist-item.dto';
 import { CreatePlaylistDto } from './dto/create-playlist.dto';
 import { UpdatePlaylistDto } from './dto/update-playlist.dto';
+import { ReorderPlaylistItemsDto } from './dto/reorder-playlist-items.dto';
 import { PlaylistsService } from './playlists.service';
 
 type AuthenticatedRequest = { user: { sub: string } };
@@ -56,6 +57,15 @@ export class PlaylistsController {
     @Body() body: AddPlaylistItemDto,
   ) {
     return this.playlists.addItem(req.user.sub, playlistId, body.contentId);
+  }
+
+  @Patch(':playlistId/items/reorder')
+  reorderItems(
+    @Req() req: AuthenticatedRequest,
+    @Param('playlistId', ParseUUIDPipe) playlistId: string,
+    @Body() body: ReorderPlaylistItemsDto,
+  ) {
+    return this.playlists.reorderItems(req.user.sub, playlistId, body.contentIds);
   }
 
   @Delete(':playlistId/items/:contentId')
