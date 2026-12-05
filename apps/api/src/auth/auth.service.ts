@@ -7,6 +7,8 @@ import {
   forwardRef,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
 import { ConfigService } from '@nestjs/config';
 import { randomBytes, randomInt, createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import * as bcrypt from 'bcrypt';
@@ -17,6 +19,7 @@ import { VerifyCodeDto } from './dto/verify-code.dto';
 import { RequestResetDto } from './dto/request-reset.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { AccountDeletionPasswordDto } from './dto/account-deletion-password.dto';
 import { EmailDeliveryService } from './email-delivery.service';
 import { HttpMetricsService } from '../health/http-metrics.service';
 import { SecurityAuditService } from '../security/security-audit.service';
@@ -33,6 +36,7 @@ export class AuthService {
     private readonly securityAudit: SecurityAuditService,
     @Inject(forwardRef(() => NotificationsService))
     private readonly notifications: NotificationsService,
+    @InjectQueue('account-deletion') private readonly accountDeletionQueue: Queue,
   ) {}
 
   private hashCode(userId: string, purpose: string, code: string): string {
@@ -423,11 +427,115 @@ export class AuthService {
     return { message: 'Password changed. Sign in again with your new password.' };
   }
 
+  async requestAccountDeletion(userId: string, dto: AccountDeletionPasswordDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { passwordHash: true, status: true, deletedAt: true },
+    });
+    if (!user?.passwordHash || !(await bcrypt.compare(dto.currentPassword, user.passwordHash))) {
+      throw new UnauthorizedException('Current password is incorrect.');
+    }
+    if (user.status !== 'ACTIVE' || user.deletedAt) {
+      throw new BadRequestException('Only active accounts can request deletion.');
+    }
+    const existing = await this.prisma.accountDeletionRequest.findUnique({
+      where: { userId },
+      select: { status: true },
+    });
+    if (existing?.status === 'PENDING') {
+      throw new BadRequestException('An account deletion request is already pending.');
+    }
+    const requestedAt = new Date();
+    const scheduledFor = new Date(requestedAt.getTime() + 30 * 24 * 60 * 60 * 1000);
+    const deletion = await this.prisma.$transaction(async (tx) => {
+      const request = await tx.accountDeletionRequest.upsert({
+        where: { userId },
+        create: { userId, status: 'PENDING', requestedAt, scheduledFor },
+        update: { status: 'PENDING', requestedAt, scheduledFor, canceledAt: null, completedAt: null },
+        select: { status: true, requestedAt: true, scheduledFor: true },
+      });
+      await tx.securityAuditEvent.create({
+        data: {
+          actorId: userId,
+          eventType: 'account.deletion.requested',
+          outcome: 'SUCCESS',
+          subjectId: userId,
+          metadata: { gracePeriodDays: 30 },
+        },
+      });
+      return request;
+    });
+    const deletionJobs = [
+      { name: 'account-deletion-reminder-7d', at: new Date(scheduledFor.getTime() - 7 * 24 * 60 * 60 * 1000) },
+      { name: 'account-deletion-reminder-1d', at: new Date(scheduledFor.getTime() - 24 * 60 * 60 * 1000) },
+      { name: 'finalize-account-deletion', at: scheduledFor },
+    ];
+    for (const item of deletionJobs) {
+      await this.accountDeletionQueue.add(
+        item.name,
+        { userId },
+        {
+          jobId: `${item.name}-${userId}`,
+          delay: Math.max(0, item.at.getTime() - Date.now()),
+          attempts: 5,
+          backoff: { type: 'exponential', delay: 60_000 },
+          removeOnComplete: 1000,
+          removeOnFail: false,
+        },
+      );
+    }
+    return { ...deletion, message: 'Your account is scheduled for deactivation in 30 days. You can cancel before that date.' };
+  }
+
+  async cancelAccountDeletion(userId: string, dto: AccountDeletionPasswordDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { passwordHash: true },
+    });
+    if (!user?.passwordHash || !(await bcrypt.compare(dto.currentPassword, user.passwordHash))) {
+      throw new UnauthorizedException('Current password is incorrect.');
+    }
+    const result = await this.prisma.$transaction(async (tx) => {
+      const changed = await tx.accountDeletionRequest.updateMany({
+        where: { userId, status: 'PENDING', scheduledFor: { gt: new Date() } },
+        data: { status: 'CANCELED', canceledAt: new Date() },
+      });
+      if (changed.count === 1) {
+        await tx.securityAuditEvent.create({
+          data: {
+            actorId: userId,
+            eventType: 'account.deletion.canceled',
+            outcome: 'SUCCESS',
+            subjectId: userId,
+            metadata: {},
+          },
+        });
+      }
+      return changed.count === 1;
+    });
+    if (!result) throw new BadRequestException('No active account deletion request can be canceled.');
+    for (const jobName of [
+      'account-deletion-reminder-7d',
+      'account-deletion-reminder-1d',
+      'finalize-account-deletion',
+    ]) {
+      const scheduledJob = await this.accountDeletionQueue.getJob(`${jobName}-${userId}`);
+      if (scheduledJob) {
+        try {
+          await scheduledJob.remove();
+        } catch {
+          // The processor checks the persisted request status before sending reminders or finalizing.
+        }
+      }
+    }
+    return { canceled: true, message: 'Your account deletion request has been canceled.' };
+  }
+
   async login(dto: LoginDto, userAgent?: string) {
     const email = dto.email.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({
       where: { emailNormalized: email },
-      select: { id: true, passwordHash: true, status: true },
+      select: { id: true, passwordHash: true, status: true, deletedAt: true },
     });
     if (!user?.passwordHash) {
       this.securityMetrics.recordSecurityEvent('auth_login_failure', 'unknown_account');
@@ -440,7 +548,7 @@ export class AuthService {
       await this.securityAudit.record({ eventType: 'auth.login.failure', outcome: 'DENIED', reason: 'invalid_password', subjectId: user.id });
       throw new UnauthorizedException('Invalid email or password');
     }
-    if (user.status !== 'ACTIVE') {
+    if (user.status !== 'ACTIVE' || user.deletedAt) {
       this.securityMetrics.recordSecurityEvent('auth_login_failure', 'inactive_account');
       await this.securityAudit.record({ eventType: 'auth.login.failure', outcome: 'DENIED', reason: 'inactive_account', subjectId: user.id });
       throw new UnauthorizedException('Account is not active. Complete verification or contact support.');
