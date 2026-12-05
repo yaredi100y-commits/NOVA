@@ -37,6 +37,7 @@ import 'package:winna_mobile/features/stories/presentation/winna_stories_widgets
 import 'package:winna_mobile/features/profile/presentation/winna_edit_profile_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_settings_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_blocked_accounts_screen.dart';
+import 'package:winna_mobile/features/profile/presentation/winna_muted_accounts_screen.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_content_playback_settings_screen.dart';
 import 'package:winna_mobile/features/feed/data/winna_playback_preferences.dart';
 import 'package:winna_mobile/features/profile/presentation/winna_privacy_settings_screen.dart';
@@ -4371,6 +4372,11 @@ class _ProfileTabState extends State<_ProfileTab> {
         onBlockedAccounts: () {
           Navigator.of(context).push(MaterialPageRoute<void>(
             builder: (_) => WinnaBlockedAccountsScreen(profileService: _profileService),
+          ));
+        },
+        onMutedAccounts: () {
+          Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => WinnaMutedAccountsScreen(profileService: _profileService),
           ));
         },
         onAccountPermissions: () {
