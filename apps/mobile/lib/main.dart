@@ -183,14 +183,17 @@ class _WinnaSplashScreenState extends State<_WinnaSplashScreen>
           builder: (context, child) => Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              SizedBox(
-                width: 142,
-                height: 142,
+              Transform.scale(
+                scale: 0.985 + (_pulseController.value *
+                    (1 - _pulseController.value) * 0.06),
+                child: SizedBox(
+                width: 154,
+                height: 154,
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
                     CustomPaint(
-                      size: const Size(142, 142),
+                      size: const Size(154, 154),
                       painter: _WinnaPulsePainter(_pulseController.value),
                     ),
                     Transform.rotate(
@@ -228,15 +231,16 @@ class _WinnaSplashScreenState extends State<_WinnaSplashScreen>
                     ),
                   ],
                 ),
+                ),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 3),
               const Text(
-                'Your world. Your WINNA.',
+                'CONNECT  •  CREATE  •  DISCOVER',
                 style: TextStyle(
                   color: Color(0xFF64748B),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  letterSpacing: 1.1,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 1.35,
                 ),
               ),
             ],
@@ -257,6 +261,17 @@ class _WinnaPulsePainter extends CustomPainter {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = size.width / 2 - 13;
     final rect = Rect.fromCircle(center: center, radius: radius);
+    final glow = Paint()
+      ..shader = RadialGradient(
+        colors: [
+          const Color(0x2220BFFF).withValues(
+            alpha: 0.10 + (progress * (1 - progress) * 0.42),
+          ),
+          const Color(0x0020BFFF),
+        ],
+      ).createShader(Rect.fromCircle(center: center, radius: radius * 0.92));
+    canvas.drawCircle(center, radius * 0.92, glow);
+
     final track = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2
