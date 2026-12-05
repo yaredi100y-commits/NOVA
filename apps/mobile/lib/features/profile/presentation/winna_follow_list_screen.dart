@@ -103,14 +103,15 @@ class _WinnaFollowListScreenState extends State<WinnaFollowListScreen> {
               final username = profile['username']?.toString() ?? '';
               final initial = name.isNotEmpty ? name.substring(0, 1).toUpperCase() : 'W';
               return ListTile(
-                onTap: username.isEmpty ? null : () {
-                  Navigator.of(context).push(MaterialPageRoute<void>(
+                onTap: username.isEmpty ? null : () async {
+                  await Navigator.of(context).push(MaterialPageRoute<void>(
                     builder: (_) => WinnaPublicProfileScreen(
                       profileService: widget.profileService,
                       username: username,
                       onRequireAuth: widget.onRequireAuth,
                     ),
                   ));
+                  if (mounted) await _refresh();
                 },
                 leading: CircleAvatar(
                   backgroundColor: const Color(0xFFE1F5FE),
