@@ -384,6 +384,31 @@ class WinnaProfileService {
     return Map<String, dynamic>.from(decoded);
   }
 
+  Future<List<Map<String, dynamic>>> searchProfiles(String query) async {
+    final normalized = query.trim().replaceFirst(RegExp(r'^@'), '');
+    if (normalized.length < 2) return [];
+    final token = await _token();
+    final uri = _uri('/search').replace(queryParameters: {'q': normalized});
+    final response = await _client.get(
+      uri,
+      headers: {'Accept': 'application/json', 'Authorization': 'Bearer ' + token},
+    ).timeout(const Duration(seconds: 20));
+    final decoded = response.body.isEmpty ? null : jsonDecode(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final message = decoded is Map ? decoded['message'] : null;
+      throw WinnaProfileException(
+        message is List ? message.join(', ') :
+        message?.toString() ?? 'Could not search WINNA users (HTTP ${response.statusCode}).',
+      );
+    }
+    if (decoded is! List) {
+      throw const WinnaProfileException('WINNA returned invalid search results.');
+    }
+    return decoded.whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+
   Future<Map<String, dynamic>> fetchMyProfile() => _request('GET');
 
   Future<Map<String, dynamic>> fetchPersonalDetails() =>
@@ -631,6 +656,26 @@ class WinnaProfileService {
     return value;
   }
 
+  Future<Map<String, dynamic>> updatePlaylist(
+    String playlistId, {
+    required String name,
+    String description = '',
+  }) async {
+    final value = await _playlistRequest('PATCH', path: '/$playlistId', body: {
+      'name': name.trim(),
+      'description': description.trim(),
+    });
+    if (value is! Map<String, dynamic>) {
+      throw const WinnaProfileException('WINNA returned an invalid playlist.');
+    }
+    return value;
+  }
+
+  Future<void> reorderPlaylistItems(String playlistId, List<String> contentIds) async {
+    await _playlistRequest('PATCH', path: '/$playlistId/items/reorder',
+        body: {'contentIds': contentIds});
+  }
+
   Future<Map<String, dynamic>> fetchPlaylist(String playlistId) async {
     final value = await _playlistRequest('GET', path: '/' + playlistId);
     if (value is! Map<String, dynamic>) {
@@ -651,7 +696,6 @@ class WinnaProfileService {
   Future<void> deletePlaylist(String playlistId) async {
     await _playlistRequest('DELETE', path: '/' + playlistId);
   }
-
 
   Future<List<Map<String, dynamic>>> fetchBlockedUsers() async {
     final token = await _token();
